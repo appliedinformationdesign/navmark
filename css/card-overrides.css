@@ -1,0 +1,359 @@
+/*
+ * card-overrides.css
+ * Phase 1: bookmark card grid + card hover states.
+ * Phase 2: folder card grid + hover states, "Add Subfolder" button.
+ * Load AFTER css/style.css in index.html.
+ */
+
+
+/* ── 1. CARD REST STATE ──────────────────────────────────────────── */
+/*
+ * Border is always 1px. It NEVER changes width — only color changes.
+ * No transform at any state. Both rules eliminate layout/content jump.
+ */
+
+.bookmark-card {
+  background: #ffffff;
+  border: 1px solid rgba(0, 0, 0, 0.09);   /* slightly more visible at rest */
+  border-radius: 10px;
+  /* Two-layer shadow: tight contact shadow + soft ambient spread.
+     Readable against near-white backgrounds like #F5F5F5. */
+  box-shadow:
+    0 2px 4px rgba(0, 0, 0, 0.09),
+    0 4px 16px rgba(0, 0, 0, 0.11);
+  transform: none;                           /* explicitly no movement */
+  transition:
+    box-shadow   0.18s cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 0.18s cubic-bezier(0.22, 1, 0.36, 1),
+    background   0.18s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+
+/* ── 2. CARD HOVER STATE ─────────────────────────────────────────── */
+/*
+ * Hover indicator = border ring + deeper shadow only.
+ * No background change. No transform. Content stays locked in place.
+ *
+ * Design note: a neutral border ring (not blue) is cleaner for hover
+ * because blue is reserved for the selection outline. Using the same
+ * hue for both hover and select would blur the distinction.
+ */
+
+.bookmark-card:hover {
+  background: #ffffff;
+  border-color: rgba(0, 0, 0, 0.22);        /* clear visible ring */
+  box-shadow:
+    0 4px 8px rgba(0, 0, 0, 0.13),
+    0 8px 24px rgba(0, 0, 0, 0.14);
+}
+
+
+/* ── SELECTED CARD ───────────────────────────────────────────────── */
+/*
+ * 1. Protect the selected background (var(--icon-selected-color)) so it
+ *    shows at rest AND persists when you hover over a selected card.
+ * 2. Zero out the translateY(-1px) in style.css line 1622 — that shift
+ *    caused content to jump at the moment of selection.
+ * 3. The blue outline from style.css (.bookmark-marked outline) is kept
+ *    as-is; it is outside the border box and does not cause layout shift.
+ */
+
+.bookmark-card.bookmark-marked,
+.bookmark-card.bookmark-marked:hover {
+  background-color: var(--icon-selected-color);
+  transform: none;
+}
+
+
+/* ── 3. PENCIL (EDIT) ICON ───────────────────────────────────────── */
+
+.bookmark-edit-icon {
+  opacity: 0;
+  transition: opacity 0.15s ease;
+}
+
+.bookmark-card:hover .bookmark-edit-icon {
+  opacity: 1;
+}
+
+
+/* ── 4. CHECKBOX / SELECT INDICATOR ─────────────────────────────── */
+/* Hidden at rest; shown on hover; stays shown when card is selected */
+
+.bookmark-mark-btn {
+  opacity: 0 !important;
+  transition: opacity 0.15s ease !important;
+}
+
+.bookmark-card:hover .bookmark-mark-btn {
+  opacity: 1 !important;
+}
+
+/* Selected: checkbox stays visible even when not hovered */
+.bookmark-marked .bookmark-mark-btn {
+  opacity: 1 !important;
+}
+
+
+/* ── 5. CARD GRID CONTAINER ──────────────────────────────────────── */
+/*
+ * NOTE: .bookmark-card still has margin: 6px in style.css.
+ * Edge-to-edge visual gap = margin(6) + gap(8) + margin(6) = ~20px.
+ * To get a tighter 8px edge-to-edge gap, add margin: 0 to .bookmark-card
+ * above — card width/height (100×120px) are unaffected by margin.
+ */
+
+#bookmark-grid {
+  gap: 8px;
+}
+
+
+/* ══ DARK THEME CARD STATES ══════════════════════════════════════════
+ *
+ * These rules are scoped to [data-theme="dark"] so they beat the light-
+ * theme rules above (higher specificity: 0-2-1 vs 0-1-0 / 0-2-0).
+ * The base transition on .bookmark-card still applies — no duplication needed.
+ *
+ * Design intent:
+ *   Rest    → #4a4949  matches folder color, readable with white text
+ *   Hover   → #000000  deep black; white border ring separates it from
+ *                      the near-black page background
+ *   Selected → #000000  (var(--icon-selected-color) = black in dark theme)
+ *                       blue outline from .bookmark-marked is preserved
+ */
+
+/* ── DARK: rest ─────────────────────────────────────────────────────── */
+
+:root[data-theme="dark"] .bookmark-card {
+  background: #4a4949;
+  border-color: rgba(255, 255, 255, 0.08);   /* nearly invisible at rest */
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.40);
+}
+
+/* ── DARK: hover ────────────────────────────────────────────────────── */
+
+:root[data-theme="dark"] .bookmark-card:hover {
+  background: #000000;
+  border-color: rgba(255, 255, 255, 0.32);   /* white ring against black bg */
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.60);
+}
+
+/* ── DARK: selected (rest + hover) ─────────────────────────────────── */
+/*
+ * var(--icon-selected-color) is already set to black !important in dark theme.
+ * Restating it here ensures the hover rule above cannot override it.
+ * The blue outline from .bookmark-card.bookmark-marked in style.css is untouched.
+ */
+
+:root[data-theme="dark"] .bookmark-card.bookmark-marked,
+:root[data-theme="dark"] .bookmark-card.bookmark-marked:hover {
+  background: #000000;
+  border-color: rgba(255, 255, 255, 0.12);
+}
+
+/* ── DARK: add-bookmark card ────────────────────────────────────────── */
+
+:root[data-theme="dark"] .bookmark-card-add {
+  border-color: rgba(255, 255, 255, 0.25);
+  color: rgba(255, 255, 255, 0.40);
+}
+
+:root[data-theme="dark"] .bookmark-card-add:hover {
+  border-color: var(--color-accent);
+  color: var(--color-accent);
+}
+
+
+/* ── 6. ADD BOOKMARK GHOST CARD (.add-refresh-bookmark) ─────────────
+ *
+ * Ghost treatment: transparent bg + dashed border = "a slot that could
+ * be filled". Overrides style.css solid border and background.
+ * Border-radius matches .bookmark-card (10px).
+ *
+ * Note: style.css also has .bookmark-card-add and .add-bookmark-card —
+ * those are unused remnants. The live DOM class is .add-refresh-bookmark.
+ */
+
+.add-refresh-bookmark {
+  background: rgba(255, 255, 255, 0.55);    /* ghost white — present but not solid */
+  border: 1px dashed rgba(0, 0, 0, 0.35);   /* darker + thicker dashes, clearly readable */
+  border-radius: 10px;
+  box-shadow: none;
+  color: rgba(0, 0, 0, 0.45);
+  transition:
+    border-color 0.18s cubic-bezier(0.22, 1, 0.36, 1),
+    color        0.18s cubic-bezier(0.22, 1, 0.36, 1),
+    background   0.18s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.add-refresh-bookmark:hover {
+  background: rgba(255, 255, 255, 0.80);
+  border-color: var(--color-accent);
+  color: var(--color-accent);
+  box-shadow: none;
+}
+
+/* Icon row: + and ★ side by side */
+.add-bm-icon-row {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin-bottom: 7px;
+}
+
+/* Label — matches bookmark title font size */
+.add-bm-label {
+  font-size: var(--fs-xxs);   /* 0.75rem / 12px — same as .bookmark-title */
+  text-align: center;
+  line-height: 1.2;
+}
+
+/* Dark theme: slightly lighter than page bg (#121212) so it reads as a surface */
+:root[data-theme="dark"] .add-refresh-bookmark {
+  background: #1e1e1e;                        /* one step above page background */
+  border-color: rgba(255, 255, 255, 0.30);    /* more visible dashes in dark */
+  color: rgba(255, 255, 255, 0.45);
+}
+
+:root[data-theme="dark"] .add-refresh-bookmark:hover {
+  background: #252525;
+  border-color: var(--color-accent);
+  color: var(--color-accent);
+}
+
+
+/* ══ FOLDER CARDS ════════════════════════════════════════════════════
+ *
+ * Phase 2: folder card grid + hover states.
+ * Same design language as .bookmark-card above:
+ *   - No visible border at rest; shadow provides elevation.
+ *   - Hover = deeper shadow + border ring. No transform or scale.
+ *   - Dark theme scoped rules mirror the bookmark card dark treatment.
+ *
+ * NOTE: style.css has `border-color: var(--color-folder-border) !important`
+ * on .folder-card (resolves to blue in light theme, yellow in dark).
+ * Our overrides also use !important so source-order (this file loads
+ * after style.css) reliably wins the cascade.
+ *
+ * Border-radius stays at 15px (vs bookmark cards 10px): the extra
+ * rounding visually signals "container" vs "individual item".
+ */
+
+
+/* ── LIGHT: rest ─────────────────────────────────────────────────── */
+
+.folder-card {
+  border: 1px solid rgba(0, 0, 0, 0.09) !important;   /* nearly invisible; overrides blue */
+  border-radius: 15px;
+  box-shadow:
+    0 2px 4px rgba(0, 0, 0, 0.09),
+    0 4px 16px rgba(0, 0, 0, 0.11);
+  transform: none;
+  user-select: none;   /* prevent text selection on drag attempt */
+  transition:
+    box-shadow        0.28s cubic-bezier(0.22, 1, 0.36, 1),
+    border-color      0.28s cubic-bezier(0.22, 1, 0.36, 1),
+    background-color  0.32s ease;   /* slightly slower than shadow/border — reads as a color blend */
+}
+
+/* Keep icon-side slots at a fixed width so the center folder icon stays
+   visually centered even when the pencil or delete button is absent. */
+.folder-card .icon-side {
+  min-width: 28px;
+}
+
+/* Remove the legacy manual left-shift that was compensating for an asymmetric
+   header layout. With equal-width icon-side slots the image is already centered
+   by text-align: center on .icon-center, so no translateX offset is needed. */
+.folder-card .folder-icon-image {
+  transform: none;
+}
+
+
+/* ── LIGHT: hover ────────────────────────────────────────────────── */
+/*
+ * Removes transform: scale(1.05) and yellow hover bg from style.css.
+ * background-color holds at rest color; border ring + deeper shadow
+ * signal hover — consistent with .bookmark-card hover treatment.
+ */
+
+.folder-card:hover {
+  /* background-color intentionally absent: var(--color-folder-hover) from style.css
+     provides the theme hover color — yellow in light, dark blue in dark.
+     Folder cards are drop zones, so they share hover semantics with breadcrumbs
+     and top controls, not with bookmark cards. */
+  border-color: rgba(0, 0, 0, 0.22) !important; /* visible ring on hover */
+  box-shadow:
+    0 4px 8px rgba(0, 0, 0, 0.13),
+    0 8px 24px rgba(0, 0, 0, 0.14);
+  transform: none;
+}
+
+
+/* ══ DARK THEME FOLDER CARDS ══════════════════════════════════════════
+ *
+ * Higher specificity (0-2-1) + !important beats style.css border-color.
+ * Mirrors dark .bookmark-card states exactly:
+ *   Rest  → #4a4949  (matches --color-folder in dark theme)
+ *   Hover → #000000  deep black with white border ring
+ */
+
+:root[data-theme="dark"] .folder-card {
+  background: #4a4949;
+  border-color: rgba(255, 255, 255, 0.08) !important;   /* nearly invisible at rest */
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.40);
+}
+
+:root[data-theme="dark"] .folder-card:hover {
+  /* Must be explicit here: the dark REST rule above has specificity 0-3-0, which
+     beats the style.css hover rule at 0-2-0. This rule at 0-4-0 wins both. */
+  background-color: var(--color-folder-hover);          /* = rgb(0,0,165) dark blue */
+  border-color: rgba(255, 255, 255, 0.32) !important;   /* white ring on hover */
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.60);
+  transform: none;
+}
+
+:root[data-theme="dark"] .folder-card.drag-over {
+  /* Same specificity fix as hover: dark REST rule (0-3-0) beats style.css
+     .folder-card.drag-over (0-2-0). This rule at 0-4-0 restores the blue. */
+  background-color: var(--color-folder-hover);          /* = rgb(0,0,165) dark blue */
+}
+
+
+/* ── "just dropped" ring ─────────────────────────────────────────── */
+/*
+ * After a drop, the source card can retain .drag-origin (dashed outline)
+ * while also receiving .just-dropped. Force outline: none so only the
+ * box-shadow rings are visible — no dotted line bleed-through.
+ */
+
+.bookmark-card.just-dropped,
+.folder-card-just-dropped {
+  outline: none !important;
+}
+
+/*
+ * Dark theme: invert ring colors — white inner against #4a4949 card,
+ * black outer for separation — same thicknesses as the light-theme rings.
+ */
+
+:root[data-theme="dark"] .bookmark-card.just-dropped,
+:root[data-theme="dark"] .folder-card-just-dropped {
+  box-shadow: 0 0 0 2px #fff, 0 0 0 3px #000;
+}
+
+
+/* ── ADD SUBFOLDER BUTTON ────────────────────────────────────────── */
+/*
+ * Harmonize to design-system primary green #16a34a — matches #bm-save,
+ * .bm-btn-primary, etc. Targeted by ID to avoid affecting other .add-item
+ * elements. style.css used rgb(52,159,52) with a different hover.
+ */
+
+#add-folder-btn {
+  background: #16a34a;
+  border-color: #15803d;
+}
+#add-folder-btn:hover {
+  background: #15803d;
+}

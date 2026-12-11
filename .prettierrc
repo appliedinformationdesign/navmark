@@ -1,0 +1,9 @@
+{
+  "printWidth": 100,
+  "tabWidth": 5,
+  "singleQuote": true,
+  "trailingComma": "es5",
+  "semi": true,
+  "bracketSpacing": true,
+  "arrowParens": "always"
+}

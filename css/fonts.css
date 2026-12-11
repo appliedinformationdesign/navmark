@@ -1,0 +1,19 @@
+@font-face {
+  font-family: "InterVar";
+  src: url("../fonts/InterVariable.woff2") format("woff2");
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+}
+/* Use Inter everywhere */
+html { font-size: 16px; }  /* rem baseline */
+body {
+  font-family: "InterVar", system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+  line-height: 1.45;
+}
+
+/* Optional Firefox nudge (only if FF looks smaller after testing)
+@supports (-moz-appearance: none) {
+  html { font-size: 17px; }
+}
+*/

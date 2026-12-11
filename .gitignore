@@ -1,0 +1,36 @@
+# NavmarkExtension2 .gitignore
+
+# Chrome Extension zip package artifacts
+*.zip
+
+# Node dependencies
+node_modules/
+
+# VS Code / Visual Studio settings
+.vscode/
+!.vscode/settings.json
+.vs/
+
+# Windows OS files
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Logs
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+*.log
+*.tmp
+*.swp
+*.swo
+
+# Build output
+dist/
+build/
+
+# License testing
+storeTesting.txt
+
+# Claude Code local settings
+.claude/

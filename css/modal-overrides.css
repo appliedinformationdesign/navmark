@@ -1,0 +1,254 @@
+/*
+ * modal-overrides.css
+ * Modernizes modal surface color and button hierarchy.
+ * Load AFTER css/style.css in index.html.
+ *
+ * Design hierarchy:
+ *   PRIMARY    → filled green  #16a34a  (Save, Move — safe/confirmatory)
+ *   OPEN       → filled blue   #2563eb  (navigate — white text, darker hover)
+ *   DANGER     → filled red    #dc2626  (Delete — destructive)
+ *   UTILITY    → outlined gray          (Export — rarely needed, not a decision)
+ *   CANCEL     → ghost gray             (safe exit — never red)
+ */
+
+
+/* ── MODAL SURFACE ───────────────────────────────────────────────────
+ * Light theme: white surface lifts off #e3e2e2 page background.
+ * Dark theme: existing var(--color-card) rule in style.css handles it
+ * correctly already — no override needed for dark.
+ */
+
+:root[data-theme="light"] #bookmark-modal {
+  background: #ffffff;
+  border: 1px solid rgba(0, 0, 0, 0.10);
+  box-shadow: 0 4px 24px rgba(0, 0, 0, 0.10), 0 1px 4px rgba(0, 0, 0, 0.07);
+}
+
+
+/* ── BUTTON BASE ─────────────────────────────────────────────────────
+ * Bump font-weight so labels are clearly legible at small sizes.
+ */
+
+.bm-btn {
+  font-weight: 500;
+}
+
+
+/* ── PRIMARY — Save and Close, Move Selected Bookmark ────────────── */
+
+.bm-btn-primary {
+  background: #16a34a;
+  border-color: #15803d;
+  color: #fff;
+  font-weight: 600;
+}
+.bm-btn-primary:hover {
+  background: #15803d;
+  filter: none;
+}
+
+
+/* ── OPEN / NAVIGATE — filled blue, white text ───────────────────── */
+/*
+ * Filled blue creates a 3-tier hierarchy:
+ *   green = save data · red = destroy data · blue = navigate/open.
+ * Consistent with filled green/red: same solid+white+darker-hover pattern.
+ */
+
+#bookmark-open,
+#modal-open-all-marked {
+  background: #2563eb;
+  border-color: #1d4ed8;
+  color: #fff;
+  font-weight: 600;
+}
+#bookmark-open:hover,
+#modal-open-all-marked:hover {
+  background: #1d4ed8;
+  filter: none;
+}
+
+
+/* ── DANGER — Delete ─────────────────────────────────────────────── */
+/*
+ * Overrides two competing rules in style.css (#dd192c / #c62828).
+ * Unified to a single refined red.
+ */
+
+.bm-btn-danger,
+#bookmark-delete-all-marked {
+  background: #dc2626;
+  border-color: #b91c1c;
+  color: #fff;
+  font-weight: 600;
+}
+.bm-btn-danger:hover,
+#bookmark-delete-all-marked:hover {
+  background: #b91c1c;
+  filter: none;
+}
+
+
+/* ── EXPORT — outlined neutral, de-emphasized ────────────────────── */
+/*
+ * Export is a utility action, not a decision point.
+ * Outlined with a stronger border (0.45) so it reads on white modal bg.
+ * Slight fill on hover confirms interactivity without overpowering.
+ */
+
+.btn-export {
+  background: transparent;
+  border: 1.5px solid rgba(0, 0, 0, 0.45);
+  color: #374151;
+}
+.btn-export:hover {
+  background: rgba(0, 0, 0, 0.06);
+  border-color: rgba(0, 0, 0, 0.60);
+  filter: none;
+}
+
+
+/* ── CREATE NEW BOOKMARK modal (#tab-to-bookmark-modal) ──────────── */
+
+/* Save: green primary */
+#bm-save {
+  background: #16a34a;
+  border: 1px solid #15803d;
+  color: #fff;
+  font-weight: 600;
+}
+#bm-save:hover {
+  background: #15803d;
+}
+
+/* Cancel: neutral ghost — NOT red. Cancel is safe, not destructive. */
+#bm-cancel {
+  background: transparent;
+  border: 1.5px solid rgba(0, 0, 0, 0.20);
+  color: #6b7280;
+}
+#bm-cancel:hover {
+  background: rgba(0, 0, 0, 0.04);
+  border-color: rgba(0, 0, 0, 0.32);
+  color: #374151;
+  filter: none;
+}
+
+
+/* ══ DARK THEME OVERRIDES ════════════════════════════════════════════
+ * Outlined and ghost buttons need inverted colors on dark surfaces.
+ * Filled buttons (primary green, danger red) look fine as-is.
+ */
+
+/* Open buttons: filled blue works on dark surfaces without adjustment.
+   No dark override needed — #2563eb/#1d4ed8 is legible on dark modal bg. */
+
+/* Export: muted white outline on dark */
+:root[data-theme="dark"] .btn-export {
+  border-color: rgba(255, 255, 255, 0.22);
+  color: #9ca3af;
+}
+:root[data-theme="dark"] .btn-export:hover {
+  background: rgba(255, 255, 255, 0.06);
+}
+
+/* Cancel in Create New Bookmark modal on dark */
+:root[data-theme="dark"] #bm-cancel {
+  border-color: rgba(255, 255, 255, 0.18);
+  color: #9ca3af;
+}
+:root[data-theme="dark"] #bm-cancel:hover {
+  background: rgba(255, 255, 255, 0.06);
+  color: #d1d5db;
+}
+
+
+/* ══ TAB DROPDOWN BUTTON OVERRIDES ══════════════════════════════════
+ * Load order: after style.css, so same-specificity rules here win.
+ */
+
+/* ── Save button: + icon replaces bookmark ──────────────────────── */
+/*
+ * style.css sets the bookmark mask on .tab-to-bookmark-save::before.
+ * Override it here with the plus sign — same SVG path used in the
+ * Add Bookmark ghost card (M11 11V5h2v6h6v2h-6v6h-2v-6H5v-2z).
+ * Star ::after is unchanged.
+ */
+
+.tab-to-bookmark-save::before {
+  -webkit-mask-image: url("data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%2024%2024%27%3E%3Cpath%20d%3D%27M11%2011V5h2v6h6v2h-6v6h-2v-6H5v-2z%27%2F%3E%3C%2Fsvg%3E") !important;
+          mask-image: url("data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%2024%2024%27%3E%3Cpath%20d%3D%27M11%2011V5h2v6h6v2h-6v6h-2v-6H5v-2z%27%2F%3E%3C%2Fsvg%3E") !important;
+}
+
+
+/* ── Pinned-tab close button: ghost state ───────────────────────── */
+/*
+ * When a tab is pinned, JS adds .is-disabled to .tab-close-btn.
+ * style.css default: full red at rest, then turns solid black on hover.
+ * Override: ghost outlined red — clearly shows "can't close" without
+ * the alarming black hover. Hover just brightens the outline slightly.
+ */
+
+.tab-close-btn.is-disabled {
+  background: transparent !important;
+  border: 1.5px solid rgba(172, 19, 35, 0.38);
+  color: rgba(172, 19, 35, 0.50);
+  filter: none !important;
+}
+.tab-close-btn.is-disabled:hover {
+  background: transparent !important;
+  border-color: rgba(172, 19, 35, 0.55);
+  filter: none !important;
+}
+
+
+/* ── Tabs-dropdown save button: "Bookmark ★" — no plus icon ─────── */
+/*
+ * In the Tabs dropdown each row's save button is inside .tab-actions.
+ * The global ::before rule above overrides the bookmark icon to +.
+ * Here we suppress ::before for the Tabs context — the button now
+ * reads "Bookmark" text + star (::after) only, no leading plus.
+ * Padding and font trimmed to compensate for the wider "Bookmark" text.
+ */
+.tab-actions .tab-to-bookmark-save::before,
+#tab-history-dropdown .tab-to-bookmark-save::before {
+  display: none !important;
+}
+
+.tab-actions .tab-to-bookmark-save,
+#tab-history-dropdown .tab-to-bookmark-save {
+  --save-icon-size: 13px;
+  padding: 2px 4px !important;
+  font-size: 0.82rem !important;
+  min-width: 87px !important;
+  min-height: 26px !important;
+}
+
+/* ── Tabs-dropdown close button: match Bookmark font size ────────── */
+.tab-actions .tab-close-btn {
+  font-size: 0.82rem !important;
+  min-width: 88px;
+}
+
+/* ── Pin button: expanded hit target (no layout change) ─────────── */
+/*
+ * padding + equal negative margin = larger clickable area with zero
+ * layout impact. The whitespace around the icon is now all clickable.
+ * Adjust px values freely — layout never shifts.
+ */
+#tab-switcher-dropdown .tab-pin-btn {
+  padding: 6px 14px;
+  margin: -6px -14px;
+}
+
+/* ── Strip browser-default button borders from tab dropdown buttons ─ */
+/*
+ * Neither .tab-to-bookmark-save nor .tab-close-btn sets border in
+ * style.css, so Chrome's UA stylesheet (border: 2px outset ButtonBorder)
+ * was showing through. Explicit border:none beats UA defaults.
+ */
+.tab-actions .tab-to-bookmark-save,
+#tab-history-dropdown .tab-to-bookmark-save,
+.tab-actions .tab-close-btn {
+  border: none !important;
+}

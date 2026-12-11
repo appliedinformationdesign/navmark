@@ -1,0 +1,479 @@
+// background.js — Chrome MV3 service worker (module)
+//log('Navmark background service worker loaded');
+
+// ---------------------------------------------------------
+// 0. BASIC CONSTANTS & DEBUG FLAGS
+// ---------------------------------------------------------
+
+const APP_URL = chrome.runtime.getURL('index.html');
+const DEBUG_BOOKMARKS = false; // flip to true when debugging bookmarks.create
+
+const BG_DEV = false; // flip true in dev builds only
+const log = (...a) => BG_DEV && log(...a);
+const debug = (...a) => BG_DEV && console.debug(...a);
+const warn  = (...a) => BG_DEV && console.warn(...a);
+
+
+// ---------------------------------------------------------
+// 0.5. STRAIGHTEN OUT OPEN FLAGS IN HISTORY DROPDOWN
+// ---------------------------------------------------------
+
+let OPEN_URLS_CACHE = [];
+let OPEN_URLS_CACHE_TS = 0;
+
+function setOpenUrlsCache(urls) {
+  OPEN_URLS_CACHE = Array.isArray(urls) ? urls : [];
+  OPEN_URLS_CACHE_TS = Date.now();
+}
+
+
+
+
+// ---------------------------------------------------------
+// 1. DEBUG HELPERS (OPTIONAL MONKEY PATCH)
+// ---------------------------------------------------------
+
+if (DEBUG_BOOKMARKS) {
+     patchBookmarksCreate();
+}
+
+function patchBookmarksCreate() {
+     if (!chrome?.bookmarks?.create || chrome.bookmarks.__patchedCreate) return;
+
+     const _origCreate = chrome.bookmarks.create;
+     chrome.bookmarks.create = function patchedCreate(options, cb) {
+          const stack = new Error('bookmarks.create caller').stack;
+          console.debug('[MONKEY] chrome.bookmarks.create CALLED with:', options, '\n', stack);
+          return _origCreate.call(chrome.bookmarks, options, cb);
+     };
+     chrome.bookmarks.__patchedCreate = true;
+}
+
+// ---------------------------------------------------------
+// 2. GENERIC HELPERS
+// ---------------------------------------------------------
+
+/**
+ * Safe wrapper around chrome.runtime.sendMessage that swallows the
+ * "Receiving end does not exist" error when no page is listening.
+ */
+function safeSend(message) {
+     try {
+          chrome.runtime.sendMessage(message, () => void chrome.runtime.lastError);
+     } catch (_) {
+          // Service worker may be stopping; ignore.
+     }
+}
+
+/**
+ * Returns an array of URLs for all open tabs.
+ */
+async function snapshotOpenUrls() {
+     const tabs = await chrome.tabs.query({});
+     return tabs.map((t) => t.url).filter(Boolean);
+}
+
+/**
+ * Sends current open tabs to any listening Navmark pages.
+ */
+function sendOpenTabsUpdate() {
+     snapshotOpenUrls().then((urls) => {
+          chrome.runtime.sendMessage(
+               { type: 'OPEN_TABS_SNAPSHOT', urls },
+               () => void chrome.runtime.lastError
+          );
+     });
+}
+
+/**
+ * Persist the last folder ID the user viewed.
+ * Exported so you *could* import it from other modules in MV3,
+ * but more commonly you’ll call it via a runtime message.
+ */
+export async function persistCurrentFolderId(folderId) {
+     await chrome.storage.local.set({ lastFolderId: String(folderId) });
+}
+
+// ---------------------------------------------------------
+// 3. INSTALL / UPDATE DEFAULTS
+// ---------------------------------------------------------
+
+// NOTE: Keep in sync with UI_DEFAULTS in index.js
+const DEFAULTS = {
+     theme: 'light',
+     bgOverrideColor: '#d5c9ffff', // light blue, not currently used
+     resumeInLastFolder: true,
+     gridColumns: 'auto',
+     hideClock: true,
+     startFolderId: '1', // safe fallback; real value resolved below
+     startFolderLabel: 'Bookmarks Bar',
+};
+
+async function resolveBookmarksBar() {
+     try {
+          const tree = await chrome.bookmarks.getTree();
+          const root = tree?.[0];
+
+          // Chrome’s usual children: id "1" (Bookmarks Bar), "2" (Other), "3" (Mobile)
+          const bar =
+               root?.children?.find((n) => n.id === '1') ||
+               root?.children?.find((n) => /bookmarks?\s*bar/i.test(n.title || '')) ||
+               null;
+
+          if (bar) {
+               return {
+                    startFolderId: bar.id,
+                    startFolderLabel: bar.title || 'Bookmarks Bar',
+               };
+          }
+     } catch (e) {
+          console.warn('[defaults] resolveBookmarksBar failed:', e);
+     }
+     // Fallback (works on Chrome; harmless elsewhere)
+     return { startFolderId: '1', startFolderLabel: 'Bookmarks Bar' };
+}
+
+chrome.runtime.onInstalled.addListener(async ({ reason }) => {
+     log('🛠️ onInstalled:', reason);
+
+     if (reason === 'install') {
+          const resolved = await resolveBookmarksBar();
+          const seed = {
+               ...DEFAULTS,
+               ...resolved,
+               installTimestamp: Date.now(),
+          };
+          await chrome.storage.sync.set(seed);
+          log('[install] seeded defaults:', seed);
+     } else if (reason === 'update') {
+          // Backfill only missing keys (don’t overwrite user choices)
+          const current = await chrome.storage.sync.get(null);
+          const patch = {};
+
+          for (const [k, v] of Object.entries(DEFAULTS)) {
+               if (!(k in current)) {
+                    patch[k] = v;
+               }
+          }
+
+          if (!('startFolderId' in current)) {
+               Object.assign(patch, await resolveBookmarksBar());
+          }
+
+          if (Object.keys(patch).length) {
+               await chrome.storage.sync.set(patch);
+               log('[update] backfilled defaults:', patch);
+          }
+     }
+
+     // On install/update, send the initial open-tabs update
+     sendOpenTabsUpdate();
+});
+
+// ---------------------------------------------------------
+// 4. BOOKMARK LISTENERS
+// ---------------------------------------------------------
+
+chrome.bookmarks.onCreated.addListener(async (id, node) => {
+     log('📌 onCreated fired:', node);
+     try {
+          const key = `bookmarkUserOrder${node.parentId}`;
+          const got = await chrome.storage.local.get(key);
+          const arr = Array.isArray(got[key]) ? got[key].slice() : [];
+
+          if (!arr.includes(id)) {
+               arr.push(id); // append at end by default
+               await chrome.storage.local.set({ [key]: arr });
+              debug('[BG upsert after CREATE]', key, arr.length, arr);
+          }
+     } catch (e) {
+          warn('BG upsert failed:', e);
+     }
+
+     // Optional: notify UI that something changed
+     safeSend({
+          type: 'bookmarkChanged',
+          action: 'created',
+          data: { id, parentId: node.parentId, index: node.index ?? null },
+     });
+});
+
+chrome.bookmarks.onRemoved.addListener((id, removeInfo) => {
+     safeSend({
+          type: 'bookmarkChanged',
+          action: 'removed',
+          data: {
+               id,
+               parentId: removeInfo.parentId,
+               index: removeInfo.index,
+          },
+     });
+});
+
+chrome.bookmarks.onChanged.addListener((id, changeInfo) => {
+     safeSend({
+          type: 'bookmarkChanged',
+          action: 'changed',
+          data: {
+               id,
+               title: changeInfo.title ?? null,
+               url: changeInfo.url ?? null,
+          },
+     });
+});
+
+chrome.bookmarks.onMoved.addListener((id, moveInfo) => {
+     safeSend({
+          type: 'bookmarkChanged',
+          action: 'moved',
+          data: { id, moveInfo }, // { parentId, oldParentId, index, oldIndex }
+     });
+});
+
+// ---------------------------------------------------------
+// 5. TAB LISTENERS
+// ---------------------------------------------------------
+
+// Basic "something about tabs changed" ping
+chrome.tabs.onCreated.addListener(() => {
+     safeSend({ type: 'tabUpdate' });
+});
+
+chrome.tabs.onRemoved.addListener(() => {
+     safeSend({ type: 'tabUpdate' });
+     safeSend({ type: 'TAB_CLOSED' });
+     sendOpenTabsUpdate();
+});
+
+chrome.tabs.onUpdated.addListener((tabId, changeInfo) => {
+     if (changeInfo.url) {
+          safeSend({
+               type: 'TAB_URL_CHANGED',
+               tabId,
+               url: changeInfo.url,
+          });
+          sendOpenTabsUpdate();
+     }
+});
+
+chrome.tabs.onReplaced.addListener(() => {
+     safeSend({ type: 'TAB_REPLACED' });
+     sendOpenTabsUpdate();
+});
+
+// ---------------------------------------------------------
+// 6. STORAGE LISTENERS (e.g., Pro status)
+// ---------------------------------------------------------
+
+chrome.storage.onChanged.addListener((changes, area) => {
+     if (area === 'local' && changes.isProUser) {
+          const newVal = !!changes.isProUser.newValue;
+          log('🔐 Pro status changed in background:', newVal);
+
+          safeSend({
+               type: 'proStatusChanged',
+               isProUser: newVal,
+          });
+     }
+});
+
+// ---------------------------------------------------------
+// 7. STARTUP BEHAVIOR
+// ---------------------------------------------------------
+
+// On browser startup, ensure a pinned, inactive Navmark tab exists
+chrome.runtime.onStartup.addListener(async () => {
+     const tabs = await chrome.tabs.query({ url: APP_URL });
+     if (tabs.length === 0) {
+          await chrome.tabs.create({
+               url: APP_URL,
+               pinned: true,
+               active: false,
+          });
+     }
+});
+
+// ---------------------------------------------------------
+// 8. ACTION (TOOLBAR ICON) HANDLER
+// ---------------------------------------------------------
+
+chrome.action.onClicked.addListener(() => {
+     chrome.tabs.create({ url: APP_URL });
+});
+
+// ---------------------------------------------------------
+// 9. MESSAGE HANDLERS
+// ---------------------------------------------------------
+
+ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
+  if (msg?.type === 'GET_OPEN_URLS') {
+    log('[bg] GET_OPEN_URLS received', msg.requestId);
+
+    // ✅ respond immediately to beat the "unhandled" responder
+    sendResponse({
+      ok: true,
+      urls: OPEN_URLS_CACHE,
+      ts: OPEN_URLS_CACHE_TS,
+      requestId: msg.requestId,
+      responder: 'bg:GET_OPEN_URLS(sync-cache)'
+    });
+
+    // optional: refresh cache in the background (no sendResponse here)
+    snapshotOpenUrls()
+      .then((urls) => {
+        setOpenUrlsCache(urls);
+      })
+      .catch((err) => console.warn('[bg] snapshotOpenUrls refresh failed', err));
+
+    return; // no need return true because we responded sync
+  }
+});
+
+
+
+// ---------------------------------------------------------
+// 10. DROPDOWN MENU OPTIONS
+// ---------------------------------------------------------
+
+chrome.runtime.onInstalled.addListener(() => {
+     // 1) Open dashboard from anywhere
+     chrome.contextMenus.create({
+          id: 'open-dashboard',
+          title: 'Open Navmark Dashboard',
+          contexts: ['all'],
+     });
+
+     // 2) Bookmark the current page
+     chrome.contextMenus.create({
+          id: 'bookmark-page',
+          title: 'Save this page to Navmark',
+          contexts: ['page'],
+     });
+
+     // 3) Bookmark a link without opening it
+     chrome.contextMenus.create({
+          id: 'bookmark-link',
+          title: 'Save this link to Navmark',
+          contexts: ['link'],
+     });
+
+     // 4) Search highlighted text with user’s chosen engine
+     chrome.contextMenus.create({
+          id: 'search-selection',
+          title: 'Search selection with Navmark engine',
+          contexts: ['selection'],
+     });
+});
+
+chrome.contextMenus.onClicked.addListener(async (info, tab) => {
+     //log('[Navmark] context menu clicked:', info, tab);
+
+     if (info.menuItemId === 'open-dashboard') {
+          //log('[Navmark] open-dashboard chosen');
+          return openOrFocusDashboard();
+     }
+
+     if (info.menuItemId === 'bookmark-page') {
+          //log('[Navmark] bookmark-page chosen, tab:', tab);
+          if (tab?.url) {
+               return quickBookmark(tab.title || tab.url, tab.url);
+          }
+          //console.warn('[Navmark] bookmark-page: no tab.url!');
+          return;
+     }
+
+     if (info.menuItemId === 'bookmark-link') {
+          //log('[Navmark] bookmark-link chosen, linkUrl:', info.linkUrl);
+          if (info.linkUrl) {
+               return quickBookmark(info.linkUrl, info.linkUrl);
+          }
+          //console.warn('[Navmark] bookmark-link: no linkUrl!');
+          return;
+     }
+
+     if (info.menuItemId === 'search-selection' && info.selectionText) {
+         //log('[Navmark] search-selection chosen, text:', info.selectionText);
+          const { 'web.selectedEngine': engine = 'google' } = await chrome.storage.local.get(
+               'web.selectedEngine'
+          );
+
+          const url = engineResultsUrl(engine, info.selectionText);
+          return chrome.tabs.create({ url });
+     }
+});
+
+//---------------------------------------------------------
+// pin unpin tabs dropdown controls
+//---------------------------------------------------------
+chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
+     if (msg?.type === 'GET_OPEN_URLS') {
+          log('[bg] GET_OPEN_URLS received');
+
+          snapshotOpenUrls()
+               .then((urls) => {
+                    log('[bg] replying with', urls.length, 'urls');
+                    sendResponse({ ok: true, urls });
+               })
+               .catch((err) => {
+                    console.warn('[bg] GET_OPEN_URLS failed:', err);
+                    sendResponse({ ok: false, error: String(err) });
+               });
+
+          return true;
+     }
+});
+
+// TEMP stub of openOrFocusDashboard so you see it works:
+async function openOrFocusDashboard() {
+     const url = chrome.runtime.getURL('index.html');
+
+     const tabs = await chrome.tabs.query({});
+     const existing = tabs.find((t) => t.url === url);
+
+     if (existing) {
+          await chrome.tabs.update(existing.id, { active: true });
+          await chrome.windows.update(existing.windowId, { focused: true });
+     } else {
+          await chrome.tabs.create({ url });
+     }
+}
+
+async function getDefaultFolderId() {
+     const { defaultFolderId } = await chrome.storage.local.get('defaultFolderId');
+     // Fallback to "Bookmarks Bar" or whatever you prefer:
+     return defaultFolderId || '1';
+}
+
+async function quickBookmark(title, url) {
+     if (!url) {
+          console.warn('[Navmark] quickBookmark called without a URL:', { title, url });
+          return;
+     }
+
+     try {
+          const parentId = await getDefaultFolderId();
+          const bookmark = await chrome.bookmarks.create({
+               parentId,
+               title: title || url,
+               url,
+          });
+          log('[Navmark] quickBookmark created:', bookmark);
+     } catch (err) {
+          console.error('[Navmark] quickBookmark failed:', err, { title, url });
+     }
+}
+
+// TEMP stub of engineResultsUrl using your DEFAULT_ENGINES list:
+function engineResultsUrl(engineKey, query) {
+     const DEFAULT_ENGINES = [
+          { key: 'google', label: 'Google', url: 'https://www.google.com/search?q={q}' },
+          { key: 'bing', label: 'Bing', url: 'https://www.bing.com/search?q={q}' },
+          { key: 'ddg', label: 'DuckDuckGo', url: 'https://duckduckgo.com/?q={q}' },
+          { key: 'yahoo', label: 'Yahoo', url: 'https://search.yahoo.com/search?p={q}' },
+          { key: 'brave', label: 'Brave', url: 'https://search.brave.com/search?q={q}' },
+     ];
+
+     const engine = DEFAULT_ENGINES.find((e) => e.key === engineKey) || DEFAULT_ENGINES[0];
+
+     return engine.url.replace('{q}', encodeURIComponent(query));
+}

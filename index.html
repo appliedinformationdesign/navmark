@@ -1,0 +1,260 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Navmark Start Page for Bookmarks and Tabs</title>
+
+ <!-- Script can stay -->
+  <script type="module" src="./index.js"></script>
+
+  <link rel="preload" href="fonts/InterVariable.woff2" as="font" type="font/woff2" crossorigin>
+
+  <link rel="stylesheet" href="css/fonts.css">
+  <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="css/card-overrides.css">
+  <link rel="stylesheet" href="css/modal-overrides.css">
+  <link rel="stylesheet" href="css/nav-overrides.css">
+
+  <link rel="shortcut icon" href="icons/N32X32.png">
+
+</head>
+
+<body>
+
+<!-- to dim background when dropdowns are active    -->
+<div class="dropdown-scrim" id="dropdown-scrim"></div>
+
+
+
+
+
+
+<!-- Top bar: 3 columns (clock | center | settings) -->
+<div id="top-bar" class="top-bar">
+
+
+<!-- Left: Clock -->
+<div id="clock-slot" class="top-slot left hide-clock">
+  <div id="time-and-date" class="ctl ctl-clock">
+    <div id="clock"></div>
+    <div id="date"></div>
+  </div>
+</div>
+
+
+ 
+
+  <!-- Middle: either Pro chips OR Upgrade banner -->
+  <div id="center-slot" class="top-slot center">
+    <!-- Pro tools (visible when isPro === true) -->
+    <div id="pro-tools" class="pro-tools">
+      <!-- mark every Pro feature with .pro-only -->
+      
+  
+
+<div id="find-bookmarks-container" class="ctl ctl-find-bookmarks pro-only">
+  <input id="bookmark-search-input" data-cycle="find-input"
+         class="find-search-input pill-input"
+         type="text" placeholder="Bookmarks" />
+  <div id="bookmark-search-dropdown" class="dropdown-panel"></div>
+</div>
+
+<div id="find-folders-container" class="ctl ctl-find-folders pro-only">
+  <input id="find-folders" data-cycle="find-input"
+         class="find-search-input pill-input"
+         type="text" placeholder="Folders" />
+  <div id="folder-search-dropdown" class="dropdown-panel"></div>
+</div>
+
+<div id="find-tabs-container" class="ctl ctl-find-tabs pro-only">
+  <input id="tab-switcher-bar" data-cycle="find-input"
+         class="find-search-input pill-input"
+         type="text"  />
+  <div id="tab-switcher-dropdown" class="dropdown-panel"></div>
+</div>
+
+<div id="find-tabs-closed" class="ctl ctl-find-tabs pro-only">
+  <input id="tab-history-bar" data-cycle="find-input"
+         class="find-search-input pill-input"
+         type="text"   />
+  <div id="tab-history-dropdown" class="dropdown-panel"></div>
+</div>
+
+ 
+      
+
+<!-- Web Search  -->
+<div id="web-search-container"  class="ctl ctl-web-search pro-only">
+  <div class="search-field">
+    <div class="search-combo">
+      <div class="search-combo-inner">
+        <input id="web-search-input"   data-cycle="find-input"                   type="text" 
+        placeholder="Type to search web" autocomplete="off" />
+        <button id="engine-button" type="button" class="engine-btn" aria-haspopup="listbox"
+                aria-expanded="false" title="Choose search engine">Google ▾ </button>
+      </div>
+
+    
+
+       <button id="web-search-clear" class="search-clear" type="button" aria-label="Clear search" tabindex="0">&times;</button>
+
+
+      <!-- MOVE menu here so it's a descendant of .search-combo -->
+      <div id="engine-menu" class="engine-menu" role="listbox" tabindex="-1">
+        <div class="engine-item" data-engine="google">Google</div>
+        <div class="engine-item" data-engine="bing">Bing</div>
+        <div class="engine-item" data-engine="ddg">DuckDuckGo</div>
+        <div class="engine-item" data-engine="yahoo">Yahoo</div>
+        <div class="engine-item" data-engine="brave">Brave</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- keep  suggestions dropdown wherever, it’s breadcrumb-aligned -->
+  <div id="web-search-dropdown" class="dropdown-panel  " role="listbox" aria-label="Suggestions"></div>
+</div>
+
+
+</div>
+
+
+</div>
+
+  <!-- Right: settings (always visible) -->
+  <div id="settings-slot" class="top-slot right">
+      <div class="engine-combo" id="help-combo">
+        <button id="help-button" type="button" aria-expanded="false" aria-haspopup="menu">
+          Help ▾
+        </button>
+      <div id="help-menu" class="engine-menu" role="menu"></div>
+    </div>
+  </div>
+</div>
+
+<br> 
+
+<div id="breadcrumb" class="breadcrumb">
+  <button class="breadcrumb-up" id="breadcrumb-up-btn" title="Up one level">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <circle cx="12" cy="12" r="11" stroke="#fff" stroke-width="0.5" fill="none"/>
+      <polyline points="16 12 12 8 8 12" />
+      <polyline points="12 8 12 16" />
+    </svg>
+  </button>
+  <span class="breadcrumb-link" data-folder-id="0">Top</span>
+  <span class="breadcrumb-arrow"> » </span>
+  <span class="breadcrumb-link current" data-folder-id="1">Bookmarks bar</span>
+</div>
+
+
+ <!-- Bookmark Section -->
+<div id="bookmark-section">
+  <div id="bookmark-grid" class="grid"></div>
+</div>
+
+ <!-- Folder Section -->
+<div id="folder-section">
+
+  <div style="display: flex; justify-content: center; align-items: center; gap: 10px; margin-bottom: 8px;">
+
+    <div id="folder-section-label" class="subfolders-of" style="margin: 0;">Subfolders</div>
+
+<button id="add-folder-btn"
+        class="add-item"
+        type="button"
+        aria-label="Add a new subfolder"
+        title="Add a new subfolder">
+ + Add Subfolder
+</button>
+  </div>
+
+  <div id="folder-grid" class="grid"></div>
+</div>
+
+ <!-- Modals Below -->
+ 
+ <!-- Edit Folder Title or Delete Folder Modal -->
+  <div id="folder-confirm-modal" class="modal">
+    <h3>Edit Folder</h3>
+
+    <label>
+        Folder Title:
+        <input type="text" id="folder-modal-title-input" />
+      </label>
+
+      <button id="folder-modal-save">Save</button>
+      <button id="folder-modal-delete">Delete Folder</button>
+      <button id="folder-modal-close">Close</button>
+    </div>
+    <br><br>
+    
+  </div>
+
+<div id="folder-delete-modal" style="display:none;">
+  <div class="modal-card">
+    <h3 id="folder-delete-title">Delete Folder</h3>
+    <p id="folder-delete-message"></p>
+    <div class="modal-actions">
+      <button id="folder-delete-cancel" type="button">No, Cancel</button>
+      <button id="folder-delete-confirm" type="button">Yes, Delete</button>
+    </div>
+  </div>
+</div>
+
+</div>
+
+<!-- modal new general confirm multi delete bookmark multi delete folder multi  tab close modal-->
+<div id="nm-confirm-modal" class="nm-modal">
+  <div class="modal-card">
+    <h3 id="nm-confirm-title"></h3>
+    <p id="nm-confirm-message"></p>
+    <div class="modal-actions">
+      <button id="nm-confirm-cancel" type="button">Cancel</button>
+      <button id="nm-confirm-ok" type="button">OK</button>
+    </div>
+  </div>
+</div> 
+
+<!-- tab to bookmark modal MODAL -->
+<div id="tab-to-bookmark-modal" class="tab-to-bookmark-modal hidden" role="dialog" aria-modal="true" aria-labelledby="bm-modal-title">
+  <div class="modal-card">
+
+
+    <h3 id="bm-modal-title" class="tab-to-bookmark-modal-title">Create New Bookmark</h3>
+
+    <!-- 1) FIXED HEADER -->
+    <div class="modal-header">
+      
+    <div class="field">
+      <label for="bm-title-input">Title</label>
+      <textarea id="bm-title-input" class="bm-textarea" rows="3"></textarea>
+    </div>
+
+    <div class="field">
+      <label for="bm-url-input">URL</label>
+      <textarea id="bm-url-input" class="bm-textarea" rows="3"></textarea>
+    </div>
+
+    <!-- 2) SCROLLABLE MIDDLE (folder tree only) -->
+    <div class="modal-scroll">
+      <div class="field field-tree">
+        <label>Select Destination Folder for Bookmark</label>
+        <div id="folder-tree" class="folder-tree" tabindex="0" aria-label="Choose a folder"></div>
+        <input type="hidden" id="selected-folder-id" />
+      </div>
+    </div>
+ 
+    <!-- 3) FIXED FOOTER -->
+    <div class="tab-to-bookmark-modal-actions">
+      <label class="bookmark-option">
+        <input type="checkbox" id="allow-non-http">
+        Allow non-HTTPS URLs (includes http://, ftp://, app links, IP address)
+      </label>
+      <button id="bm-cancel" type="button">Cancel</button>
+      <button id="bm-save" type="button">Save to Destination Folder</button>
+    </div>
+  
+    
+</body>
+</html>

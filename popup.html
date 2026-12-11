@@ -1,0 +1,37 @@
+<!-- support user control of new tab functionality-->
+
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8" />
+  <title>Navmark Settings</title>
+  <style>
+    body {
+      font-family: system-ui, sans-serif;
+      font-size: 13px;
+      margin: 10px;
+      min-width: 220px;
+    }
+    label {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      margin-bottom: 10px;
+    }
+    button {
+      padding: 4px 8px;
+      cursor: pointer;
+    }
+  </style>
+</head>
+<body>
+  <label>
+    <input type="checkbox" id="toggle-newtab" />
+    Use Navmark for new tabs
+  </label>
+
+  <button id="open-tabmark">Open Navmark</button>
+
+  <script src="popup.js"></script>
+</body>
+</html>

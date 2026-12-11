@@ -1,0 +1,20 @@
+/**
+ * firefox-overrides.css
+ * Firefox-specific CSS corrections. Loaded last, after all other stylesheets.
+ * Populated during testing at Checkpoint 1-4. Empty until issues are found.
+ */
+
+/* ── Placeholder: add Firefox-specific fixes below as discovered ── */
+
+/* Options and How-To pages: Firefox renders flowing body text (p, h2, ul)
+ * at a slightly larger apparent size than Chrome with the InterVar font.
+ * The main app is unaffected because its text uses explicit var(--fs-sm) = 14px.
+ * Reducing the body font-size here brings visual size in line with Chrome.
+ * rem-based UI elements (buttons, form fields) are unaffected since rem
+ * anchors to html { font-size: 16px }, not body.
+ * Adjust value if Firefox layout changes after a font or OS update. */
+@supports (-moz-appearance: none) {
+  body.options-page {
+    font-size: 12px;
+  }
+}

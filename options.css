@@ -1,0 +1,128 @@
+html {
+  height: 100%;
+  background-image: var(--background-image);
+  background-size: cover;
+  background-repeat: no-repeat;
+  background-attachment: fixed;        /* 🔥 this is the key */
+  background-position: center center;
+  background-color: var(--background-color); /*fallback if image fails */
+  margin: 0;
+  padding: 0;
+}
+
+body{ 
+/*background-color: unset !important;  /*this gets rids of the purple default injection*/
+ background-color: var(--background-color);
+ 
+}
+
+
+
+/* THEME VARIABLES */
+:root {
+    --background-color: rgb(218, 218, 218);
+    --background-image: none;
+
+  --color-bg: rgb(218, 218, 218);
+  --color-bg-alt: rgb(201, 201, 201);
+  --color-card: #fff;
+  --color-card-alt: #f0f7ff;
+  --color-folder: rgb(241, 241, 241);
+  --color-folder-hover: #fafafa;
+  --color-border: #535353;
+  --color-border-strong: #000000;
+  --color-text: #222;
+  --color-text-light: #555;
+  --color-primary: #7fd219;
+  --color-accent: #43a047;
+  --color-marked: #388e3c;
+  --color-shadow: rgba(0,0,0,0.1);
+  --activated-msg: #eaf4eb;
+}
+[data-theme="dark"] {
+
+  --background-color: #000000;
+  --color-bg: #000000;
+  --color-bg-alt: #23272a;
+  --color-card: #414141;
+  --color-card-alt: #22252a;
+  --color-folder: #4a4949;
+  --color-folder-border: yellow;
+  --color-folder-hover: #22252a;
+  --color-border: #334035;
+  --color-border-strong: #d1f990;
+  --color-text: #ffffff;
+  --color-text-light: #b0b0b0;
+  --color-primary:  #d21919;
+  --color-accent: #43a047;
+  --color-marked: #43a047;
+  --color-shadow: rgba(0,0,0,0.5);
+  --activated-msg: #1e2e1e;
+}
+
+[data-theme="dark"] #breadcrumb {
+    background: var(--color-folder);
+    color: var(--color-text); 
+    /* White text already handled by var(--color-text) */
+}
+
+
+#default-folder-select {
+  max-width: 100%;
+  width: 100%;
+  box-sizing: border-box;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  overflow: hidden;
+  display: block;
+}
+
+.options-container {
+  max-width: 600px;
+  margin: 0 auto;
+  background-color: var(--color-bg-alt);
+  color: var(--color-text);
+  box-shadow: 0 2px 12px #1976d211;
+  padding: 12px 28px;
+  border-radius: 15px;
+  border: 2px solid var(--color-text);
+  overflow-x: auto;
+}
+
+#license-activated-message {
+  display: none;
+  margin-top: 0.1em;
+  font-size: var(--fs-md);
+  color: var(--color-text);
+  font-weight: 500;
+  background: var(--activated-msg);
+  padding: 40px;
+  border-radius: 25px;
+}
+/* ...existing code... */
+
+/* ── Upgrade CTA button in options.html ────────────────────── */
+.upgrade-cta-para {
+  margin-top: 1.2em;
+  margin-bottom: 1.2em;
+}
+
+.upgrade-cta-btn {
+  display: inline-block;
+  background: #16a34a;
+  color: #fff;
+  font-weight: 600;
+  font-size: 1.05rem;
+  padding: 10px 24px;
+  border-radius: 8px;
+  text-decoration: none;
+}
+
+.upgrade-cta-btn:hover {
+  background: #15803d;
+}
+
+.upgrade-note {
+  font-size: 0.9rem;
+  color: #6b7280;
+}

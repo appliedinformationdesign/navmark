@@ -1,0 +1,23 @@
+# Ensure text files use LF line endings
+* text=auto eol=lf
+
+# Treat common binary files as binary to prevent diff/merge issues
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.ico binary
+*.pdf binary
+*.zip binary
+*.exe binary
+
+# Mark minified JS files as binary (avoids bloated diffs)
+*.min.js binary
+
+# Optional: Handle Markdown, HTML, CSS, JS as text explicitly
+*.md text
+*.html text
+*.css text
+*.js text
+*.json text
+*.ts text

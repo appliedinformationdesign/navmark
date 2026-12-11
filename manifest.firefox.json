@@ -1,0 +1,63 @@
+{
+  "manifest_version": 3,
+  "name": "Navmark",
+  "version": "3.0",
+  "description": "A Smarter Start Page — Organize, search, and navigate your bookmarks and open tabs in one place.",
+
+  "browser_specific_settings": {
+    "gecko": {
+      "id": "navmark@appliedinformationdesign.com",
+      "strict_min_version": "112.0",
+      "data_collection_permissions": {
+        "required": ["none"],
+        "optional": []
+      }
+    }
+  },
+
+  "content_security_policy": {
+    "extension_pages": "script-src 'self'; object-src 'self'; img-src 'self' data: blob: https://www.google.com https://ssl.gstatic.com https://www.gstatic.com https://t0.gstatic.com https://t1.gstatic.com https://t2.gstatic.com https://t3.gstatic.com https://t4.gstatic.com https://t5.gstatic.com https://t6.gstatic.com https://t7.gstatic.com https://t8.gstatic.com https://t9.gstatic.com https://appliedinformationdesign.com;"
+  },
+
+  "icons": {
+    "16": "icons/N16X16.png",
+    "24": "icons/N24X24.png",
+    "32": "icons/N32X32.png",
+    "48": "icons/N48X48.png",
+    "128": "icons/N128X128.png"
+  },
+
+  "action": {
+    "default_title": "Navmark",
+    "default_icon": {
+      "16": "icons/N16X16.png",
+      "24": "icons/N24X24.png",
+      "32": "icons/N32X32.png"
+    },
+    "default_popup": "popup.html"
+  },
+
+  "chrome_url_overrides": { "newtab": "index.html" },
+
+  "permissions": [
+    "bookmarks",
+    "storage",
+    "tabs",
+    "history",
+    "clipboardWrite",
+    "contextMenus"
+  ],
+
+  "background": {
+    "scripts": ["browser-compat.js", "background.js"],
+    "type": "module"
+  },
+
+  "commands": {
+    "open-or-focus-dashboard": {
+      "suggested_key": { "default": "Ctrl+Shift+Y" },
+      "description": "Open or focus the dashboard"
+    }
+  }
+
+}

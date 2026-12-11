@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="en">
+ <head>
+ 
+  <meta charset="utf-8"/>
+  <meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+  <title>Navmark Settings and How-To</title>
+  <link href="css/style.css" rel="stylesheet"/>
+  <link rel="preload" href="fonts/InterVariable.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="css/fonts.css">
+  <link rel="stylesheet" href="options.css">
+ 
+ 
+  <link rel="icon" href="icons/N32x32.png">
+
+   <script type="module" src="options.js" > </script>
+ </head>
+
+ <body class="options-page">
+  <div class="options-container">
+
+<button id="return-floating" title="Return to Navmark">← Back</button>
+ 
+<div class="options-header">
+  <div class="hdr-left">
+    <img
+      src="https://appliedinformationdesign.com/static/navmark/BrandingPlate600x200.png"
+      alt="Navmark Brand Plate"
+      class="brand-plate"  />
+  </div>
+
+  <div class="hdr-center">
+    <h1 class="hdr-title">Settings</h1>
+  </div>
+
+  <div class="hdr-right">
+    <!-- THIRD AREA HERE FOR OTHER IMAGE -->
+    <!-- <img src="..." alt="..." class="hdr-right-img" /> -->
+  </div>
+</div>
+
+<section class="privacy-intro" style="margin-bottom:1em; font-size:var(--fs-md); color:var(--color-text);">
+  <p>
+    Adjust Navmark’s appearance and behavior.  
+  </p>
+</section>
+
+<hr class="options-divider"/>
+
+
+    <div class="options-section about-section">
+      
+        
+          <div class="options-section">
+          
+            <div class="form-row">
+              <label for="theme-selector">Set Light or Dark Color Theme:</label>
+              <select id="theme-selector" class="grow">
+                <option value="light">Light</option>
+                <option value="dark">Dark</option>
+              </select>
+            </div>
+
+            <div class="form-row">
+              <label for="bg-color-picker">Background Override Color:</label>
+              <input id="bg-color-picker" type="color" value="#e3f2fd"
+                    style="width:48px; height:32px; vertical-align:middle; margin-right:4px;">
+              <button id="reset-bg-color">Reset</button>
+        
+            </div>
+
+          <div class="form-row">
+            <label>Background Image (Under 2MB):</label>
+            <input id="bg-image-input" type="file" accept="image/*" class="sr-only">
+            <button id="bg-image-toggle" class="imageToggleBtn" type="button">Select Background Image</button>
+            <span id="file-name-display" class="file-name" style="display:none;"></span>
+          </div>
+
+          
+          <div class="form-row">
+          <label for="grid-columns-select">Grid Columns:</label>
+          <select id="grid-columns-select" class="grow">
+            <option value="auto">Auto</option>
+            <option value="1">1</option>
+            <option value="2">2</option>
+            <option value="3">3</option>
+            <option value="4">4</option>
+            <option value="5">5</option>
+            <option value="6">6</option>
+            <option value="7">7</option>
+            <option value="8">8</option>
+            <option value="9">9</option>
+            <option value="10">10</option>
+            <option value="11">11</option>
+            <option value="12">12</option>
+            <option value="13">13</option>
+            <option value="14">14</option>
+            <option value="15">15</option>
+            <option value="16">16</option>
+            <option value="17">17</option>
+            <option value="18">18</option>
+            <option value="19">19</option>
+          </select>
+        </div>
+          
+          <div class="form-row row-default-folder">
+            <label for="default-folder-select">Default Start Folder:</label>
+            <select id="default-folder-select"
+                    class="grow"
+                    style="box-sizing:border-box; text-overflow:ellipsis; white-space:nowrap; overflow:hidden;">
+              <option value="">(Choose on next use)</option>
+              <!-- populated by JS -->
+            </select>
+          </div>
+
+
+          <div class="form-row checkbox">
+            <label>
+              <input id="resume-last-folder-toggle" type="checkbox">Resume in last open folder (recommended). Overrides default start folder.
+            </label>
+          </div>
+
+
+
+        <div class="form-row">
+          <label>
+            <input type="checkbox" id="opt-show-clock" />  Show Date/Time Clock - uncheck to hide.
+          </label>
+        </div>
+
+        <div class="form-row">
+          <label>
+            <input type="checkbox" id="opt-show-hoverhint" />  Show Bookmark Manager pop-up - uncheck to hide.
+          </label>
+        </div>
+
+
+
+        <div class="form-row">
+          <label class="option-toggle ">
+            <input type="checkbox" id="use-favicon-service"> Show site icons (favicons from websites and Google’s favicon service). Uncheck to show  locally generated letter icons only. 
+          </label>
+        </div>
+
+        </div>
+
+
+          <hr class="options-divider"/>
+
+   
+ 
+ 
+
+
+
+<p>
+  <a href="https://appliedinformationdesign.com/tabmark-app-privacy-policy/"
+     target="_blank" class="option-page-link">
+     Navmark Privacy Policy
+  </a><br>
+  <a href="https://appliedinformationdesign.com/tabmark-terms-of-service-tos/"
+     target="_blank" class="option-page-link">
+     Navmark Terms of Service
+  </a>
+</p>
+
+<p>
+  Navmark is a product of
+  <a href="https://appliedinformationdesign.com"
+     target="_blank" class="option-page-link">
+     Applied Information Design</a>.
+</p>
+
+</section>
+
+
+<section>
+  <div class="app-version">
+  Navmark <span id="version-label"></span>
+</div>
+</section>
+
+
+  
+  </div>
+
+
+
+
+
+ </body>
+ 
+
+</html>
