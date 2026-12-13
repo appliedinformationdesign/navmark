@@ -15,7 +15,7 @@ Navmark 3.0 is the free, open source (GPL) release. This plan lists the features
 
 ## 1. Adjustable bookmark icon sizes
 
-Recommendation: offer three discrete sizes, Large (today's size, the default), Medium and Small, as a dropdown in Settings next to Grid Columns. No size larger than today's is planned.
+**Decided:** three discrete sizes: Large (today's size, the default), Medium and Compact, chosen from a dropdown in Settings next to Grid Columns. The grid itself gets tighter at the smaller sizes, with smaller gaps and padding, not just smaller cards. No size larger than today's is planned.
 
 **What it means.** Users can shrink bookmark cards so more fit on screen. At smaller sizes the favicon shrinks, the title gets smaller or shorter, and padding tightens, so each size is designed rather than just scaled down.
 
@@ -26,7 +26,7 @@ Recommendation: offer three discrete sizes, Large (today's size, the default), M
 | Option | User experience | Build and test cost | Visual quality |
 | --- | --- | --- | --- |
 | Continuous slider | Most flexible; fiddly, and the grid reflows on every drag | Every size must look right: titles, letter icons, hover card, selection outline | Some in-between sizes will look awkward (cut-off titles, blurry letters) |
-| 2 to 3 discrete sizes (recommended) | One clear choice, easy to explain | Design and test 3 fixed layouts | Each size hand-tuned |
+| 2 to 3 discrete sizes (chosen: 3) | One clear choice, easy to explain | Design and test 3 fixed layouts | Each size hand-tuned |
 | One extra smaller size | Simplest; a "compact" toggle | Design and test 2 layouts | Good, but may leave people wanting a middle step |
 
 **Why discrete.** The cards carry more than an icon: a title, a selection checkmark, edit controls and a hover preview. A slider means every pixel value has to look acceptable, while three presets let each size be tuned. Discrete sizes also map cleanly onto the existing grid column math. If three proves too many, dropping Medium later is trivial.
@@ -37,14 +37,14 @@ Recommendation: offer three discrete sizes, Large (today's size, the default), M
 | --- | --- | --- | --- |
 | Large (today) | 100 x 120 | 48 | Current font, 2 lines |
 | Medium | 84 x 100 | 36 | Slightly smaller, 2 lines |
-| Small | 68 x 80 | 24 to 28 | Smaller, 1 line |
+| Compact | 68 x 80 | 24 to 28 | Smaller, 1 line |
 
-**Feasibility.** Straightforward. Move card and favicon sizes into CSS variables, switch them with a class on the page, and make the grid math read the current card width instead of the fixed 120 px.
+**Feasibility.** Straightforward. Move card and favicon sizes into CSS variables, switch them with a class on the page, and make the grid math read the current card width instead of the fixed 120 px. Grid gaps and card margins shrink with each size so the whole grid gets more compact.
 
 **Open questions.**
 
 - Should folder cards shrink too, especially once folders sit in the grid (feature 3)?
-- At Small, show titles at all, or only on hover?
+- At Compact, show titles at all, or only on hover?
 
 ## 2. Folder icons that behave like bookmarks bar folders
 
