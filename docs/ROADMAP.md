@@ -55,7 +55,7 @@ Folder icons should work as much as possible like folders on Chrome's bookmarks 
 | Action on a folder icon | New behavior | Chrome bookmarks bar | Navmark today |
 | --- | --- | --- | --- |
 | Left button down and drag | Move the folder to a new position | Same | Same (drag already works) |
-| Left-click | Pop open a list of the items in the folder | Same | Opens the folder's full page |
+| Left-click | Pop open a list of the items in the folder | Same | Opens the folder's full page (moves to double-click) |
 | Left-click a bookmark in the list | Open that bookmark | Same | Not available |
 | Second left-click on the folder, X in the list's upper right corner, Escape, or clicking outside | Close the list | Click again or click outside | Not available |
 | Right-click | Rename the folder directly | Menu that includes Rename | Browser's standard menu |
@@ -74,12 +74,15 @@ Folder icons should work as much as possible like folders on Chrome's bookmarks 
 
 **Feasibility.** Medium. The data, rename code and dropdown plumbing exist. The work is the popup, telling a click from the start of a drag, and moving rename onto right-click.
 
-**Open questions.**
+**Decisions.**
 
-- With left-click now opening the list, how does a user get to the folder's full page? Options: an "Open folder" line at the top of the list, double-click on the icon, or both.
-- Should subfolders appear in the list, as nested fly-outs like the bookmarks bar, or as entries that open that folder?
-- Keep the pencil button once right-click renames, or remove it for a cleaner icon?
-- Related known bug: a second dropdown can open behind the first without the first closing. The "one list at a time" rule should fix this for all dropdowns, so fixing it first would help.
+- **Getting to the folder's full page:** double-click the folder icon. The list also has an "Open folder" link at the top.
+- **Subfolders in the list:** shown as plain entries that open that folder's page, not nested fly-outs. The list is a quick way to reach a bookmark one level down; moving down folder by folder stays the job of the main interface.
+- **Dropdown bug first:** fix the bug where a second dropdown opens behind the first without the first closing, early in the process and before building the list. The same "one list at a time" rule then covers every dropdown.
+
+**Still undecided.**
+
+- **Pencil button:** keeping it alongside right-click rename shows users that renaming is possible. Removing it makes the icon cleaner, which matters at the smaller icon sizes in feature 1.
 
 ## 3. Folder icons inside the bookmark grid
 
@@ -159,7 +162,7 @@ When a left-click on a folder icon opens its list (feature 2), the list opens wi
 
 To be decided together. Facts that bear on it:
 
-- 4 needs 3; 6 needs 2.
+- Decided: fix the dropdown bug (a second dropdown opening behind the first) early, before feature 2. Also, 4 needs 3 and 6 needs 2.
 - 1, 2 and 5 are independent and can go in any order.
 - 3 is the largest and riskiest change; doing 1 first means folder cards in the grid can be sized once.
 - Each feature becomes its own thread and pull request, tested in the Navmark Test profile before merging.
