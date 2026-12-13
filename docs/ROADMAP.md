@@ -2,7 +2,7 @@
 
 _Snapshot of the next-stage feature plan as of December 13, 2026. The working copy is kept elsewhere and this file is refreshed when plans change._
 
-Navmark 3.0 is the free, open source (GPL) release. This plan lists the features for the stage after it: six so far, with more to be added as ideas come up. Each feature has a short description, how Navmark behaves today (checked against the 3.0 code), feasibility, and open questions. Order of work is deliberately left open; see the ordering section near the end.
+Navmark 3.0 is the free, open source (GPL) release. This plan lists the features for the stage after it: seven so far, with more to be added as ideas come up. Each feature has a short description, how Navmark behaves today (checked against the 3.0 code), feasibility, and open questions. Order of work is deliberately left open; see the ordering section near the end.
 
 | # | Feature | Effort (rough) | Depends on |
 | --- | --- | --- | --- |
@@ -12,6 +12,7 @@ Navmark 3.0 is the free, open source (GPL) release. This plan lists the features
 | 4 | Setting: where folders appear | Small, once 3 exists | 3 |
 | 5 | Settings as an overlay with live preview | Medium | None |
 | 6 | Animated opening of the folder list | Small | 2 |
+| 7 | Settings links: feedback, rating, tip jar | Small | None (fits with 5) |
 
 ## 1. Adjustable bookmark icon sizes
 
@@ -204,6 +205,31 @@ When a left-click on a folder icon opens its list (feature 2), the list opens wi
 
 **Feasibility.** Small, once feature 2 exists. Best built as part of feature 2 or right after it. Earlier idea worth keeping alongside: a subtle hover animation on folder icons.
 
+## 7. Settings links: feedback, rating and tip jar
+
+Planned: a short line in Settings with three links. "Enjoying Navmark? Tell me or sign up for updates" goes to a feedback and updates form on appliedinformationdesign.com. "Rate on Chrome Web Store" goes to the store listing. A tip jar lets anyone who wants to send a voluntary tip. The goal is a user base of several hundred, so a few tips over time is realistic.
+
+**Tip jar rules for Navmark.**
+
+- Voluntary and unlocks nothing. Every feature stays free.
+- Low key: one link in Settings, and optionally on the GitHub repo and in the store description. No pop-ups, reminders or install-time prompts.
+- Store listings must not suggest payment is required. Chrome's [Program Policies](https://developer.chrome.com/docs/webstore/program-policies/policies) don't address donations; Firefox's [add-on policies](https://extensionworkshop.com/documentation/publish/add-on-policies/) only require disclosure when payment is needed for functionality.
+
+**Service options.**
+
+| Service | Platform fee on tips | Notes |
+| --- | --- | --- |
+| [GitHub Sponsors](https://docs.github.com/en/sponsors/sponsoring-open-source-contributors/about-sponsorships-fees-and-taxes) | 0% from personal accounts | One-time or monthly; on the GitHub profile and repo, fits the open source story; needs an application plus bank and tax setup |
+| Ko-fi | 0% on donations; Stripe or PayPal fees apply | Quickest to set up |
+| Buy Me a Coffee | 5% plus processor fees | Well known, costs more |
+
+**Feasibility.** Small: a few links and some text in Settings. Most of the effort is outside the code: setting up the tip service and the feedback form (WordPress, with spam protection).
+
+**Open questions.**
+
+- Which tip service: GitHub Sponsors or Buy Me a Coffee (or Ko-fi)?
+- All three links together, or a subset?
+
 ## Implementation order
 
 To be decided together. Facts that bear on it:
@@ -222,4 +248,3 @@ To be decided together. Facts that bear on it:
 New ideas go here until they are ready for a numbered section above.
 
 - Earlier ideas not yet planned: AI-assisted sorting of bookmarks; a desktop app (shelved for now).
-- Settings link: "Enjoying Navmark? Tell me / sign up for updates" and "Rate on Chrome Web Store".
