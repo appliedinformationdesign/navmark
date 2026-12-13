@@ -7,11 +7,11 @@ Navmark 3.0 is the free, open source (GPL) release. This plan lists the features
 | # | Feature | Effort (rough) | Depends on |
 | --- | --- | --- | --- |
 | 1 | Adjustable bookmark icon sizes | Small to medium | None |
-| 2 | Right-click folder quick list | Medium | None |
+| 2 | Folder icons that behave like bookmarks bar folders | Medium | None |
 | 3 | Folder icons inside the bookmark grid | Large | None |
 | 4 | Setting: where folders appear | Small, once 3 exists | 3 |
 | 5 | Settings as an overlay with live preview | Medium | None |
-| 6 | Animated opening of the quick list | Small | 2 |
+| 6 | Animated opening of the folder list | Small | 2 |
 
 ## 1. Adjustable bookmark icon sizes
 
@@ -46,27 +46,40 @@ Recommendation: offer three discrete sizes, Large (today's size, the default), M
 - Should folder cards shrink too, especially once folders sit in the grid (feature 3)?
 - At Small, show titles at all, or only on hover?
 
-## 2. Right-click folder quick list
+## 2. Folder icons that behave like bookmarks bar folders
 
-Right-clicking a folder card opens a small popup listing the bookmarks directly inside that folder; left-clicking one opens it. You stay on the current page and skip the step of opening the folder first. It works like left-clicking a folder on the browser's bookmarks bar.
+Folder icons should work as much as possible like folders on Chrome's bookmarks bar. Left-click pops open a clickable list of the folder's contents, so you can open a bookmark without leaving the page. Right-click goes straight to rename.
 
-**How it works today.** Right-clicking a bookmark card already opens Navmark's own menu instead of the browser's (`bindContextMenu()` in `index.js`), so replacing the browser menu on a Navmark page is proven to work. Folder cards have no right-click handler, so they show the browser's standard menu. Navmark also already has dropdown panels (bookmark search, tabs, history) with a close button, scroll lock and Escape handling that the quick list can reuse.
+**Mouse actions.**
 
-**Proposed behavior.**
+| Action on a folder icon | New behavior | Chrome bookmarks bar | Navmark today |
+| --- | --- | --- | --- |
+| Left button down and drag | Move the folder to a new position | Same | Same (drag already works) |
+| Left-click | Pop open a list of the items in the folder | Same | Opens the folder's full page |
+| Left-click a bookmark in the list | Open that bookmark | Same | Not available |
+| Second left-click on the folder, X in the list's upper right corner, Escape, or clicking outside | Close the list | Click again or click outside | Not available |
+| Right-click | Rename the folder directly | Menu that includes Rename | Browser's standard menu |
+| X on the folder icon | Delete the folder | Delete is in the right-click menu | Same (X button already exists) |
 
-1. Right-click a folder card: the list appears next to the card, kept inside the window.
-2. The list shows the folder's top-level bookmarks in Navmark's saved order, each with favicon and title.
+**Chrome right-click items not carried over.** Open all in a new window, incognito window or new tab group; Copy; Add page; Add folder; Open bookmarks manager (Navmark is the bookmarks manager); Show bookmarks bar (stays a browser setting).
+
+**How it works today.** Folder cards already have a pencil button for rename and an X for delete, and dragging already works. Left-click currently navigates into the folder's page. Right-clicking a bookmark card already opens Navmark's own menu instead of the browser's (`bindContextMenu()` in `index.js`), which proves the browser menu can be replaced here. Navmark's existing dropdown panels (search, tabs, history) already have a close X, scroll lock and Escape handling that the list can reuse.
+
+**The list.**
+
+1. Opens next to the folder icon, kept inside the window, and scrolls if long.
+2. Shows the folder's bookmarks in Navmark's saved order, with favicon and title.
 3. Left-click opens the bookmark in the current tab; Ctrl/Cmd-click or middle-click opens a new tab.
-4. Escape, clicking outside, or right-clicking another folder closes it.
-5. Long folders scroll inside the popup.
+4. Only one list is open at a time; opening another closes the first.
 
-**Feasibility.** Medium. The data and dropdown plumbing exist; the work is the popup, positioning and keyboard handling.
+**Feasibility.** Medium. The data, rename code and dropdown plumbing exist. The work is the popup, telling a click from the start of a drag, and moving rename onto right-click.
 
 **Open questions.**
 
-- Show subfolders in the list too (as entries that open the folder, or as nested fly-outs like the bookmarks bar)? Starting with bookmarks only keeps it simple.
-- Keep a way to reach the old folder actions (rename, delete) from this popup?
-- Related known bug: a second dropdown can open behind the first one without the first closing. The quick list should share one "only one popup open" rule, and fixing that bug first would help.
+- With left-click now opening the list, how does a user get to the folder's full page? Options: an "Open folder" line at the top of the list, double-click on the icon, or both.
+- Should subfolders appear in the list, as nested fly-outs like the bookmarks bar, or as entries that open that folder?
+- Keep the pencil button once right-click renames, or remove it for a cleaner icon?
+- Related known bug: a second dropdown can open behind the first without the first closing. The "one list at a time" rule should fix this for all dropdowns, so fixing it first would help.
 
 ## 3. Folder icons inside the bookmark grid
 
@@ -123,9 +136,9 @@ Settings opens as a panel over the current folder view instead of a separate pag
 - Keep the standalone Settings page too (Chrome's "Extension options" link points to it)? Simplest is to keep it and have both share the same code.
 - Should the panel open from the existing menu item only, or also from a gear icon on the page?
 
-## 6. Animated opening of the quick list
+## 6. Animated opening of the folder list
 
-The folder quick list (feature 2) opens with a short, stylish animation instead of appearing abruptly. This is very doable: modern CSS handles it smoothly with no extra libraries.
+When a left-click on a folder icon opens its list (feature 2), the list opens with a short, stylish animation instead of appearing abruptly. This is very doable: modern CSS handles it smoothly with no extra libraries.
 
 **How it works today.** Navmark already uses small pop-in animations (about 160 to 200 ms) elsewhere and switches them off for users whose system asks for reduced motion. The same pattern applies here.
 
@@ -133,14 +146,14 @@ The folder quick list (feature 2) opens with a short, stylish animation instead 
 
 | Style | Effect | Feel |
 | --- | --- | --- |
-| Grow from the folder | Popup scales up from the folder card's corner and fades in | Most "expanding"; ties the list to its folder |
-| Unfold downward | Popup height opens from the top like a drawer | Like a menu dropping |
-| Staggered items | Popup appears, then entries slide in one after another | Playful; can feel slow on long folders |
+| Grow from the folder | List scales up from the folder icon's corner and fades in | Most "expanding"; ties the list to its folder |
+| Unfold downward | List height opens from the top like a drawer | Closest to the bookmarks bar dropdown |
+| Staggered items | List appears, then entries slide in one after another | Playful; can feel slow on long folders |
 | Fade and lift | Fades in while rising a few pixels | Subtle, matches current Navmark style |
 
 **Suggestion.** Grow from the folder, around 150 to 200 ms, optionally with a light stagger on the first several items. Closing should be quicker than opening. Respect the reduced-motion setting.
 
-**Feasibility.** Small, once feature 2 exists. Best built as part of feature 2 or right after it. Earlier idea worth keeping alongside: a subtle hover animation on folder cards.
+**Feasibility.** Small, once feature 2 exists. Best built as part of feature 2 or right after it. Earlier idea worth keeping alongside: a subtle hover animation on folder icons.
 
 ## Implementation order
 
