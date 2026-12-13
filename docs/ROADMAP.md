@@ -125,9 +125,11 @@ Recommendation: keep every card in the same 100 x 120 px grid slot and draw the 
 | Drop target | When a bookmark is dragged over a folder, highlight the whole folder shape | Signals "drop inside" versus "move next to" |
 | Compact size | Tab keeps its proportions | Folders stay recognizable when small |
 
-### Showing what's inside a folder (open, low priority)
+### Showing what's inside a folder
 
-Still open. The question is how a folder icon can show at a glance whether it is busy, nearly empty or empty, without opening it. Today every folder card has two lines, "n bookmarks" and "n folders", counting the next level down. Miles likes them, but they take two full lines, which is costly in the smaller sizes.
+**Decided (Dec 13):** empty folders get a slightly faded look, and hovering a folder shows its exact counts (bookmarks and subfolders) in a tooltip. Whether the two count lines stay on the card itself is still open and low priority.
+
+The question was how a folder icon can show at a glance whether it is busy, nearly empty or empty, without opening it. Today every folder card has two lines, "n bookmarks" and "n folders", counting the next level down. Miles likes them, but they take two full lines, which is costly in the smaller sizes.
 
 Cost is low for every option below, because Navmark already counts each folder's bookmarks and subfolders when it builds a page. The work is drawing the result, not counting.
 
