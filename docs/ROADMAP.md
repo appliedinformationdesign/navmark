@@ -101,6 +101,30 @@ At minimum, folder icons should be able to sit in the main grid, mixed in with b
 
 **Keep the lower subfolder section?** Yes, at least as an option. Existing users know it, and some people think of folders as an alphabetical index. Feature 4 covers how to offer the choice.
 
+### Folder icon design for the mixed grid
+
+Recommendation: keep every card in the same 100 x 120 px grid slot and draw the folder as a file-folder shape inside it, with a tab on the upper left replacing today's small folder image. Today the shapes don't match: bookmark cards are 100 x 120 px, folder cards 120 x 120 px.
+
+![Mockup: folder icons mixed with bookmarks in one grid row](images/folder-icon-mockup.png)
+
+**Miles's idea.**
+
+- Same width as bookmark icons, slightly shorter, centered vertically in the row.
+- The card outline itself has a tab bump on the upper left, like a paper file folder, instead of a folder picture inside a square.
+- A slightly different background color from bookmarks.
+
+**Recommendations.**
+
+| Topic | Recommendation | Why |
+| --- | --- | --- |
+| Grid slot | Folder shape about 100 x 108 px including the tab, centered in the 100 x 120 slot | Grid math, drag and drop, and the three sizes treat both kinds alike |
+| Tab | Part of the card outline (an SVG or CSS shape), not a separate element | Hover, selection and drop highlight follow the folder shape, tab included |
+| Color | A light tint for folders, separate tints for light and dark theme | Distinguishes at a glance; the tab carries the meaning if a background override makes colors clash |
+| Contents | Folder name (up to 2 lines) and bookmark count; drop the "n folders" line | Less room than today; subfolder count can show in the folder list instead |
+| Pencil and X | Corners at Large; on hover only at Medium and Compact | Saves space at small sizes; ties to the pencil question in feature 2 |
+| Drop target | When a bookmark is dragged over a folder, highlight the whole folder shape | Signals "drop inside" versus "move next to" |
+| Compact size | Tab keeps its proportions | Folders stay recognizable when small |
+
 ## 4. Setting: where folders appear
 
 A Settings choice decides where folders show up. Each option keeps the user's mental model intact.
