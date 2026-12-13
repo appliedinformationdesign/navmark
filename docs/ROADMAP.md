@@ -120,10 +120,30 @@ Recommendation: keep every card in the same 100 x 120 px grid slot and draw the 
 | Grid slot | Folder shape about 100 x 108 px including the tab, centered in the 100 x 120 slot | Grid math, drag and drop, and the three sizes treat both kinds alike |
 | Tab | Part of the card outline (an SVG or CSS shape), not a separate element | Hover, selection and drop highlight follow the folder shape, tab included |
 | Color | A light tint for folders, separate tints for light and dark theme | Distinguishes at a glance; the tab carries the meaning if a background override makes colors clash |
-| Contents | Folder name (up to 2 lines) and bookmark count; drop the "n folders" line | Less room than today; subfolder count can show in the folder list instead |
+| Contents | Folder name (up to 2 lines); how to show what's inside is an open question (below) | Less room than today, especially at Medium and Compact |
 | Pencil and X | Corners at Large; on hover only at Medium and Compact | Saves space at small sizes; ties to the pencil question in feature 2 |
 | Drop target | When a bookmark is dragged over a folder, highlight the whole folder shape | Signals "drop inside" versus "move next to" |
 | Compact size | Tab keeps its proportions | Folders stay recognizable when small |
+
+### Showing what's inside a folder (open, low priority)
+
+Still open. The question is how a folder icon can show at a glance whether it is busy, nearly empty or empty, without opening it. Today every folder card has two lines, "n bookmarks" and "n folders", counting the next level down. Miles likes them, but they take two full lines, which is costly in the smaller sizes.
+
+Cost is low for every option below, because Navmark already counts each folder's bookmarks and subfolders when it builds a page. The work is drawing the result, not counting.
+
+| Option | What the user sees | Space | Rough code cost |
+| --- | --- | --- | --- |
+| Keep both count lines | "12 bookmarks" and "3 folders" | 2 lines | None (today's code) |
+| One short line | "12 · 3" with small bookmark and folder symbols | 1 line | Small: a few lines of markup and CSS |
+| Remove the counts | Name only | None | Trivial; contents show when the list opens (feature 2) |
+| Counts by size | Two lines at Large, one short line at Medium, none at Compact | Varies | Small: CSS per size |
+| Empty marker | An empty folder looks faded or outlined; others look normal | None | Trivial: one CSS class |
+| Fullness bar | Thin bar along the bottom edge, longer for fuller folders | About 4 px | Small to medium: a bar plus a rule for the scale |
+| Stacked-paper look | 0, 1, 2 or 3 "sheets" peeking out of the folder's top edge | None (uses the tab area) | Medium: extra drawing in the folder shape |
+
+**Notes on the fullness bar.** It needs a scale. A straight 0 to 100 scale makes most folders look nearly empty, since few hold 100 items. Simple buckets read better: empty, a few (1 to 5), some (6 to 20), many (21 or more). A bar is also hard to read precisely, so pair it with the exact count in the hover tooltip.
+
+**Cheapest strong signal.** Combine the empty marker with a hover tooltip showing the exact counts. Both are small changes and need no space on the card. A bar or a single count line can be added later if that isn't enough.
 
 ## 4. Setting: where folders appear
 
