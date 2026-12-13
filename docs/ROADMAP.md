@@ -247,4 +247,9 @@ To be decided together. Facts that bear on it:
 
 New ideas go here until they are ready for a numbered section above.
 
-- Earlier ideas not yet planned: AI-assisted sorting of bookmarks; a desktop app (shelved for now).
+- **AI-assisted sorting of bookmarks.** An earlier idea, not yet defined. To explore in the future.
+- **Evaluate the Discover function.** Discover sends a folder's bookmarks to ChatGPT or Perplexity as a prefilled question in a new tab, with no account or API key, using limits of 1,500 characters (ChatGPT) and 1,900 (Perplexity). Both links were last tested in August 2025. Steps:
+  1. Retest both services: do the prefilled links still work, and do the character limits still hold?
+  2. Decide whether Discover is worth keeping.
+  3. If kept, consider letting users add their own services: a name, a link pattern with a placeholder for the text (like a browser's custom search engines), and a character limit. Today the two services and their limits are hard-coded in several places in the code, so this would first pull them into one list.
+- **Desktop app.** Shelved for now.
