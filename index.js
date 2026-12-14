@@ -829,6 +829,12 @@ function updateTileContent(el, { title, url }) {
      if (window.Dropdowns) return; // don't install twice
      const state = { panel: null, toggle: null };
 
+     // True when the last press began inside the open panel or its toggle.
+     // A press that starts inside and is released outside (for example pressing
+     // the X and dragging off) makes the browser send a 'click' to the page
+     // outside; that click must not count as "clicked outside, close".
+     let pressStartedInside = false;
+
      function open(toggleEl, panelEl) {
           if (state.panel && state.panel !== panelEl) close();
           state.panel = panelEl;
@@ -872,10 +878,14 @@ function updateTileContent(el, { title, url }) {
                }
 
                const p = state.panel;
-               if (!p) return;
+               if (!p) {
+                    pressStartedInside = false;
+                    return;
+               }
 
                const path = e.composedPath ? e.composedPath() : [];
                const inside = path.includes(p) || (state.toggle && path.includes(state.toggle));
+               pressStartedInside = !!inside;
 
                if (inside) {
                     // shield clicks inside the open panel from *other* outside-closers
@@ -901,6 +911,12 @@ function updateTileContent(el, { title, url }) {
 
                const p = state.panel;
                if (!p) return;
+
+               // press began inside, released outside: not an outside click
+               if (pressStartedInside) {
+                    pressStartedInside = false;
+                    return;
+               }
 
                const path = e.composedPath ? e.composedPath() : [];
                const inside = path.includes(p) || (state.toggle && path.includes(state.toggle));
