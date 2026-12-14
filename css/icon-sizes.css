@@ -168,9 +168,9 @@
 :root:not([data-icon-size="compact"]) .add-bm-star {
   order: -1;
 }
-:root:not([data-icon-size]) .add-bm-star  { width: 24px; height: 24px; }
+:root:not([data-icon-size]) .add-bm-star  { width: 28px; height: 28px; }
 :root:not([data-icon-size]) .add-bm-plus  { width: 26px; height: 26px; }
-:root[data-icon-size="medium"] .add-bm-star { width: 20px; height: 20px; }
+:root[data-icon-size="medium"] .add-bm-star { width: 22px; height: 22px; }
 :root[data-icon-size="medium"] .add-bm-plus { width: 20px; height: 20px; }
 
 

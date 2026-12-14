@@ -252,3 +252,15 @@
 .tab-actions .tab-close-btn {
   border: none !important;
 }
+
+
+/* ── Add New Bookmark dialog: outline star before the title ─────── */
+/* Same outline star as the Add Bookmark ghost card and Chrome's
+   address-bar star (Material Symbols "star", Apache 2.0). */
+.tab-to-bookmark-modal-title .bm-title-star {
+  width: 1em;
+  height: 1em;
+  fill: currentColor;
+  vertical-align: -0.14em;
+  margin-right: 0.3em;
+}
