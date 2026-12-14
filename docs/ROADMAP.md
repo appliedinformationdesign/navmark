@@ -88,6 +88,8 @@ Folder icons should work as much as possible like folders on Chrome's bookmarks 
 
 - **Pencil button:** keeping it alongside right-click rename shows users that renaming is possible. Removing it makes the icon cleaner, which matters at the smaller icon sizes in feature 1.
 
+**To do with this feature.** Bring every dropdown under one shared popup system. Today Open Tabs is run by a separate Dropdowns manager, while the Bookmarks, Folders and Recent dropdowns use their own logic. The folder list should use the same shared system, so all popups open, close and stay one-at-a-time the same way. See the code quality log.
+
 ## 3. Folder icons inside the bookmark grid
 
 At minimum, folder icons should be able to sit in the main grid, mixed in with bookmarks, so a folder can live right next to the bookmarks it relates to.
@@ -329,3 +331,18 @@ New ideas go here until they are ready for a numbered section above.
   2. Decide whether Discover is worth keeping.
   3. If kept, consider letting users add their own services: a name, a link pattern with a placeholder for the text (like a browser's custom search engines), and a character limit. Today the two services and their limits are hard-coded in several places in the code, so this would first pull them into one list.
 - **Desktop app.** Shelved for now.
+
+## Code quality log
+
+Cleanup items that don't change what Navmark does but make the code cleaner and easier to maintain, especially once the repo is public. Items are logged when found and reviewed periodically, not fixed on discovery. Severity reflects maintenance risk; "How it looks" reflects what an outside reviewer would think on reading the code.
+
+| # | Where | What's inconsistent | Severity | How it looks | Effort | Status |
+| --- | --- | --- | --- | --- | --- | --- |
+| 1 | Dropdowns (`index.js`) | Open Tabs runs on a separate Dropdowns manager; the other dropdowns use their own open/close logic. Behind the Open Tabs close bug diagnosed Dec 13 | Medium | Noticeable: same job done two ways | Medium | Scheduled with feature 2 |
+| 2 | Web search engines (`index.js`) | Engine list defined in three places | Low | Minor | Small | Scheduled with feature 10 |
+| 3 | Discover (`aiEngines.js`, `aipublic.js`) | ChatGPT and Perplexity character limits repeated in several places instead of read from the engine list | Low | Minor | Small | With Discover review (backlog) |
+| 4 | Grid columns (`applyGridColumns()` vs `css/style.css`) | Grid math assumes 120 px cards; the card CSS says 100 px wide | Medium | Noticeable | Small | Scheduled with feature 1 |
+| 5 | Leftover Pro and trial code | After licensing was removed, 3.0 still has about 5 references in `index.js` and 29 in `style.css` (is-pro, trial banner, upgrade banner, "Discover is a Pro feature" message) | Medium | Noticeable in an open source repo | Small | Open |
+| 6 | CSS layering | `style.css` is about 7,200 lines, with override files on top; about 140 `!important` rules settle conflicts | Medium | Noticeable | Large; do gradually | Open |
+| 7 | `index.js` size | About 10,700 lines in one file | Medium | The first thing a reviewer notices | Large; split into modules gradually as features touch each area | Open |
+
