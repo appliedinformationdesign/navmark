@@ -278,3 +278,18 @@
   vertical-align: -0.14em;
   margin-right: 0.3em;
 }
+
+/* Room for the larger star: wider Bookmark button with right padding so the
+   star never touches the edge. Close gives up a little width to keep the
+   Open Tabs action strip the same size. Kept at the end of this file so it
+   wins over the earlier padding/min-width rules. */
+.tab-actions .tab-to-bookmark-save,
+#tab-history-dropdown .tab-to-bookmark-save {
+  min-width: 98px !important;
+  padding-right: 7px !important;
+  justify-content: center;
+  flex-shrink: 0;
+}
+.tab-actions .tab-close-btn {
+  min-width: 80px !important;
+}
