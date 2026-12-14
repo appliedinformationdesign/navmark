@@ -158,6 +158,21 @@
   font-size: var(--title-fs);
 }
 
+/* Large and Medium: star on its own line on top (the hint that Chrome's
+   address-bar star makes bookmarks), then the plus, then the label.
+   Compact keeps + and star side by side; there is no room to stack. */
+:root:not([data-icon-size="compact"]) .add-bm-icon-row {
+  flex-direction: column;
+  gap: 2px;
+}
+:root:not([data-icon-size="compact"]) .add-bm-star {
+  order: -1;
+}
+:root:not([data-icon-size]) .add-bm-star  { width: 24px; height: 24px; }
+:root:not([data-icon-size]) .add-bm-plus  { width: 26px; height: 26px; }
+:root[data-icon-size="medium"] .add-bm-star { width: 20px; height: 20px; }
+:root[data-icon-size="medium"] .add-bm-plus { width: 20px; height: 20px; }
+
 
 /* ── Folder row below the grid ("Folders in …") ─────────────────── */
 /* Same file-folder cards as in the grid (css/grid-folders.css), same tracks. */

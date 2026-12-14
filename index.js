@@ -1962,6 +1962,8 @@ function createAddBookmarkCard() {
 
      const iconRow = document.createElement('div');
      iconRow.className = 'add-bm-icon-row';
+     plusSvg.classList.add('add-bm-plus');
+     starSvg.classList.add('add-bm-star');
      iconRow.appendChild(plusSvg);
      iconRow.appendChild(starSvg);
 
