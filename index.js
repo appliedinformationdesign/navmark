@@ -4,6 +4,8 @@
 // Navmark
 
 import { openPublicAIModal } from './aipublic.js';
+import { openSettingsPanel } from './settingsPanel.js';
+import { applyStoredBackground, watchBackgroundChanges } from './settingsForm.js';
 
 //-- global CONST DEFINITIONS HERE --
 const folderGrid = document.getElementById('folder-grid');
@@ -235,6 +237,13 @@ let USE_FAVICON_SERVICE = true;
 
 chrome.storage.sync.get({ useFaviconService: true }, (items) => {
      USE_FAVICON_SERVICE = !!items.useFaviconService;
+});
+
+// Site icons toggled in Settings (this tab or another): redraw the grid with the new icons
+chrome.storage.onChanged.addListener((changes, area) => {
+     if (area !== 'sync' || !changes.useFaviconService) return;
+     USE_FAVICON_SERVICE = changes.useFaviconService.newValue !== false;
+     if (currentFolderId) refreshBookmarkTreeAndRender(currentFolderId);
 });
 
 //gets a favicon or a letter depending on user toggle
@@ -1890,23 +1899,11 @@ function createAddBookmarkCard() {
 }
 
 //call before DomContentLoaded - setup background color and image
+// (shared with the Settings form; also re-applies live when another Navmark page changes it)
 function loadBackgroundTheme() {
-     const savedColor = localStorage.getItem('customBackgroundColor'); // no default
-     const savedImage = localStorage.getItem('backgroundImage');
-
-     if (savedImage) {
-          document.documentElement.style.setProperty('--background-image', `url(${savedImage})`);
-          // leave --background-color alone; image covers it
-     } else {
-          document.documentElement.style.removeProperty('--background-image');
-          if (savedColor) {
-               document.documentElement.style.setProperty('--background-color', savedColor);
-          } else {
-               // no overrides -> let the theme supply its default
-               document.documentElement.style.removeProperty('--background-color');
-          }
-     }
+     applyStoredBackground();
 }
+watchBackgroundChanges();
 
 //render bookmark card
 function renderBookmarkCard(b, bookmarkGrid) {
@@ -2455,6 +2452,13 @@ function initHovercardPref() {
                hideHovercard = !!msg.value;
                if (hideHovercard) removePreview();
           }
+     });
+
+     // Changed from the Settings panel on this same page (messages don't reach their sender)
+     chrome.storage.onChanged.addListener((changes, area) => {
+          if (area !== 'sync' || !changes[KEY_HIDE_HOVERCARD]) return;
+          hideHovercard = !!changes[KEY_HIDE_HOVERCARD].newValue;
+          if (hideHovercard) removePreview();
      });
 }
 
@@ -8638,7 +8642,7 @@ function initHelpMenuUI() {
 
      const ITEMS = [
           { key: 'howto', label: 'How-To' },
-          { key: 'settings', label: 'Settings & License' },
+          { key: 'settings', label: 'Settings' },
           { key: 'discover', label: 'Discover', proOnly: true },
      ];
 
@@ -8712,7 +8716,7 @@ function initHelpMenuUI() {
                if (action === 'howto') {
                     await openInCurrentTab('howto.html');
                } else if (action === 'settings') {
-                    await openInCurrentTab('options.html');
+                    openSettingsPanel();
                } else if (action === 'discover') {
                     if (!currentFolderId) {
                          showToast('Open a folder first to use Discover.');
