@@ -72,6 +72,15 @@ const FORM_HTML = `
     <select id="grid-columns-select" class="grow">${gridColumnOptions()}</select>
   </div>
 
+  <div class="form-row">
+    <label for="icon-size-select">Bookmark Size:</label>
+    <select id="icon-size-select" class="grow">
+      <option value="large">Large</option>
+      <option value="medium">Medium</option>
+      <option value="compact">Compact</option>
+    </select>
+  </div>
+
   <div class="form-row row-default-folder">
     <label for="default-folder-select">Default Start Folder:</label>
     <select id="default-folder-select" class="grow"
@@ -255,6 +264,16 @@ function setupGridSelect(root) {
      });
 }
 
+function setupIconSizeSelect(root) {
+     const sel = root.querySelector('#icon-size-select');
+     chrome.storage.sync.get({ iconSize: 'large' }).then(({ iconSize }) => {
+          sel.value = iconSize;
+     });
+     sel.addEventListener('change', () => {
+          chrome.storage.sync.set({ iconSize: sel.value });
+     });
+}
+
 // Fill the Default Start Folder list. New users default to the Bookmarks bar.
 async function setupDefaultFolderSelect(root) {
      const sel = root.querySelector('#default-folder-select');
@@ -331,6 +350,7 @@ export function renderSettingsForm(container) {
      setupColorPicker(root);
      setupBackgroundImage(root);
      setupGridSelect(root);
+     setupIconSizeSelect(root);
      setupDefaultFolderSelect(root).catch((err) =>
           console.warn('[settings] could not load folders', err)
      );

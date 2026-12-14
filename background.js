@@ -104,6 +104,7 @@ const DEFAULTS = {
      bgOverrideColor: '#d5c9ffff', // light blue, not currently used
      resumeInLastFolder: true,
      gridColumns: 'auto',
+     iconSize: 'large',
      hideClock: true,
      startFolderId: '1', // safe fallback; real value resolved below
      startFolderLabel: 'Bookmarks Bar',

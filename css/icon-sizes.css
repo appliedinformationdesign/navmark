@@ -1,0 +1,265 @@
+/*
+ * icon-sizes.css
+ * Bookmark size setting: Large (default, today's look), Medium, Compact.
+ * Load AFTER card-overrides.css in index.html.
+ *
+ * How it works: every size-dependent value is a CSS variable. index.js puts
+ * data-icon-size="medium" or "compact" on <html>; Large uses the :root values.
+ * The grid column math in applyGridColumns() reads --card-track, so the grid
+ * reflows with the cards. To tune a size, change only the variables below.
+ */
+
+:root {
+  /* bookmark cards */
+  --card-w: 100px;
+  --card-h: 120px;
+  --card-pad: 6px 6px 8px 6px;
+  --card-margin: 6px;
+  --card-track: 120px;        /* grid column width (card + margins + slack) */
+  --grid-gap: 8px;
+  --fav-size: 48px;
+  --fav-gap: 6px;             /* space under the favicon */
+  --title-fs: var(--fs-xxs);  /* 12px */
+  --title-lines: 3;
+
+  /* folder cards (Subfolders section) */
+  --folder-w: 120px;
+  --folder-h: 120px;
+  --folder-track: 150px;
+  --folder-gap: 25px;
+  --folder-title-fs: var(--fs-sm);
+  --folder-counts-fs: var(--fs-sm);
+}
+
+:root[data-icon-size="medium"] {
+  --card-w: 84px;
+  --card-h: 100px;
+  --card-pad: 6px 5px 6px 5px;
+  --card-margin: 5px;
+  --card-track: 98px;
+  --grid-gap: 6px;
+  --fav-size: 36px;
+  --fav-gap: 6px;
+  --title-fs: 11px;
+  --title-lines: 2;
+
+  --folder-w: 100px;
+  --folder-h: 100px;
+  --folder-track: 120px;
+  --folder-gap: 18px;
+  --folder-title-fs: var(--fs-xs);
+  --folder-counts-fs: 11px;
+}
+
+:root[data-icon-size="compact"] {
+  --card-w: 72px;
+  --card-h: 64px;
+  --card-pad: 8px 4px 5px 4px;
+  --card-margin: 3px;
+  --card-track: 78px;
+  --grid-gap: 4px;
+  --fav-size: 16px;            /* a spot of color; the title carries the meaning */
+  --fav-gap: 5px;
+  --title-fs: 11px;
+  --title-lines: 2;
+
+  --folder-w: 84px;
+  --folder-h: 64px;
+  --folder-track: 96px;
+  --folder-gap: 10px;
+  --folder-title-fs: 11px;
+  --folder-counts-fs: 11px;
+}
+
+
+/* ── Bookmark cards: all sizes ───────────────────────────────────── */
+
+#bookmark-grid {
+  gap: var(--grid-gap);
+}
+
+.bookmark-card,
+.add-refresh-bookmark {
+  width: var(--card-w);
+  height: var(--card-h);
+  margin: var(--card-margin);
+}
+
+.bookmark-card {
+  padding: var(--card-pad);
+}
+
+.bookmark-favicon {
+  width: var(--fav-size);
+  height: var(--fav-size);
+  margin-bottom: var(--fav-gap);
+}
+
+.bookmark-title {
+  font-size: var(--title-fs);
+  -webkit-line-clamp: var(--title-lines);
+  line-clamp: var(--title-lines);
+}
+
+
+/* ── Medium and Compact: controls move to the corners ────────────── */
+/*
+ * At Large the select box and pencil sit beside the favicon. The smaller
+ * cards have no room for that, so the favicon is centered and the two
+ * controls float in the top corners, shown on hover (the select box also
+ * stays visible while the card is selected, as at Large).
+ */
+
+:root[data-icon-size] .bookmark-card {
+  position: relative;
+}
+
+:root[data-icon-size] .bookmark-favicon-row {
+  margin-bottom: 0;
+}
+
+:root[data-icon-size] .two-bookmark-controls {
+  position: absolute;
+  inset: 2px 2px auto 2px;
+  flex-direction: row;
+  justify-content: space-between;
+  align-items: flex-start;
+  pointer-events: none;           /* only the two buttons take clicks */
+}
+
+:root[data-icon-size] .bookmark-mark-btn {
+  width: 18px !important;
+  height: 18px !important;
+  font-size: 12px !important;
+  margin: 0;
+  border-radius: 4px !important;
+  pointer-events: auto;
+}
+
+:root[data-icon-size] .bookmark-edit-icon {
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  font-size: 13px;
+  line-height: 18px;
+  text-align: center;
+  border-radius: 4px;
+  background: var(--color-alt, #f0f7ff);
+  pointer-events: auto;
+}
+
+/* Compact: corner controls are bigger than the favicon; keep them small */
+:root[data-icon-size="compact"] .bookmark-mark-btn,
+:root[data-icon-size="compact"] .bookmark-edit-icon {
+  width: 16px !important;
+  height: 16px !important;
+  font-size: 11px !important;
+  line-height: 16px;
+}
+
+/* Compact favicon: no tile background or shadow around a 16px icon */
+:root[data-icon-size="compact"] .bookmark-favicon {
+  border-radius: 3px;
+  box-shadow: none;
+  background: transparent;
+}
+
+/* Add Bookmark ghost card */
+:root[data-icon-size] .add-refresh-bookmark {
+  padding-top: 8px;
+  font-size: var(--title-fs);
+}
+:root[data-icon-size] .add-bm-icon-row {
+  margin-bottom: 3px;
+}
+:root[data-icon-size="compact"] .add-bm-icon-row svg {
+  width: 16px;
+  height: 16px;
+}
+:root[data-icon-size] .add-bm-label {
+  font-size: var(--title-fs);
+}
+
+
+/* ── Folder cards (Subfolders section) ───────────────────────────── */
+
+#folder-grid {
+  grid-template-columns: repeat(auto-fit, minmax(var(--folder-track), max-content));
+  gap: var(--folder-gap);
+}
+
+#folder-grid .folder-card {
+  width: var(--folder-w);
+  height: var(--folder-h);
+}
+
+#folder-grid .folder-title {
+  font-size: var(--folder-title-fs);
+}
+
+#folder-grid .folder-counts {
+  font-size: var(--folder-counts-fs);
+}
+
+/* Medium: tighter header and title spacing */
+:root[data-icon-size="medium"] #folder-grid .folder-card-header {
+  top: 4px;
+}
+:root[data-icon-size="medium"] #folder-grid .folder-icon-image {
+  width: 22px;
+  height: 22px;
+}
+:root[data-icon-size="medium"] #folder-grid .edit-pencil,
+:root[data-icon-size="medium"] #folder-grid .folder-delete-btn {
+  font-size: var(--fs-md);
+}
+:root[data-icon-size="medium"] #folder-grid .folder-title-wrapper {
+  padding-bottom: 14px;
+}
+:root[data-icon-size="medium"] #folder-grid .folder-title {
+  margin-top: 8px;
+}
+:root[data-icon-size="medium"] #folder-grid .folder-counts {
+  bottom: 4px;
+}
+
+/* Compact: name only. Counts move to the tooltip (set in index.js);
+   pencil and X show on hover only, small, in the corners. */
+:root[data-icon-size="compact"] #folder-grid .folder-counts {
+  display: none;
+}
+:root[data-icon-size="compact"] #folder-grid .folder-card-header {
+  top: 2px;
+}
+:root[data-icon-size="compact"] #folder-grid .folder-icon-image {
+  width: 16px;
+  height: 16px;
+}
+:root[data-icon-size="compact"] #folder-grid .icon-side {
+  min-width: 20px;
+}
+:root[data-icon-size="compact"] #folder-grid .edit-pencil,
+:root[data-icon-size="compact"] #folder-grid .folder-delete-btn {
+  font-size: var(--fs-xs);
+  padding: 0 4px;
+  transform: none;
+  opacity: 0;
+  transition: opacity 0.15s ease;
+}
+:root[data-icon-size="compact"] #folder-grid .folder-card:hover .edit-pencil,
+:root[data-icon-size="compact"] #folder-grid .folder-card:hover .folder-delete-btn {
+  opacity: 1;
+}
+:root[data-icon-size="compact"] #folder-grid .folder-title-wrapper {
+  padding: 18px 4px 0 4px;
+  box-sizing: border-box;
+}
+:root[data-icon-size="compact"] #folder-grid .folder-title {
+  margin: 0;
+  line-height: 1.15;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  word-break: break-word;
+}
