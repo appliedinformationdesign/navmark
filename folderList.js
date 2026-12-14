@@ -283,7 +283,7 @@ function position() {
      // (minus a little for the panel border)
      panel.style.setProperty('--folder-list-max-h', `${Math.min(room - 6, vh * 0.7)}px`);
 
-     const width = panel.offsetWidth || 320;
+     const width = panel.offsetWidth || 416;
      const left = Math.max(margin, Math.min(r.left, vw - width - margin));
      panel.style.left = `${left}px`;
 
