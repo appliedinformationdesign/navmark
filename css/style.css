@@ -5975,6 +5975,9 @@ text-align: center;}
 /* Header: never scrolls */
 .dropdown-panel .dropdown-header {
   flex: 0 0 auto;
+  /* Follow the panel's rounded top corners (8px panel radius minus its 2px
+     border), so the header's square background doesn't poke out over them. */
+  border-radius: 6px 6px 0 0;
   padding: 4px 8px;
   border-bottom: 1px solid var(--color-border, #e0e0e0);
   background: var(--color-bg, #fff);
