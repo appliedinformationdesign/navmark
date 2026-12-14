@@ -1,0 +1,141 @@
+/* Settings panel: slides in over the right side of the Navmark page.
+   It overlays the grid (no backdrop, nothing underneath moves), so the
+   page stays visible as a live preview. See settingsPanel.js. */
+
+.settings-panel {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: 360px;
+  max-width: 100vw;
+  z-index: 16000; /* above dropdowns, below modals and toasts */
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  padding: 14px 18px 12px;
+  background: var(--color-bg-alt);
+  color: var(--color-text);
+  border-left: 1px solid var(--color-border);
+  box-shadow: -6px 0 24px var(--color-shadow);
+  font-size: var(--fs-md);
+  transform: translateX(100%);
+  transition: transform 180ms ease-out;
+}
+
+.settings-panel.open {
+  transform: translateX(0);
+}
+
+.settings-panel[hidden] {
+  display: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .settings-panel {
+    transition: none;
+  }
+}
+
+.settings-panel-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.settings-panel-header h2 {
+  margin: 0;
+  font-size: 1.3em;
+  color: var(--color-text);
+}
+
+.settings-panel-close {
+  width: 32px;
+  height: 32px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--color-text);
+  font-size: 24px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.settings-panel-close:hover,
+.settings-panel-close:focus-visible {
+  background: var(--color-folder);
+}
+
+.settings-panel-hint {
+  margin: 2px 0 8px;
+  color: var(--color-text-light);
+  font-size: 0.9em;
+}
+
+.settings-panel-body {
+  flex: 1 1 auto;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding-right: 4px;
+}
+
+/* The shared form is laid out for the wide Settings page.
+   In the narrow panel, put each label above its control. */
+.settings-panel .form-row {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 4px;
+  margin: 12px 0;
+}
+
+.settings-panel .form-row > label {
+  min-width: 0;
+}
+
+.settings-panel .form-row .grow,
+.settings-panel .row-default-folder select#default-folder-select {
+  min-width: 0;
+  width: 100%;
+  flex: 0 0 auto;
+}
+
+/* Rows with a swatch or button: keep the controls side by side */
+.settings-panel .form-row:has(#bg-color-picker),
+.settings-panel .form-row:has(#bg-image-toggle) {
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+.settings-panel .form-row:has(#bg-color-picker) > label,
+.settings-panel .form-row:has(#bg-image-toggle) > label {
+  flex-basis: 100%;
+}
+
+.settings-panel .form-row.checkbox > label {
+  align-items: flex-start;
+  font-weight: 400;
+}
+
+.settings-panel .form-row.checkbox input[type="checkbox"] {
+  margin-top: 3px;
+  flex: 0 0 auto;
+}
+
+.settings-panel-footer {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  padding-top: 10px;
+  border-top: 1px solid var(--color-border);
+  font-size: 0.9em;
+}
+
+.settings-panel-fullpage {
+  color: var(--color-text);
+}
+
+.settings-panel-version {
+  color: var(--color-text-light);
+}
