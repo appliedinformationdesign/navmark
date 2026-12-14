@@ -2758,6 +2758,15 @@ function findParentFolderId(targetId, node = bookmarksTree) {
 /// add folder addfolder modal ///
 let addFolderCardModal = null;
 
+// Display-name overrides for Chrome/Firefox system folders whose API titles
+// have awkward capitalisation or wording (e.g. "Bookmarks bar" → "Bookmarks Bar").
+const FOLDER_DISPLAY_NAMES = {
+     'Bookmarks bar': 'Bookmarks Bar',
+};
+function folderDisplayTitle(title) {
+     return FOLDER_DISPLAY_NAMES[title] ?? title;
+}
+
 /////////////////////////////////////////////////////////////////
 function renderFolderCard(folder) {
      const folderCard = document.createElement('div');
@@ -2794,7 +2803,7 @@ function renderFolderCard(folder) {
         </div>
 
         <div class="folder-title-wrapper">
-            <span class="folder-title">${folder.title}</span>
+            <span class="folder-title">${folderDisplayTitle(folder.title)}</span>
         </div>
 
         <div class="folder-counts">
@@ -3125,7 +3134,7 @@ async function renderBreadcrumb(folder, bookmarksTree) {
           }
 
           const link = document.createElement('span');
-          link.textContent = ancestorFolder === bookmarksTree ? 'Navmark' : ancestorFolder.title;
+          link.textContent = ancestorFolder === bookmarksTree ? 'Navmark' : folderDisplayTitle(ancestorFolder.title);
           link.className = 'breadcrumb-link';
           link.dataset.folderId = ancestorFolder.id;
 
@@ -5206,7 +5215,7 @@ function populateFolderDropdown(dropdownEl) {
           for (const folder of folders) {
                const opt = document.createElement('option');
                opt.value = folder.id;
-               opt.textContent = folder.title;
+               opt.textContent = folderDisplayTitle(folder.title);
                dropdownEl.appendChild(opt);
           }
 
@@ -9290,8 +9299,8 @@ async function findFolders() {
      const folderDropdown = document.getElementById('folder-search-dropdown');
      if (!folderInput || !folderDropdown) return;
 
-     const CLOSED_PH = folderInput.placeholder || 'Folders';
      const OPEN_PH = 'Type to search…';
+     let savedClosedPH = /** @type {HTMLInputElement} */ (folderInput).placeholder || 'Folders';
 
      // one-time wiring guard
      if (folderInput.dataset.wiredFolders === '1') return;
@@ -9321,6 +9330,7 @@ async function findFolders() {
                     folderDropdownOpen = true;
                     folderDropdown.style.display = 'block';
 
+                    savedClosedPH = /** @type {HTMLInputElement} */ (folderInput).placeholder || savedClosedPH;
                     folderInput.placeholder = OPEN_PH; // ✅
                     folderInput.classList.add('dropdown-open');
 
@@ -9333,7 +9343,7 @@ async function findFolders() {
                     folderDropdownOpen = false;
                     folderDropdown.style.display = 'none';
 
-                    folderInput.placeholder = CLOSED_PH; // ✅
+                    folderInput.placeholder = savedClosedPH; // ✅
                     folderInput.classList.remove('dropdown-open'); // optional
 
                     // 🔓 tell the manager "one fewer dropdown is open"
