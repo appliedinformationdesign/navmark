@@ -1,8 +1,8 @@
 # Navmark roadmap
 
-_Snapshot of the next-stage feature plan as of December 13, 2026. The working copy is kept elsewhere and this file is refreshed when plans change._
+_Snapshot of the next-stage feature plan as of December 14, 2026. The working copy is kept elsewhere and this file is refreshed when plans change._
 
-Navmark 3.0 is the free, open source (GPL) release. This plan lists the features for the stage after it: seven so far, with more to be added as ideas come up. Each feature has a short description, how Navmark behaves today (checked against the 3.0 code), feasibility, and open questions. Order of work is deliberately left open; see the ordering section near the end.
+Navmark 3.0 is the free, open source (GPL) release. This plan lists the features for the stage after it: nine so far, with more to be added as ideas come up. Each feature has a short description, how Navmark behaves today (checked against the 3.0 code), feasibility, and open questions. Order of work is deliberately left open; see the ordering section near the end.
 
 | # | Feature | Effort (rough) | Depends on |
 | --- | --- | --- | --- |
@@ -13,6 +13,8 @@ Navmark 3.0 is the free, open source (GPL) release. This plan lists the features
 | 5 | Settings as an overlay with live preview | Medium | None |
 | 6 | Animated opening of the folder list | Small | 2 |
 | 7 | Settings links: feedback, rating, tip jar | Small | None (fits with 5) |
+| 8 | One-click Close Unpinned Tabs button | Small | None |
+| 9 | Header size adjustments | Small to medium | None (setting fits with 5) |
 
 ## 1. Adjustable bookmark icon sizes
 
@@ -229,6 +231,45 @@ Planned: a short line in Settings with three links. "Enjoying Navmark? Tell me o
 
 - Which tip service: GitHub Sponsors or Buy Me a Coffee (or Ko-fi)?
 - All three links together, or a subset?
+
+## 8. One-click Close Unpinned Tabs button
+
+A small round button in the top menu bar closes all unpinned tabs in one click, without opening the Open Tabs dropdown first. Hovering shows a tooltip such as "Close 34 unpinned tabs".
+
+**Why.** In daily use, the Open Tabs dropdown is mostly a route to its "Close (n) Unpinned Tabs" button. The usual pattern: open 30 to 40 tabs, pin the few worth keeping, close the rest. Today that takes two clicks plus the dropdown.
+
+**How it works today.** The Open Tabs dropdown has two bulk buttons: "Bookmark & Close (n) Unpinned Tabs" and "Close (n) Unpinned Tabs". Both act on all windows and never close pinned tabs or the current Navmark tab. A confirmation dialog ("Close n unpinned tab(s) across all windows?") appears before closing. The closing code (`closeUnpinnedTabs()` in `index.js`) is self-contained, so a second button can call it directly.
+
+**Feasibility.** Small. One button, a live count for the tooltip, and the existing function. Fits on all of Miles's screens next to the full set of dropdowns; narrow windows need a check.
+
+**Open questions.**
+
+- Keep the confirmation dialog for the one-click button? It prevents accidents but adds back a click. Option: confirm only above a threshold, or allow turning it off in Settings.
+- Show the unpinned count on the button itself as a small badge, or only in the tooltip?
+- Add a one-click "Bookmark & Close" too, or keep that in the dropdown?
+
+## 9. Header size adjustments
+
+The header area should take less vertical space, and the breadcrumb bar gets its own size setting. The header has three rows: the top menu bar (clock, Bookmarks, Folders, Open Tabs, Recent Tabs, web search, Help), the breadcrumb bar, and the row of sibling folder buttons with left and right arrows.
+
+**How it works today.** The breadcrumb bar uses 1.2 rem bold text (about 19 px), 2.5 rem minimum height and 18 px of space below it. Chrome's own interface text is around 13 px, so the breadcrumb reads noticeably large.
+
+**Planned changes.**
+
+| Row | Change | User setting? |
+| --- | --- | --- |
+| Top menu bar | Keep its height; the two-line clock sets it | No |
+| Breadcrumb bar | Smaller text (roughly a third to a half smaller), less padding, tighter spacing above and below | Yes: Small, Medium, Large, independent of icon size (feature 1) |
+| Sibling folder buttons | Pull up closer to the breadcrumb, slightly smaller text | Possibly follows the breadcrumb setting |
+
+**Decided.** The breadcrumb bar always shows. It is the only way back up from deep in the folder tree, so hiding it is not an option.
+
+**Feasibility.** Small to medium. Mostly CSS: move header sizes into variables and switch them by a class, as with icon sizes. Testing should cover long breadcrumb paths and dark theme.
+
+**Open questions.**
+
+- Default breadcrumb size for existing users: keep Large (today) or move to Medium?
+- Should the sibling folder row follow the breadcrumb setting or have its own?
 
 ## Implementation order
 
