@@ -293,4 +293,8 @@ New ideas go here until they are ready for a numbered section above.
   1. Retest both services: do the prefilled links still work, and do the character limits still hold?
   2. Decide whether Discover is worth keeping.
   3. If kept, consider letting users add their own services: a name, a link pattern with a placeholder for the text (like a browser's custom search engines), and a character limit. Today the two services and their limits are hard-coded in several places in the code, so this would first pull them into one list.
+- **User-defined web search engines.** Nice to have. The web search box offers Google, Bing, DuckDuckGo, Yahoo and Brave, each hard-coded as a link pattern (defined in three places in `index.js`). Ideas:
+  1. Pull the engines into one list, then let users add their own: a name and a link pattern with a placeholder for the search text.
+  2. Add a "Browser default" choice that sends the search to whatever engine the user set in Chrome or Firefox (both browsers offer this to extensions through a `search` permission).
+  3. Review the starting list. Yahoo gets its results from Bing ([Wikipedia](https://en.wikipedia.org/wiki/OneSearch)), so it adds little. Brave runs its own index ([TechCrunch](https://techcrunch.com/2023/04/28/brave-search-doesnt-use-bings-index-anymore/)), so it is a real alternative. DuckDuckGo's draw is privacy.
 - **Desktop app.** Shelved for now.
