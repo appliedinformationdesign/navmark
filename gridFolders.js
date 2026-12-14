@@ -28,7 +28,7 @@ let arrangeToken = 0;
  * @param {Object} d
  * @param {()=>{id:string}|null} d.getCurrentFolder   folder whose page is showing
  * @param {(id:string)=>boolean} d.isTopLevel          the "Navmark" root
- * @param {(folder)=>HTMLElement} d.renderGridFolderCard
+ * @param {(folder)=>HTMLElement} d.renderFolderCard
  * @param {(folderId:string, order:string[])=>Promise} d.saveBookmarkOrder
  * @param {(folderId:string, order:string[])=>Promise} d.reflowGrid
  * @param {()=>void} d.rerender                        redraw the current folder page
@@ -126,7 +126,7 @@ export async function arrangeGridFolders() {
      const frag = document.createDocumentFragment();
      for (const id of order) {
           if (byId.has(id)) frag.appendChild(byId.get(id));
-          else if (folderById.has(id)) frag.appendChild(deps.renderGridFolderCard(folderById.get(id)));
+          else if (folderById.has(id)) frag.appendChild(deps.renderFolderCard(folderById.get(id)));
      }
      if (addCard) g.insertBefore(frag, addCard);
      else g.appendChild(frag);

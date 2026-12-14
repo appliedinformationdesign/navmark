@@ -21,14 +21,6 @@
   --fav-gap: 6px;             /* space under the favicon */
   --title-fs: var(--fs-xxs);  /* 12px */
   --title-lines: 3;
-
-  /* folder cards (Subfolders section) */
-  --folder-w: 120px;
-  --folder-h: 120px;
-  --folder-track: 150px;
-  --folder-gap: 25px;
-  --folder-title-fs: var(--fs-sm);
-  --folder-counts-fs: var(--fs-sm);
 }
 
 :root[data-icon-size="medium"] {
@@ -42,13 +34,6 @@
   --fav-gap: 6px;
   --title-fs: 11px;
   --title-lines: 2;
-
-  --folder-w: 100px;
-  --folder-h: 100px;
-  --folder-track: 120px;
-  --folder-gap: 18px;
-  --folder-title-fs: var(--fs-xs);
-  --folder-counts-fs: 11px;
 }
 
 :root[data-icon-size="compact"] {
@@ -62,13 +47,6 @@
   --fav-gap: 5px;
   --title-fs: 11px;
   --title-lines: 2;
-
-  --folder-w: 84px;
-  --folder-h: 64px;
-  --folder-track: 96px;
-  --folder-gap: 10px;
-  --folder-title-fs: 11px;
-  --folder-counts-fs: 11px;
 }
 
 
@@ -181,86 +159,11 @@
 }
 
 
-/* ── Folder cards (Subfolders section) ───────────────────────────── */
+/* ── Folder row below the grid ("Folders in …") ─────────────────── */
+/* Same file-folder cards as in the grid (css/grid-folders.css), same tracks. */
 
 #folder-grid {
-  grid-template-columns: repeat(auto-fit, minmax(var(--folder-track), max-content));
-  gap: var(--folder-gap);
-}
-
-#folder-grid .folder-card {
-  width: var(--folder-w);
-  height: var(--folder-h);
-}
-
-#folder-grid .folder-title {
-  font-size: var(--folder-title-fs);
-}
-
-#folder-grid .folder-counts {
-  font-size: var(--folder-counts-fs);
-}
-
-/* Medium: tighter header and title spacing */
-:root[data-icon-size="medium"] #folder-grid .folder-card-header {
-  top: 4px;
-}
-:root[data-icon-size="medium"] #folder-grid .folder-icon-image {
-  width: 22px;
-  height: 22px;
-}
-:root[data-icon-size="medium"] #folder-grid .edit-pencil,
-:root[data-icon-size="medium"] #folder-grid .folder-delete-btn {
-  font-size: var(--fs-md);
-}
-:root[data-icon-size="medium"] #folder-grid .folder-title-wrapper {
-  padding-bottom: 14px;
-}
-:root[data-icon-size="medium"] #folder-grid .folder-title {
-  margin-top: 8px;
-}
-:root[data-icon-size="medium"] #folder-grid .folder-counts {
-  bottom: 4px;
-}
-
-/* Compact: name only. Counts move to the tooltip (set in index.js);
-   the X shows on hover only, small, in the corner. No pencil (right-click renames). */
-:root[data-icon-size="compact"] #folder-grid .folder-counts {
-  display: none;
-}
-:root[data-icon-size="compact"] #folder-grid .folder-card-header {
-  top: 2px;
-}
-:root[data-icon-size="compact"] #folder-grid .folder-icon-image {
-  width: 16px;
-  height: 16px;
-}
-:root[data-icon-size="compact"] #folder-grid .icon-side {
-  min-width: 20px;
-}
-:root[data-icon-size="compact"] #folder-grid .edit-pencil {
-  display: none;               /* too crowded at Compact: right-click renames */
-}
-:root[data-icon-size="compact"] #folder-grid .folder-delete-btn {
-  font-size: var(--fs-xs);
-  padding: 0 4px;
-  transform: none;
-  opacity: 0;
-  transition: opacity 0.15s ease;
-}
-:root[data-icon-size="compact"] #folder-grid .folder-card:hover .folder-delete-btn {
-  opacity: 1;
-}
-:root[data-icon-size="compact"] #folder-grid .folder-title-wrapper {
-  padding: 18px 4px 0 4px;
-  box-sizing: border-box;
-}
-:root[data-icon-size="compact"] #folder-grid .folder-title {
-  margin: 0;
-  line-height: 1.15;
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-  word-break: break-word;
+  grid-template-columns: repeat(auto-fit, var(--card-track));
+  gap: var(--grid-gap);
+  justify-content: center;
 }

@@ -185,6 +185,91 @@
 .grid-folder.folder-empty:hover .gf-tab,
 .grid-folder.folder-empty:hover .gf-body { opacity: 0.8; }
 
-/* Empty folders in the "Subfolders of …" section fade the same way */
-#folder-grid .folder-card.folder-empty { opacity: 0.55; }
-#folder-grid .folder-card.folder-empty:hover { opacity: 0.8; }
+
+/* Just created: a short pulse so it's easy to find */
+@keyframes gf-just-added {
+  0%   { transform: scale(1); }
+  30%  { transform: scale(1.08); }
+  100% { transform: scale(1); }
+}
+.grid-folder.just-added .gf-tab,
+.grid-folder.just-added .gf-body {
+  border-color: var(--gf-drop);
+}
+.grid-folder.just-added {
+  animation: gf-just-added 0.9s ease-out;
+}
+
+
+/* ── Add Folder ghost card ───────────────────────────────────────── */
+/* The folder counterpart of the Add Bookmark ghost card: dashed outline in
+   the file-folder shape, a plus, "Add Folder". Always last (after Add Bookmark
+   when folders are in the grid; last in the folder row otherwise). */
+
+.add-folder-ghost {
+  order: 2147483647;            /* same trick as .add-refresh-bookmark: always last */
+  box-sizing: border-box;
+  width: var(--card-w);
+  height: var(--card-h);
+  margin: var(--card-margin);
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  cursor: pointer;
+  user-select: none;
+  color: rgba(0, 0, 0, 0.45);
+}
+.add-folder-ghost .afg-shape {
+  position: relative;
+  height: calc(var(--gf-tab-h) + var(--gf-body-h));
+}
+.add-folder-ghost .afg-outline {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.add-folder-ghost .afg-outline path {
+  fill: rgba(255, 255, 255, 0.55);
+  stroke: rgba(0, 0, 0, 0.35);
+  stroke-width: 1;
+  stroke-dasharray: 3 2;
+  transition: fill 0.18s ease, stroke 0.18s ease;
+}
+.add-folder-ghost .afg-body {
+  position: absolute;
+  top: var(--gf-tab-h);
+  left: 0;
+  right: 0;
+  bottom: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+}
+.add-folder-ghost .afg-label {
+  font-size: var(--title-fs);
+  text-align: center;
+  line-height: 1.2;
+}
+:root[data-icon-size="compact"] .add-folder-ghost .afg-plus {
+  width: 16px;
+  height: 16px;
+}
+.add-folder-ghost:hover { color: var(--color-accent); }
+.add-folder-ghost:hover .afg-outline path {
+  fill: rgba(255, 255, 255, 0.8);
+  stroke: var(--color-accent);
+}
+:root[data-theme="dark"] .add-folder-ghost { color: rgba(255, 255, 255, 0.45); }
+:root[data-theme="dark"] .add-folder-ghost .afg-outline path {
+  fill: #1e1e1e;
+  stroke: rgba(255, 255, 255, 0.3);
+}
+:root[data-theme="dark"] .add-folder-ghost:hover .afg-outline path {
+  fill: #252525;
+  stroke: var(--color-accent);
+}
+:root[data-theme="dark"] .add-folder-ghost:hover { color: var(--color-accent); }

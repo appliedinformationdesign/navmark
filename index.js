@@ -749,9 +749,11 @@ async function reflowGridFromOrder(folderId, orderOpt) {
      }
 
      const ghost = grid.querySelector('.add-refresh-bookmark');
+     const folderGhost = grid.querySelector('.add-folder-ghost');
      grid.innerHTML = '';
      grid.appendChild(frag);
      if (ghost) grid.appendChild(ghost);
+     if (folderGhost) grid.appendChild(folderGhost);
 
      await arrangeGridFolders(); // put folder cards back, if they're shown in the grid
 }
@@ -1762,19 +1764,16 @@ async function renderFolderView(targetFolder, parentFolder = null) {
      lastRenderTime = now;
      lastRenderId = targetFolder.id;
 
-     // Header + Add Folder button
+     // Folder section heading
      const folderHeader = document.getElementById('folder-section-label');
-     const folderAddBtn = document.getElementById('add-folder-btn');
      const isRoot = targetFolder.id === bookmarksTree.id;
 
-     if (folderHeader && folderAddBtn) {
+     if (folderHeader) {
           if (isRoot) {
                folderHeader.textContent = 'Top Level Folders';
-               folderAddBtn.style.display = 'none';
           } else {
                const name = (targetFolder.title || '').trim() || '(no name)';
-               folderHeader.textContent = `Subfolders of ${name}`;
-               folderAddBtn.style.display = 'inline-block';
+               folderHeader.textContent = `Folders in ${name}`;
           }
      }
 
@@ -1782,10 +1781,10 @@ async function renderFolderView(targetFolder, parentFolder = null) {
 
      // Where folders show (Settings → Folders): below, in the grid, or both
      await loadFolderPlacement();
+     // Folders only in the grid: the whole "Folders in …" section is hidden
      const showBelow = foldersBelow();
-     folderGrid.style.display = showBelow ? '' : 'none';
-     // Folders only in the grid: keep the + Add Subfolder button, drop the label
-     if (folderHeader) folderHeader.style.display = showBelow ? '' : 'none';
+     const folderSection = document.getElementById('folder-section');
+     if (folderSection) folderSection.style.display = showBelow ? '' : 'none';
 
      // Clear UI
      folderGrid.innerHTML = '';
@@ -1886,9 +1885,48 @@ async function renderFolderView(targetFolder, parentFolder = null) {
           bookmarkGrid.appendChild(addCard);
      }
 
+     // Add Folder ghost card goes where the folders are: last in the grid when
+     // folders are in the grid, otherwise last in the folder row below.
+     if (currentFolderId !== bookmarksTree.id) {
+          (foldersInGrid() ? bookmarkGrid : folderGrid).appendChild(createAddFolderCard());
+     }
+
      await arrangeGridFolders(); // folder cards into the grid, if that setting is on
 
      updateRootBrandingGuard(folderId); // insert branding element if at top folder
+}
+
+// Ghost card that adds a folder to the folder being shown: a dashed file-folder
+// outline with a plus, the folder counterpart of the Add Bookmark card.
+// Styles: css/grid-folders.css.
+function createAddFolderCard() {
+     const card = document.createElement('div');
+     card.className = 'add-folder-ghost';
+     card.title = 'Add a folder here';
+     card.setAttribute('role', 'button');
+     // The dashed outline is one SVG path (tab + body), so the dashes run
+     // around the folder shape without a seam where the tab meets the body.
+     card.innerHTML = `
+        <div class="afg-shape">
+            <svg class="afg-outline" viewBox="0 0 100 104" preserveAspectRatio="none" aria-hidden="true">
+                <path vector-effect="non-scaling-stroke"
+                      d="M1 12 V5 Q1 1 5 1 H38 Q42 1 44 5 L46 10 H95 Q99 10 99 14 V99 Q99 103 95 103 H5 Q1 103 1 99 Z"/>
+            </svg>
+            <div class="afg-body">
+                <svg class="afg-plus" width="24" height="24" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                    <path d="M11 11V5h2v6h6v2h-6v6h-2v-6H5v-2z"/>
+                </svg>
+                <span class="afg-label">Add Folder</span>
+            </div>
+        </div>`;
+     const open = (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          openAddFolderModal();
+     };
+     card.addEventListener('click', open);
+     card.addEventListener('contextmenu', open); // same as Add Bookmark: right-click does the same
+     return card;
 }
 
 function createAddBookmarkCard() {
@@ -2827,7 +2865,6 @@ function closeBookmarkManagerModal() {
 // //////////////////////////////////////////////////
 
 // 🔍 Find the parent folder ID of a given folderId in the bookmarksTree
-// used in renderFolderCard when differentiating top level folders
 function findParentFolderId(targetId, node = bookmarksTree) {
      if (!node.folders) return null;
 
@@ -2869,7 +2906,7 @@ initFolderList({
 initGridFolders({
      getCurrentFolder: () => currentFolder || null,
      isTopLevel: (id) => !!bookmarksTree && String(bookmarksTree.id) === String(id),
-     renderGridFolderCard,
+     renderFolderCard,
      saveBookmarkOrder: saveFolderOrder,
      reflowGrid: reflowGridFromOrder,
      rerender: () => currentFolderId && refreshTreeAndShowFolderById(currentFolderId),
@@ -2890,88 +2927,23 @@ function setListRowIcon(img, b) {
      img.onerror = toLetter;
 }
 
-/////////////////////////////////////////////////////////////////
+// Folder card: a file-folder shape (tab on the upper left) in the same slot as
+// a bookmark card. Used both in the bookmark grid and in the "Folders in …"
+// section below it, so a folder looks the same wherever it shows.
+// Click opens the quick list, double-click goes to the folder, right-click or
+// the pencil renames, X deletes, drag moves. Top-level folders (Bookmarks Bar,
+// Other Bookmarks) can't be renamed, deleted or dragged, so they get no pencil
+// or X. Styles: css/grid-folders.css.
 function renderFolderCard(folder) {
-     const folderCard = document.createElement('div');
-     folderCard.className = 'folder-card';
-     folderCard.dataset.dropType = 'folder';
-     folderCard.dataset.folderId = folder.id;
-     folderCard.suppressNextClick = false;
-     // Determine if this is a top-level folder (Bookmarks Bar / Other / Mobile)
-     const isRootFolder =
+     const isTopLevelFolder =
           Array.isArray(bookmarksTree?.folders) &&
           bookmarksTree.folders.some((child) => child.id === folder.id);
 
-     folderCard.setAttribute('draggable', isRootFolder ? 'false' : 'true');
-
-     // Build header, omitting edit/delete buttons for top-level folders
-     folderCard.innerHTML = `
-        <div class="folder-card-header">
-            <div class="icon-side">
-                ${isRootFolder ? '' : '<button type="button" class="edit-pencil" title="Rename Folder">✎</button>'}
-            </div>
-            <div class="icon-center">
-                <img src="icons/folder_open_24dp_B7B7B7_FILL0_wght400_GRAD0_opsz24.png"
-                     class="folder-icon-image"
-                     alt="Folder Icon"
-                     draggable="false">
-            </div>
-            <div class="icon-side">
-                ${
-                     isRootFolder
-                          ? '' // no delete button for top-level
-                          : '<button type="button" class="folder-delete-btn" title="Delete Folder">✕</button>'
-                }
-            </div>
-        </div>
-
-        <div class="folder-title-wrapper">
-            <span class="folder-title">${folderDisplayTitle(folder.title)}</span>
-        </div>
-
-        <div class="folder-counts">
-            <div>${folder.bookmarkCount} bookmark${folder.bookmarkCount === 1 ? '' : 's'}</div>
-            <div>${folder.folderCount} folder${folder.folderCount === 1 ? '' : 's'}</div>
-        </div>
-    `;
-
-     if (!folder.bookmarkCount && !folder.folderCount) folderCard.classList.add('folder-empty');
-
-     // Exact counts on hover (the count lines are hidden at Compact size)
-     folderCard.title = `${folderDisplayTitle(folder.title)}\n${folder.bookmarkCount} bookmark${folder.bookmarkCount === 1 ? '' : 's'}, ${folder.folderCount} folder${folder.folderCount === 1 ? '' : 's'}`;
-
-     const deleteBtn = folderCard.querySelector('.folder-delete-btn');
-     const pencilBtn = folderCard.querySelector('.edit-pencil');
-
-     //FOLDER FUNCTION 0 - CLICK ON FOLDER TO OPEN
-     bindFolderCardClick(folderCard, folder);
-
-     //FOLDER FUNCTION 1 - DELETE A FOLDER (only if button exists)
-     if (deleteBtn && !isRootFolder) {
-          bindDeleteFolder(deleteBtn, folderCard, folder);
-     }
-
-     //FOLDER FUNCTION 2 - EDIT A FOLDER TITLE (only for non-root folders)
-     if (pencilBtn) {
-          bindEditFolderTitle(pencilBtn, folderCard, folder);
-     }
-
-     //FOLDER FUNCTION 3 - DRAG AND DROP A FOLDER TO A NEW FOLDER
-     bindFolderDragAndDrop(folderCard, folder);
-
-     return folderCard;
-}
-
-// Folder card for the bookmark grid: a file-folder shape (tab on the upper
-// left) in the same slot as a bookmark card. Same click, double-click,
-// right-click, pencil, X and drag behavior as the cards in the section below.
-// Styles: css/grid-folders.css. Never used for top-level folders.
-function renderGridFolderCard(folder) {
      const card = document.createElement('div');
      card.className = 'grid-folder';
      card.dataset.dropType = 'folder';
      card.dataset.folderId = folder.id;
-     card.setAttribute('draggable', 'true');
+     card.setAttribute('draggable', isTopLevelFolder ? 'false' : 'true');
 
      const name = folderDisplayTitle(folder.title) || 'Untitled';
      const nb = folder.bookmarkCount || 0;
@@ -2987,14 +2959,17 @@ function renderGridFolderCard(folder) {
             <div class="folder-title-wrapper"><span class="folder-title"></span></div>
             <div class="gf-count"></div>
         </div>`;
+     if (isTopLevelFolder) card.querySelectorAll('.edit-pencil, .folder-delete-btn').forEach((b) => b.remove());
      card.querySelector('.folder-title').textContent = name;
      card.querySelector('.gf-count').textContent =
           nb > 0 ? plural(nb, 'bookmark') : nf > 0 ? plural(nf, 'folder') : 'Empty';
      card.title = `${name}\n${plural(nb, 'bookmark')}, ${plural(nf, 'folder')}`;
 
      bindFolderCardClick(card, folder);
-     bindDeleteFolder(card.querySelector('.folder-delete-btn'), card, folder);
-     bindEditFolderTitle(card.querySelector('.edit-pencil'), card, folder);
+     if (!isTopLevelFolder) {
+          bindDeleteFolder(card.querySelector('.folder-delete-btn'), card, folder);
+          bindEditFolderTitle(card.querySelector('.edit-pencil'), card, folder);
+     }
      bindFolderDragAndDrop(card, folder);
      return card;
 }
@@ -3147,13 +3122,13 @@ async function bindFolderDragAndDrop(folderCard, folder) {
 
      // Folder cards in the bookmark grid: the middle of the card means "drop
      // inside", the left or right quarter means "place next to it".
-     const inGrid = folderCard.classList.contains('grid-folder');
+     const inGrid = () => !!folderCard.closest('#bookmark-grid');
      const clearDropMarks = () =>
           folderCard.classList.remove('drag-over', 'drop-before', 'drop-after');
 
      folderCard.addEventListener('dragover', (e) => {
           e.preventDefault();
-          if (!inGrid) {
+          if (!inGrid()) {
                folderCard.classList.add('drag-over');
                return;
           }
@@ -3176,7 +3151,7 @@ async function bindFolderDragAndDrop(folderCard, folder) {
 
           // Edge of a grid folder: reorder instead of dropping inside.
           // (Several selected bookmarks always go inside.)
-          if (inGrid && !e.dataTransfer.getData('application/x-bookmark-ids')) {
+          if (inGrid() && !e.dataTransfer.getData('application/x-bookmark-ids')) {
                const zone = dropZone(folderCard, e.clientX);
                if (zone !== 'inside') {
                     const movingId =
@@ -4368,8 +4343,9 @@ async function createNewFolderAndRefreshModal() {
                const pid = String(currentFolderId || created.parentId || '1');
                const updated = findFolderInTree(bookmarksTree, pid);
                const parent = findParentFolder(bookmarksTree, pid);
-               if (updated) renderFolderView(updated, parent);
+               if (updated) await renderFolderView(updated, parent);
           }
+          flashNewFolder(created.id);
      } catch (err) {
           console.warn('[add-folder] refresh failed (non-fatal):', err);
           // do NOT alert here; the folder was already created successfully
@@ -4378,6 +4354,20 @@ async function createNewFolderAndRefreshModal() {
      return true; // tell the caller to close the modal
 }
 //----------end folder create
+
+// Briefly highlight a just-created folder (in the grid or the row below) and
+// scroll it into view, so it's easy to spot after the dialog closes.
+function flashNewFolder(folderId, tries = 10) {
+     const sel = `#bookmark-grid [data-folder-id="${CSS.escape(String(folderId))}"], #folder-grid [data-folder-id="${CSS.escape(String(folderId))}"]`;
+     const el = document.querySelector(sel);
+     if (!el) {
+          if (tries > 0) setTimeout(() => flashNewFolder(folderId, tries - 1), 100);
+          return;
+     }
+     el.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+     el.classList.add('just-added');
+     el.addEventListener('animationend', () => el.classList.remove('just-added'), { once: true });
+}
 
 //---------------------------------------------------------------------
 // ENTRY POINT FOR MANAGER AND CREATE BOOKMARK
@@ -10819,7 +10809,7 @@ async function onReady() {
           if (
                addFolderCardModal &&
                !addFolderCardModal.contains(e.target) &&
-               e.target.id !== 'add-folder-btn'
+               !e.target.closest?.('.add-folder-ghost')
           ) {
                addFolderCardModal.remove();
                addFolderCardModal = null;
@@ -10865,14 +10855,6 @@ async function onReady() {
      const legacyBackButton = document.getElementById('back-button');
      if (legacyBackButton) legacyBackButton.remove();
 
-     const addFolderBtn = document.getElementById('add-folder-btn');
-     if (addFolderBtn) {
-          addFolderBtn.addEventListener('click', (e) => {
-               e.preventDefault();
-               e.stopPropagation();
-               openAddFolderModal(); // default to currentFolderId
-          });
-     }
 
      let lastFolderSnapshot = '';
      let lastBookmarkSnapshot = '';
