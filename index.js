@@ -2957,12 +2957,18 @@ function renderFolderCard(folder) {
             <button type="button" class="edit-pencil" title="Rename Folder">✎</button>
             <button type="button" class="folder-delete-btn" title="Delete Folder">✕</button>
             <div class="folder-title-wrapper"><span class="folder-title"></span></div>
-            <div class="gf-count"></div>
+            <div class="gf-count">
+                <div class="gf-count-bookmarks"></div>
+                <div class="gf-count-folders"></div>
+            </div>
         </div>`;
      if (isTopLevelFolder) card.querySelectorAll('.edit-pencil, .folder-delete-btn').forEach((b) => b.remove());
      card.querySelector('.folder-title').textContent = name;
-     card.querySelector('.gf-count').textContent =
-          nb > 0 ? plural(nb, 'bookmark') : nf > 0 ? plural(nf, 'folder') : 'Empty';
+     // Line 1 is always bookmarks, line 2 always folders; a zero leaves its line
+     // blank, except that a completely empty folder says "Empty" on line 1.
+     card.querySelector('.gf-count-bookmarks').textContent =
+          nb > 0 ? plural(nb, 'bookmark') : nf > 0 ? '' : 'Empty';
+     card.querySelector('.gf-count-folders').textContent = nf > 0 ? plural(nf, 'folder') : '';
      card.title = `${name}\n${plural(nb, 'bookmark')}, ${plural(nf, 'folder')}`;
 
      bindFolderCardClick(card, folder);
