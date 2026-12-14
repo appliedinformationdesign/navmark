@@ -650,6 +650,7 @@ const UI_DEFAULTS = {
      bgOverrideColor: '#6b0015',
      resumeInLastFolder: true,
      gridColumns: 'auto',
+     iconSize: 'large',
      hideClock: true,
      startFolderId: '1',
      startFolderLabel: 'Bookmarks Bar',
@@ -1977,6 +1978,14 @@ function renderBookmarkCard(b, bookmarkGrid) {
   </div>
 `;
 
+     // Full title on hover. The Bookmark Manager pop-up already shows it, so the
+     // plain browser tooltip appears only when the user has hidden that pop-up.
+     // Matters most at Medium and Compact sizes, where titles are cut short.
+     card.addEventListener('mouseenter', () => {
+          if (hideHovercard) card.title = b.title || b.url;
+          else card.removeAttribute('title');
+     });
+
      const editIcon = card.querySelector('.bookmark-edit-icon');
      if (editIcon) {
           editIcon.addEventListener('click', (e) => {
@@ -2846,6 +2855,9 @@ function renderFolderCard(folder) {
         </div>
     `;
 
+     // Exact counts on hover (the count lines are hidden at Compact size)
+     folderCard.title = `${folderDisplayTitle(folder.title)}\n${folder.bookmarkCount} bookmark${folder.bookmarkCount === 1 ? '' : 's'}, ${folder.folderCount} folder${folder.folderCount === 1 ? '' : 's'}`;
+
      const titleWrapper = folderCard.querySelector('.folder-title-wrapper');
      const titleSpan = folderCard.querySelector('.folder-title');
 
@@ -3440,54 +3452,81 @@ async function renderSiblingNav(folder, parentFolder) {
 }
 
 //enact user grid column preferences
-function applyGridColumns(setting) {
+// The column width comes from the CSS variable --card-track, which changes with
+// the bookmark size setting (css/icon-sizes.css), so the grid reflows with the cards.
+// One resize listener serves every call; it always uses the latest setting.
+let currentGridColumnsSetting = 'auto';
+let gridResizeListenerAdded = false;
+
+function cardTrackWidth() {
+     const v = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--card-track'));
+     return Number.isFinite(v) && v > 0 ? v : 120;
+}
+
+function applyGridColumns(setting = currentGridColumnsSetting) {
+     currentGridColumnsSetting = setting;
+     if (!gridResizeListenerAdded) {
+          gridResizeListenerAdded = true;
+          window.addEventListener('resize', () => applyGridColumns());
+     }
+
      const grid = document.getElementById('bookmark-grid');
      if (!grid) return;
 
-     const CARD_WIDTH = 120; // matches CSS
-     const applyForCurrentWidth = () => {
-          // AUTO MODE: behave exactly like before
-          if (!setting || setting === 'auto' || setting === 'auto-fit') {
-               grid.classList.remove('fixed-columns');
-               grid.style.gridTemplateColumns = 'repeat(auto-fit, 120px)';
-               return;
-          }
+     const autoColumns = 'repeat(auto-fit, var(--card-track))';
 
-          const requested = Number(setting);
-          if (!Number.isFinite(requested) || requested <= 0) {
-               grid.classList.remove('fixed-columns');
-               grid.style.gridTemplateColumns = 'repeat(auto-fit, 120px)';
-               return;
-          }
+     // AUTO MODE: as many columns as fit
+     const requested = Number(setting);
+     if (!setting || setting === 'auto' || setting === 'auto-fit' || !Number.isFinite(requested) || requested <= 0) {
+          grid.classList.remove('fixed-columns');
+          grid.style.gridTemplateColumns = autoColumns;
+          return;
+     }
 
-          // 🔍 Measure the *inner* grid width & gap so we match auto-fit behavior
-          const style = getComputedStyle(grid);
-          const paddingLeft = parseFloat(style.paddingLeft) || 0;
-          const paddingRight = parseFloat(style.paddingRight) || 0;
-          const colGap = parseFloat(style.columnGap) || 0;
+     // 🔍 Measure the *inner* grid width & gap so we match auto-fit behavior
+     const style = getComputedStyle(grid);
+     const paddingLeft = parseFloat(style.paddingLeft) || 0;
+     const paddingRight = parseFloat(style.paddingRight) || 0;
+     const colGap = parseFloat(style.columnGap) || 0;
 
-          // Width available for columns (inside padding)
-          let innerWidth = grid.clientWidth - paddingLeft - paddingRight;
-          if (!innerWidth || innerWidth <= 0) {
-               // Fallback if layout not settled yet
-               innerWidth = window.innerWidth;
-          }
+     // Width available for columns (inside padding)
+     let innerWidth = grid.clientWidth - paddingLeft - paddingRight;
+     if (!innerWidth || innerWidth <= 0) {
+          // Fallback if layout not settled yet
+          innerWidth = window.innerWidth;
+     }
 
-          // Each column "slot" is card width + gap, except the very last one
-          const totalTrackWidth = CARD_WIDTH + colGap;
+     // Each column "slot" is card track + gap, except the very last one
+     const totalTrackWidth = cardTrackWidth() + colGap;
+     const maxThatFits = Math.max(1, Math.floor((innerWidth + colGap) / totalTrackWidth));
 
-          // Approximate how many auto-fit would give us:
-          // add one gap so the math lines up with how CSS distributes space
-          const maxThatFits = Math.max(1, Math.floor((innerWidth + colGap) / totalTrackWidth));
-
-          const safeCols = Math.max(1, Math.min(requested, maxThatFits));
-          grid.classList.add('fixed-columns');
-          grid.style.gridTemplateColumns = `repeat(${safeCols}, 120px)`;
-     };
-
-     applyForCurrentWidth();
-     window.addEventListener('resize', applyForCurrentWidth);
+     const safeCols = Math.max(1, Math.min(requested, maxThatFits));
+     grid.classList.add('fixed-columns');
+     grid.style.gridTemplateColumns = `repeat(${safeCols}, var(--card-track))`;
 }
+
+//----------------------------------------------------------------
+// Bookmark size setting: 'large' (default), 'medium', 'compact'.
+// Large is today's look and needs no attribute; the other two set
+// data-icon-size on <html>, which switches the CSS variables in
+// css/icon-sizes.css. Then the grid column math runs again.
+//----------------------------------------------------------------
+const ICON_SIZES = ['large', 'medium', 'compact'];
+
+function applyIconSize(size) {
+     const s = ICON_SIZES.includes(size) ? size : 'large';
+     if (s === 'large') document.documentElement.removeAttribute('data-icon-size');
+     else document.documentElement.setAttribute('data-icon-size', s);
+     applyGridColumns();
+}
+
+function initIconSize() {
+     chrome.storage.sync.get({ iconSize: 'large' }, ({ iconSize }) => applyIconSize(iconSize));
+     chrome.storage.onChanged.addListener((changes, area) => {
+          if (area === 'sync' && changes.iconSize) applyIconSize(changes.iconSize.newValue);
+     });
+}
+initIconSize();
 
 /*
 A mythology reflects its region. "It is he, anew, in a freshened youth" Wallace Stevens
