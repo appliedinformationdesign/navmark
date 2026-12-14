@@ -13,6 +13,15 @@ import {
      isFolderListOpen,
      FOLDER_LIST_PANEL_ID,
 } from './folderList.js';
+import {
+     initGridFolders,
+     loadFolderPlacement,
+     foldersInGrid,
+     foldersBelow,
+     arrangeGridFolders,
+     moveInGrid,
+     dropZone,
+} from './gridFolders.js';
 
 //-- global CONST DEFINITIONS HERE --
 const folderGrid = document.getElementById('folder-grid');
@@ -666,6 +675,7 @@ const UI_DEFAULTS = {
      resumeInLastFolder: true,
      gridColumns: 'auto',
      iconSize: 'large',
+     folderPlacement: 'below',
      hideClock: true,
      startFolderId: '1',
      startFolderLabel: 'Bookmarks Bar',
@@ -742,6 +752,8 @@ async function reflowGridFromOrder(folderId, orderOpt) {
      grid.innerHTML = '';
      grid.appendChild(frag);
      if (ghost) grid.appendChild(ghost);
+
+     await arrangeGridFolders(); // put folder cards back, if they're shown in the grid
 }
 
 // Insert/Move a child element to a specific index within the grid
@@ -1404,6 +1416,7 @@ function addBookmarkCardToGrid(bookmarkId, insertIndex) {
           }
 
           _addingNow.delete(bookmarkId);
+          if (foldersInGrid()) arrangeGridFolders(); // keep folders at their places
      });
 }
 
@@ -1767,6 +1780,13 @@ async function renderFolderView(targetFolder, parentFolder = null) {
 
      if (!folderGrid || !bookmarkGrid) return;
 
+     // Where folders show (Settings → Folders): below, in the grid, or both
+     await loadFolderPlacement();
+     const showBelow = foldersBelow();
+     folderGrid.style.display = showBelow ? '' : 'none';
+     // Folders only in the grid: keep the + Add Subfolder button, drop the label
+     if (folderHeader) folderHeader.style.display = showBelow ? '' : 'none';
+
      // Clear UI
      folderGrid.innerHTML = '';
      bookmarkGrid.innerHTML = '';
@@ -1865,6 +1885,8 @@ async function renderFolderView(targetFolder, parentFolder = null) {
 
           bookmarkGrid.appendChild(addCard);
      }
+
+     await arrangeGridFolders(); // folder cards into the grid, if that setting is on
 
      updateRootBrandingGuard(folderId); // insert branding element if at top folder
 }
@@ -2326,6 +2348,13 @@ function bindDragAndDrop(card, b) {
           e.stopPropagation();
           card.classList.remove('dragging', 'drag-over', 'drag-origin');
 
+          // A folder card dropped on a bookmark card takes its place in the grid
+          const droppedFolderId = e.dataTransfer.getData('application/x-folder-id');
+          if (droppedFolderId) {
+               if (foldersInGrid()) await moveInGrid(droppedFolderId, b.id, 'at');
+               return;
+          }
+
           // ✅ If this drop is from a multi-drag, do NOT reorder.
           // Multi-drop should be handled by folder targets, not by card-on-card.
           const idsJson = e.dataTransfer.getData('application/x-bookmark-ids');
@@ -2751,6 +2780,7 @@ function bindBackgroundClickToClearSelection() {
                if (
                     isInside('.bookmark-card') ||
                     isInside('.folder-card') ||
+                    isInside('.grid-folder') ||
                     isInside('.bookmark-mark-btn') ||
                     isInside('.bookmark-edit-icon') ||
                     isInside('#breadcrumb') ||
@@ -2835,6 +2865,16 @@ initFolderList({
      displayTitle: folderDisplayTitle,
 });
 
+// Folders in the bookmark grid (gridFolders.js) and the placement setting.
+initGridFolders({
+     getCurrentFolder: () => currentFolder || null,
+     isTopLevel: (id) => !!bookmarksTree && String(bookmarksTree.id) === String(id),
+     renderGridFolderCard,
+     saveBookmarkOrder: saveFolderOrder,
+     reflowGrid: reflowGridFromOrder,
+     rerender: () => currentFolderId && refreshTreeAndShowFolderById(currentFolderId),
+});
+
 // Favicon for a small list row, with the same letter-icon fallback the cards
 // and the bookmark search dropdown use (globe or failed favicon → letter).
 function setListRowIcon(img, b) {
@@ -2895,6 +2935,8 @@ function renderFolderCard(folder) {
         </div>
     `;
 
+     if (!folder.bookmarkCount && !folder.folderCount) folderCard.classList.add('folder-empty');
+
      // Exact counts on hover (the count lines are hidden at Compact size)
      folderCard.title = `${folderDisplayTitle(folder.title)}\n${folder.bookmarkCount} bookmark${folder.bookmarkCount === 1 ? '' : 's'}, ${folder.folderCount} folder${folder.folderCount === 1 ? '' : 's'}`;
 
@@ -2918,6 +2960,43 @@ function renderFolderCard(folder) {
      bindFolderDragAndDrop(folderCard, folder);
 
      return folderCard;
+}
+
+// Folder card for the bookmark grid: a file-folder shape (tab on the upper
+// left) in the same slot as a bookmark card. Same click, double-click,
+// right-click, pencil, X and drag behavior as the cards in the section below.
+// Styles: css/grid-folders.css. Never used for top-level folders.
+function renderGridFolderCard(folder) {
+     const card = document.createElement('div');
+     card.className = 'grid-folder';
+     card.dataset.dropType = 'folder';
+     card.dataset.folderId = folder.id;
+     card.setAttribute('draggable', 'true');
+
+     const name = folderDisplayTitle(folder.title) || 'Untitled';
+     const nb = folder.bookmarkCount || 0;
+     const nf = folder.folderCount || 0;
+     const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
+     if (nb + nf === 0) card.classList.add('folder-empty');
+
+     card.innerHTML = `
+        <div class="gf-tab" aria-hidden="true"></div>
+        <div class="gf-body">
+            <button type="button" class="edit-pencil" title="Rename Folder">✎</button>
+            <button type="button" class="folder-delete-btn" title="Delete Folder">✕</button>
+            <div class="folder-title-wrapper"><span class="folder-title"></span></div>
+            <div class="gf-count"></div>
+        </div>`;
+     card.querySelector('.folder-title').textContent = name;
+     card.querySelector('.gf-count').textContent =
+          nb > 0 ? plural(nb, 'bookmark') : nf > 0 ? plural(nf, 'folder') : 'Empty';
+     card.title = `${name}\n${plural(nb, 'bookmark')}, ${plural(nf, 'folder')}`;
+
+     bindFolderCardClick(card, folder);
+     bindDeleteFolder(card.querySelector('.folder-delete-btn'), card, folder);
+     bindEditFolderTitle(card.querySelector('.edit-pencil'), card, folder);
+     bindFolderDragAndDrop(card, folder);
+     return card;
 }
 
 ///////////////////////////////////////////////////////////////////
@@ -3066,20 +3145,47 @@ async function bindFolderDragAndDrop(folderCard, folder) {
           folderCard.classList.remove('dragging');
      });
 
+     // Folder cards in the bookmark grid: the middle of the card means "drop
+     // inside", the left or right quarter means "place next to it".
+     const inGrid = folderCard.classList.contains('grid-folder');
+     const clearDropMarks = () =>
+          folderCard.classList.remove('drag-over', 'drop-before', 'drop-after');
+
      folderCard.addEventListener('dragover', (e) => {
           e.preventDefault();
-          folderCard.classList.add('drag-over');
+          if (!inGrid) {
+               folderCard.classList.add('drag-over');
+               return;
+          }
+          const zone = dropZone(folderCard, e.clientX);
+          folderCard.classList.toggle('drag-over', zone === 'inside');
+          folderCard.classList.toggle('drop-before', zone === 'before');
+          folderCard.classList.toggle('drop-after', zone === 'after');
      });
 
-     folderCard.addEventListener('dragleave', () => {
-          folderCard.classList.remove('drag-over');
+     folderCard.addEventListener('dragleave', (e) => {
+          if (folderCard.contains(e.relatedTarget)) return; // moving between the card's own parts
+          clearDropMarks();
      });
 
      //drop folder or drop bookmark on subfolder
      folderCard.addEventListener('drop', async (e) => {
           e.preventDefault();
           e.stopPropagation();
-          folderCard.classList.remove('drag-over');
+          clearDropMarks();
+
+          // Edge of a grid folder: reorder instead of dropping inside.
+          // (Several selected bookmarks always go inside.)
+          if (inGrid && !e.dataTransfer.getData('application/x-bookmark-ids')) {
+               const zone = dropZone(folderCard, e.clientX);
+               if (zone !== 'inside') {
+                    const movingId =
+                         e.dataTransfer.getData('application/x-folder-id') ||
+                         e.dataTransfer.getData('text/plain');
+                    if (movingId) await moveInGrid(movingId, folder.id, zone);
+                    return;
+               }
+          }
 
           const idsJson = e.dataTransfer.getData('application/x-bookmark-ids'); //add this
           const draggedBookmarkId = e.dataTransfer.getData('text/plain'); //replace
@@ -4004,6 +4110,12 @@ async function reorderBookmarks(draggedId, targetId) {
 
      if (!currentFolder || !currentFolderId) {
           console.warn('❌ reorderBookmarks exited: missing currentFolder or currentFolderId');
+          return;
+     }
+
+     // Folders in the grid: move among bookmarks AND folders, so folders stay put
+     if (foldersInGrid()) {
+          await moveInGrid(draggedId, targetId, 'at');
           return;
      }
 

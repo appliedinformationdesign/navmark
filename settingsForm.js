@@ -81,6 +81,15 @@ const FORM_HTML = `
     </select>
   </div>
 
+  <div class="form-row">
+    <label for="folder-placement-select">Folders:</label>
+    <select id="folder-placement-select" class="grow">
+      <option value="below">Below the bookmarks, A to Z</option>
+      <option value="grid">In the bookmark grid, where you drag them</option>
+      <option value="both">Both</option>
+    </select>
+  </div>
+
   <div class="form-row row-default-folder">
     <label for="default-folder-select">Default Start Folder:</label>
     <select id="default-folder-select" class="grow"
@@ -274,6 +283,17 @@ function setupIconSizeSelect(root) {
      });
 }
 
+// Where folder cards appear (gridFolders.js reads this and redraws the page).
+function setupFolderPlacementSelect(root) {
+     const sel = root.querySelector('#folder-placement-select');
+     chrome.storage.sync.get({ folderPlacement: 'below' }).then(({ folderPlacement }) => {
+          sel.value = folderPlacement;
+     });
+     sel.addEventListener('change', () => {
+          chrome.storage.sync.set({ folderPlacement: sel.value });
+     });
+}
+
 // Fill the Default Start Folder list. New users default to the Bookmarks bar.
 async function setupDefaultFolderSelect(root) {
      const sel = root.querySelector('#default-folder-select');
@@ -351,6 +371,7 @@ export function renderSettingsForm(container) {
      setupBackgroundImage(root);
      setupGridSelect(root);
      setupIconSizeSelect(root);
+     setupFolderPlacementSelect(root);
      setupDefaultFolderSelect(root).catch((err) =>
           console.warn('[settings] could not load folders', err)
      );
