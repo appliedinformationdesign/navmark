@@ -224,7 +224,7 @@
 }
 
 /* Compact: name only. Counts move to the tooltip (set in index.js);
-   pencil and X show on hover only, small, in the corners. */
+   the X shows on hover only, small, in the corner. No pencil (right-click renames). */
 :root[data-icon-size="compact"] #folder-grid .folder-counts {
   display: none;
 }
@@ -238,7 +238,9 @@
 :root[data-icon-size="compact"] #folder-grid .icon-side {
   min-width: 20px;
 }
-:root[data-icon-size="compact"] #folder-grid .edit-pencil,
+:root[data-icon-size="compact"] #folder-grid .edit-pencil {
+  display: none;               /* too crowded at Compact: right-click renames */
+}
 :root[data-icon-size="compact"] #folder-grid .folder-delete-btn {
   font-size: var(--fs-xs);
   padding: 0 4px;
@@ -246,7 +248,6 @@
   opacity: 0;
   transition: opacity 0.15s ease;
 }
-:root[data-icon-size="compact"] #folder-grid .folder-card:hover .edit-pencil,
 :root[data-icon-size="compact"] #folder-grid .folder-card:hover .folder-delete-btn {
   opacity: 1;
 }
