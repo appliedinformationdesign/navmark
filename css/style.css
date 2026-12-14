@@ -5972,6 +5972,12 @@ text-align: center;}
   flex-direction: column; 
 }
 
+/* Keep the header and the scrollbar inside the panel's rounded corners.
+   (overflow on the panel clips its children, never its own shadow.) */
+.dropdown-panel {
+  overflow: hidden;
+}
+
 /* Header: never scrolls */
 .dropdown-panel .dropdown-header {
   flex: 0 0 auto;
