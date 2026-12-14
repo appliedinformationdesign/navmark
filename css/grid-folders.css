@@ -87,6 +87,14 @@
   width: 100%;
   padding: 0;                   /* style.css pads this for the old folder cards */
   text-align: center;
+  /* The name takes the space above the counts and centers in it, so the two
+     count lines stay at the same spot at the bottom whether the name has one
+     line or two. */
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
 }
 .grid-folder .folder-title {
   margin: 0;
@@ -106,6 +114,7 @@
 /* Two fixed count lines: bookmarks, then folders. Each keeps its height even
    when blank, so folder names line up across a row. */
 .grid-folder .gf-count {
+  flex: 0 0 auto;
   width: 100%;
   font-size: 11px;
   line-height: 1.3;
