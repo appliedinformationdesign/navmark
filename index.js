@@ -1773,7 +1773,7 @@ async function renderFolderView(targetFolder, parentFolder = null) {
                folderHeader.textContent = 'Top Level Folders';
           } else {
                const name = (targetFolder.title || '').trim() || '(no name)';
-               folderHeader.textContent = `Folders in ${name}`;
+               folderHeader.textContent = `Folders in ${name} · A to Z`;
           }
      }
 
