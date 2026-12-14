@@ -172,12 +172,26 @@
  * style.css sets the bookmark mask on .tab-to-bookmark-save::before.
  * Override it here with the plus sign — same SVG path used in the
  * Add Bookmark ghost card (M11 11V5h2v6h6v2h-6v6h-2v-6H5v-2z).
- * Star ::after is unchanged.
+ * Star ::after: outline star, see the next rule.
  */
 
 .tab-to-bookmark-save::before {
   -webkit-mask-image: url("data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%2024%2024%27%3E%3Cpath%20d%3D%27M11%2011V5h2v6h6v2h-6v6h-2v-6H5v-2z%27%2F%3E%3C%2Fsvg%3E") !important;
           mask-image: url("data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%2024%2024%27%3E%3Cpath%20d%3D%27M11%2011V5h2v6h6v2h-6v6h-2v-6H5v-2z%27%2F%3E%3C%2Fsvg%3E") !important;
+}
+
+
+/* ── Save button star: outline, same shape as Chrome's address-bar star ── */
+/* Material Symbols "star" (outlined, weight 700 so it reads white on green),
+   Apache 2.0. Same star as the Add Bookmark ghost card and dialog title.
+   Larger than the text-sized icon box: there is room after "Bookmark". */
+.tab-to-bookmark-save::after {
+  -webkit-mask-image: url("data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%20-960%20960%20960%27%3E%3Cpath%20d%3D%27m337.07-265.04%20142.97-85.16L623-264l-39-161%20126-110-166-14-64-152-64%20152-166%2013%20126.37%20109.02-39.3%20161.94ZM196-68l75-324L19-610l331.6-27.79L480-944l129.4%20306.21L941-610%20689-392l76%20324-285-173L196-68Zm284-405Z%27%2F%3E%3C%2Fsvg%3E") !important;
+          mask-image: url("data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%20-960%20960%20960%27%3E%3Cpath%20d%3D%27m337.07-265.04%20142.97-85.16L623-264l-39-161%20126-110-166-14-64-152-64%20152-166%2013%20126.37%20109.02-39.3%20161.94ZM196-68l75-324L19-610l331.6-27.79L480-944l129.4%20306.21L941-610%20689-392l76%20324-285-173L196-68Zm284-405Z%27%2F%3E%3C%2Fsvg%3E") !important;
+  width: 20px !important;
+  height: 20px !important;
+  flex: 0 0 20px !important;
+  margin-left: 3px !important;
 }
 
 
@@ -251,4 +265,31 @@
 #tab-history-dropdown .tab-to-bookmark-save,
 .tab-actions .tab-close-btn {
   border: none !important;
+}
+
+
+/* ── Add New Bookmark dialog: outline star before the title ─────── */
+/* Same outline star as the Add Bookmark ghost card and Chrome's
+   address-bar star (Material Symbols "star", Apache 2.0). */
+.tab-to-bookmark-modal-title .bm-title-star {
+  width: 1em;
+  height: 1em;
+  fill: currentColor;
+  vertical-align: -0.14em;
+  margin-right: 0.3em;
+}
+
+/* Room for the larger star: wider Bookmark button with right padding so the
+   star never touches the edge. Close gives up a little width to keep the
+   Open Tabs action strip the same size. Kept at the end of this file so it
+   wins over the earlier padding/min-width rules. */
+.tab-actions .tab-to-bookmark-save,
+#tab-history-dropdown .tab-to-bookmark-save {
+  min-width: 98px !important;
+  padding-right: 7px !important;
+  justify-content: center;
+  flex-shrink: 0;
+}
+.tab-actions .tab-close-btn {
+  min-width: 80px !important;
 }

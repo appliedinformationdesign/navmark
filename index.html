@@ -14,6 +14,7 @@
   <link rel="stylesheet" href="css/style.css">
   <link rel="stylesheet" href="css/card-overrides.css">
   <link rel="stylesheet" href="css/icon-sizes.css">
+  <link rel="stylesheet" href="css/grid-folders.css">
   <link rel="stylesheet" href="css/modal-overrides.css">
   <link rel="stylesheet" href="css/nav-overrides.css">
   <link rel="stylesheet" href="css/settings-panel.css">
@@ -161,15 +162,8 @@
 
   <div style="display: flex; justify-content: center; align-items: center; gap: 10px; margin-bottom: 8px;">
 
-    <div id="folder-section-label" class="subfolders-of" style="margin: 0;">Subfolders</div>
+    <div id="folder-section-label" class="subfolders-of" style="margin: 0;">Folders</div>
 
-<button id="add-folder-btn"
-        class="add-item"
-        type="button"
-        aria-label="Add a new subfolder"
-        title="Add a new subfolder">
- + Add Subfolder
-</button>
   </div>
 
   <div id="folder-grid" class="grid"></div>
@@ -224,7 +218,7 @@
   <div class="modal-card">
 
 
-    <h3 id="bm-modal-title" class="tab-to-bookmark-modal-title">Create New Bookmark</h3>
+    <h3 id="bm-modal-title" class="tab-to-bookmark-modal-title"><svg class="bm-title-star" viewBox="0 -960 960 960" aria-hidden="true"><path d="m323-245 157-94 157 95-42-178 138-120-182-16-71-168-71 167-182 16 138 120-42 178Zm-90 125 65-281L80-590l288-25 112-265 112 265 288 25-218 189 65 281-247-149-247 149Zm247-355Z"/></svg>Add New Bookmark</h3>
 
     <!-- 1) FIXED HEADER -->
     <div class="modal-header">

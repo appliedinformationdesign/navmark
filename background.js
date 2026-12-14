@@ -105,6 +105,7 @@ const DEFAULTS = {
      resumeInLastFolder: true,
      gridColumns: 'auto',
      iconSize: 'large',
+     folderPlacement: 'below', // folders below the grid (today's layout); see gridFolders.js
      hideClock: true,
      startFolderId: '1', // safe fallback; real value resolved below
      startFolderLabel: 'Bookmarks Bar',
