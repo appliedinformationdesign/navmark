@@ -2,7 +2,7 @@
 
 _Snapshot of the next-stage feature plan as of December 14, 2026. The working copy is kept elsewhere and this file is refreshed when plans change._
 
-Navmark 3.0 is the free, open source (GPL) release. This plan lists the features for the stage after it: nine so far, with more to be added as ideas come up. Each feature has a short description, how Navmark behaves today (checked against the 3.0 code), feasibility, and open questions. Order of work is deliberately left open; see the ordering section near the end.
+Navmark 3.0 is the free, open source (GPL) release. This plan lists the features for the stage after it: ten so far, with more to be added as ideas come up. Each feature has a short description, how Navmark behaves today (checked against the 3.0 code), feasibility, and open questions. Order of work is deliberately left open; see the ordering section near the end.
 
 | # | Feature | Effort (rough) | Depends on |
 | --- | --- | --- | --- |
@@ -15,6 +15,7 @@ Navmark 3.0 is the free, open source (GPL) release. This plan lists the features
 | 7 | Settings links: feedback, rating, tip jar | Small | None (fits with 5) |
 | 8 | One-click Close Unpinned Tabs button | Small | None |
 | 9 | Header size adjustments | Small to medium | None (setting fits with 5) |
+| 10 | User-defined web search engines | Small to medium | None (setting fits with 5) |
 
 ## 1. Adjustable bookmark icon sizes
 
@@ -271,6 +272,30 @@ The header area should take less vertical space, and the breadcrumb bar gets its
 - Default breadcrumb size for existing users: keep Large (today) or move to Medium?
 - Should the sibling folder row follow the breadcrumb setting or have its own?
 
+## 10. User-defined web search engines
+
+The web search box lets users add their own search engine, alongside a short built-in list. Nice to have, lower priority.
+
+**How it works today.** The search box offers Google, Bing, DuckDuckGo, Yahoo and Brave, each hard-coded as a link pattern with a placeholder for the search text. The list is defined in three places in `index.js`.
+
+**Planned changes.**
+
+1. Pull the engines into one list.
+2. Let users add their own: a name and a link pattern with a placeholder for the search text.
+3. Add a "Browser default" choice that sends the search to whatever engine the user set in Chrome or Firefox (both browsers offer this to extensions through a `search` permission).
+
+**Starting list.**
+
+| Engine | Where results come from | Keep? |
+| --- | --- | --- |
+| Google | Its own index | Yes |
+| Bing | Its own index | Yes |
+| DuckDuckGo | Mostly Bing, plus its own crawler (DuckDuckBot) and indexes; no tracking ([DuckDuckGo](https://duckduckgo.com/duckduckgo-help-pages/results/sources)) | Yes; popular |
+| Brave | Its own index since 2023 ([TechCrunch](https://techcrunch.com/2023/04/28/brave-search-doesnt-use-bings-index-anymore/)) | Yes; a real alternative |
+| Yahoo | Bing ([Wikipedia](https://en.wikipedia.org/wiki/OneSearch)) | Candidate to drop |
+
+**Feasibility.** Small to medium: one list, a short form in Settings, and the optional permission.
+
 ## Implementation order
 
 To be decided together. Facts that bear on it:
@@ -293,8 +318,4 @@ New ideas go here until they are ready for a numbered section above.
   1. Retest both services: do the prefilled links still work, and do the character limits still hold?
   2. Decide whether Discover is worth keeping.
   3. If kept, consider letting users add their own services: a name, a link pattern with a placeholder for the text (like a browser's custom search engines), and a character limit. Today the two services and their limits are hard-coded in several places in the code, so this would first pull them into one list.
-- **User-defined web search engines.** Nice to have. The web search box offers Google, Bing, DuckDuckGo, Yahoo and Brave, each hard-coded as a link pattern (defined in three places in `index.js`). Ideas:
-  1. Pull the engines into one list, then let users add their own: a name and a link pattern with a placeholder for the search text.
-  2. Add a "Browser default" choice that sends the search to whatever engine the user set in Chrome or Firefox (both browsers offer this to extensions through a `search` permission).
-  3. Review the starting list. Yahoo gets its results from Bing ([Wikipedia](https://en.wikipedia.org/wiki/OneSearch)), so it adds little. Brave runs its own index ([TechCrunch](https://techcrunch.com/2023/04/28/brave-search-doesnt-use-bings-index-anymore/)), so it is a real alternative. DuckDuckGo's draw is privacy.
 - **Desktop app.** Shelved for now.
