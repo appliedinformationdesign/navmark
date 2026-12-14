@@ -1,0 +1,329 @@
+// folderList.js
+// Folder quick list: clicking a folder card pops up a list of what is inside,
+// like a folder on Chrome's bookmarks bar.
+//
+//   click a folder card      → list opens under the card
+//   click the same card / X  → list closes (so do Esc, clicking elsewhere,
+//                              scrolling the page, resizing the window)
+//   click a bookmark row     → opens it (same as clicking its card); list closes
+//   middle-click a row       → opens it, list stays open
+//   click a subfolder row    → goes to that folder's page
+//   "Open folder" (top row)  → goes to this folder's page
+//   ▲ ▼ ⏎                    → move and open from the keyboard
+//
+// Bookmarks are listed in the user's saved Navmark order, then subfolders A to Z,
+// which is the same order the folder's own page shows them in.
+//
+// index.js owns everything else (opening URLs, navigating, icons, the shared
+// dropdown header) and passes those helpers in through initFolderList().
+
+export const FOLDER_LIST_PANEL_ID = 'folder-list-popup';
+
+let deps = null;
+let panel = null;
+let anchorCard = null;
+let openFolderId = null;
+let selected = -1;
+let openToken = 0;
+
+/**
+ * @param {Object} d
+ * @param {(url:string)=>Promise<void>} d.openUrl            open a bookmark (new tab)
+ * @param {(folderId:string)=>void}    d.goToFolder          show a folder's page
+ * @param {(keepId:string)=>void}      d.closeOtherDropdowns one-dropdown-at-a-time rule
+ * @param {Function}                   d.ensureDropdownHeader shared header + X + body
+ * @param {(img:HTMLImageElement, b:{id,title,url})=>void} d.setBookmarkIcon
+ * @param {(title:string)=>string}     d.displayTitle        root folder display names
+ */
+export function initFolderList(d) {
+     deps = d;
+}
+
+export function isFolderListOpen() {
+     return !!panel && panel.style.display !== 'none' && !!openFolderId;
+}
+
+/** Click handler entry point: open the list for this card, or close it if it's already open. */
+export function toggleFolderList(card, folder) {
+     if (isFolderListOpen() && openFolderId === String(folder.id)) {
+          closeFolderList();
+          return;
+     }
+     openFolderList(card, folder);
+}
+
+export function closeFolderList() {
+     if (!panel || !openFolderId) return;
+     openToken++; // cancel any list still loading
+     panel.style.display = 'none';
+     anchorCard?.classList.remove('folder-list-open');
+     anchorCard = null;
+     openFolderId = null;
+     selected = -1;
+     removeGlobalClosers();
+}
+
+async function openFolderList(card, folder) {
+     if (!deps) return;
+     deps.closeOtherDropdowns(FOLDER_LIST_PANEL_ID);
+     if (openFolderId) closeFolderList();
+
+     ensurePanel();
+     const token = ++openToken;
+
+     anchorCard = card;
+     openFolderId = String(folder.id);
+     card.classList.add('folder-list-open');
+
+     deps.ensureDropdownHeader(panel, deps.displayTitle(folder.title || 'Folder'), () =>
+          closeFolderList()
+     );
+     // This list has no search box, so Tab doesn't apply: show only the keys that do.
+     const hints = panel.querySelector('.dropdown-key-hints');
+     if (hints) {
+          hints.innerHTML = `
+          <span class="keycap keycap-arrow">▲</span>
+          <span class="keycap keycap-arrow">▼</span>
+          <span class="keycap keycap-enter">⏎</span>
+          <span class="keycap">Esc</span>`;
+     }
+
+     const body = panel.querySelector('.dropdown-body');
+     body.replaceChildren();
+     selected = -1;
+
+     panel.style.display = 'flex';
+     position();
+     addGlobalClosers();
+
+     const { bookmarks, folders } = await loadContents(openFolderId);
+     if (token !== openToken) return; // closed or switched while loading
+
+     body.appendChild(makeRow({
+          kind: 'open-folder',
+          label: 'Open folder',
+          tooltip: 'Go to this folder’s page',
+          onActivate: () => go(openFolderId),
+     }));
+
+     if (!bookmarks.length && !folders.length) {
+          const empty = document.createElement('div');
+          empty.className = 'folder-list-empty';
+          empty.textContent = '(empty)';
+          body.appendChild(empty);
+     }
+
+     for (const b of bookmarks) {
+          body.appendChild(makeRow({
+               kind: 'bookmark',
+               label: b.title || b.url,
+               tooltip: b.title ? `${b.title}\n${b.url}` : b.url,
+               bookmark: b,
+               onActivate: () => {
+                    closeFolderList();
+                    deps.openUrl(b.url);
+               },
+               onMiddle: () => deps.openUrl(b.url),
+          }));
+     }
+
+     for (const f of folders) {
+          body.appendChild(makeRow({
+               kind: 'folder',
+               label: deps.displayTitle(f.title || 'Untitled'),
+               tooltip: 'Go to this folder',
+               onActivate: () => go(f.id),
+          }));
+     }
+
+     position(); // height is known now
+     panel.focus({ preventScroll: true });
+}
+
+function go(folderId) {
+     closeFolderList();
+     deps.goToFolder(String(folderId));
+}
+
+// Live from Chrome, so the list is right even if the page hasn't re-rendered.
+async function loadContents(folderId) {
+     let children = [];
+     try {
+          children = await chrome.bookmarks.getChildren(folderId);
+     } catch (err) {
+          console.warn('[folderList] could not read folder', folderId, err);
+     }
+
+     const bms = children.filter((n) => n.url);
+     const folders = children
+          .filter((n) => !n.url)
+          .sort((a, b) => (a.title || '').localeCompare(b.title || ''));
+
+     // Saved Navmark order first, then anything not in it yet in Chrome's order
+     // (same rule as getUserDefinedBookmarkOrder in index.js).
+     const key = `bookmarkUserOrder${folderId}`;
+     const saved = (await chrome.storage.local.get(key))[key];
+     const byId = new Map(bms.map((b) => [String(b.id), b]));
+     const ordered = [];
+     if (Array.isArray(saved)) {
+          for (const id of saved) {
+               const b = byId.get(String(id));
+               if (b) {
+                    ordered.push(b);
+                    byId.delete(String(id));
+               }
+          }
+     }
+     ordered.push(...byId.values());
+
+     return { bookmarks: ordered, folders };
+}
+
+function makeRow({ kind, label, tooltip, bookmark, onActivate, onMiddle }) {
+     const row = document.createElement('div');
+     row.className = `folder-list-row folder-list-${kind}`;
+     row.setAttribute('role', 'menuitem');
+     row.title = tooltip || '';
+
+     const icon = document.createElement(kind === 'bookmark' ? 'img' : 'span');
+     icon.className = 'folder-list-icon';
+     if (kind === 'bookmark') {
+          icon.alt = '';
+          icon.draggable = false;
+          deps.setBookmarkIcon(icon, bookmark);
+     } else {
+          icon.setAttribute('aria-hidden', 'true');
+          icon.textContent = kind === 'open-folder' ? '↗' : '';
+     }
+
+     const text = document.createElement('span');
+     text.className = 'folder-list-label';
+     text.textContent = label;
+
+     row.append(icon, text);
+     row.__activate = onActivate;
+
+     row.addEventListener('click', (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          onActivate();
+     });
+     if (onMiddle) {
+          row.addEventListener('auxclick', (e) => {
+               if (e.button !== 1) return;
+               e.preventDefault();
+               onMiddle();
+          });
+          // stop the middle-button autoscroll cursor
+          row.addEventListener('mousedown', (e) => {
+               if (e.button === 1) e.preventDefault();
+          });
+     }
+     row.addEventListener('mousemove', () => select(rows().indexOf(row), false));
+     return row;
+}
+
+function rows() {
+     return panel ? [...panel.querySelectorAll('.folder-list-row')] : [];
+}
+
+function select(index, scroll = true) {
+     const list = rows();
+     if (!list.length) return;
+     selected = Math.max(0, Math.min(index, list.length - 1));
+     list.forEach((r, i) => r.classList.toggle('selected', i === selected));
+     if (scroll) list[selected].scrollIntoView({ block: 'nearest' });
+}
+
+function ensurePanel() {
+     if (panel) return;
+     panel = document.createElement('div');
+     panel.id = FOLDER_LIST_PANEL_ID;
+     panel.className = 'dropdown-panel folder-list-panel';
+     panel.setAttribute('role', 'menu');
+     panel.tabIndex = -1;
+     panel.style.display = 'none';
+     document.body.appendChild(panel);
+
+     panel.addEventListener('keydown', (e) => {
+          if (e.key === 'ArrowDown') {
+               e.preventDefault();
+               select(selected + 1);
+          } else if (e.key === 'ArrowUp') {
+               e.preventDefault();
+               select(selected < 0 ? 0 : selected - 1);
+          } else if (e.key === 'Enter') {
+               const row = rows()[selected];
+               if (row) {
+                    e.preventDefault();
+                    row.__activate();
+               }
+          }
+          // Esc is handled by the page's Esc router in index.js
+     });
+
+     // Scrolling inside the list must not scroll (and so close) the page.
+     panel.addEventListener('wheel', (e) => e.stopPropagation(), { passive: true });
+}
+
+// Under the card, left edges lined up. Flips above the card when there's more
+// room there, and stays inside the window.
+function position() {
+     if (!panel || !anchorCard) return;
+     const r = anchorCard.getBoundingClientRect();
+     const gap = 6;
+     const margin = 8;
+     const vw = document.documentElement.clientWidth;
+     const vh = window.innerHeight;
+
+     const below = vh - r.bottom - gap - margin;
+     const above = r.top - gap - margin;
+     const placeAbove = below < 220 && above > below;
+     const room = Math.max(120, placeAbove ? above : below);
+     // (minus a little for the panel border)
+     panel.style.setProperty('--folder-list-max-h', `${Math.min(room - 6, vh * 0.7)}px`);
+
+     const width = panel.offsetWidth || 320;
+     const left = Math.max(margin, Math.min(r.left, vw - width - margin));
+     panel.style.left = `${left}px`;
+
+     if (placeAbove) {
+          panel.style.top = '';
+          panel.style.bottom = `${vh - r.top + gap}px`;
+     } else {
+          panel.style.bottom = '';
+          panel.style.top = `${r.bottom + gap}px`;
+     }
+}
+
+// ----- closing on outside click / scroll / resize -----
+
+function onPointerDownOutside(e) {
+     if (!isFolderListOpen()) return;
+     const path = e.composedPath ? e.composedPath() : [];
+     if (path.includes(panel)) return;
+     // The card's own click toggles the list; let it.
+     if (anchorCard && path.includes(anchorCard)) return;
+     closeFolderList();
+}
+
+function onPageScroll(e) {
+     if (panel && e.target instanceof Node && panel.contains(e.target)) return;
+     closeFolderList();
+}
+
+function onResize() {
+     closeFolderList();
+}
+
+function addGlobalClosers() {
+     document.addEventListener('pointerdown', onPointerDownOutside, true);
+     window.addEventListener('scroll', onPageScroll, true);
+     window.addEventListener('resize', onResize);
+}
+
+function removeGlobalClosers() {
+     document.removeEventListener('pointerdown', onPointerDownOutside, true);
+     window.removeEventListener('scroll', onPageScroll, true);
+     window.removeEventListener('resize', onResize);
+}

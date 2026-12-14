@@ -6,6 +6,13 @@
 import { openPublicAIModal } from './aipublic.js';
 import { openSettingsPanel } from './settingsPanel.js';
 import { applyStoredBackground, watchBackgroundChanges } from './settingsForm.js';
+import {
+     initFolderList,
+     toggleFolderList,
+     closeFolderList,
+     isFolderListOpen,
+     FOLDER_LIST_PANEL_ID,
+} from './folderList.js';
 
 //-- global CONST DEFINITIONS HERE --
 const folderGrid = document.getElementById('folder-grid');
@@ -378,6 +385,14 @@ function seenCreated(id) {
                const modal = document.getElementById('tab-to-bookmark-modal');
                if (modal?.classList.contains('open') || window.modalOpen) {
                     // let existing modal ESC handler close it
+                    return;
+               }
+
+               // 1b) Folder quick list: Esc just closes it
+               if (isFolderListOpen()) {
+                    closeFolderList();
+                    e.preventDefault();
+                    e.stopPropagation();
                     return;
                }
 
@@ -2810,6 +2825,31 @@ function folderDisplayTitle(title) {
      return FOLDER_DISPLAY_NAMES[title] ?? title;
 }
 
+// Folder quick list (folderList.js) gets the page helpers it needs from here.
+initFolderList({
+     openUrl: openBookmarkUrl,
+     goToFolder: refreshTreeAndShowFolderById,
+     closeOtherDropdowns,
+     ensureDropdownHeader,
+     setBookmarkIcon: setListRowIcon,
+     displayTitle: folderDisplayTitle,
+});
+
+// Favicon for a small list row, with the same letter-icon fallback the cards
+// and the bookmark search dropdown use (globe or failed favicon → letter).
+function setListRowIcon(img, b) {
+     img.src = getInitialIconSrc(b.title, b.url);
+     if (!USE_FAVICON_SERVICE) return; // getInitialIconSrc already gave a letter
+     const toLetter = () =>
+          getCachedOrGeneratedLetterIcon(b.id, b.title).then((icon) => {
+               img.src = icon;
+          });
+     img.onload = () => {
+          if (img.naturalWidth === 16 && img.naturalHeight === 16) toLetter();
+     };
+     img.onerror = toLetter;
+}
+
 /////////////////////////////////////////////////////////////////
 function renderFolderCard(folder) {
      const folderCard = document.createElement('div');
@@ -2858,9 +2898,6 @@ function renderFolderCard(folder) {
      // Exact counts on hover (the count lines are hidden at Compact size)
      folderCard.title = `${folderDisplayTitle(folder.title)}\n${folder.bookmarkCount} bookmark${folder.bookmarkCount === 1 ? '' : 's'}, ${folder.folderCount} folder${folder.folderCount === 1 ? '' : 's'}`;
 
-     const titleWrapper = folderCard.querySelector('.folder-title-wrapper');
-     const titleSpan = folderCard.querySelector('.folder-title');
-
      const deleteBtn = folderCard.querySelector('.folder-delete-btn');
      const pencilBtn = folderCard.querySelector('.edit-pencil');
 
@@ -2874,7 +2911,7 @@ function renderFolderCard(folder) {
 
      //FOLDER FUNCTION 2 - EDIT A FOLDER TITLE (only for non-root folders)
      if (pencilBtn) {
-          bindEditFolderTitle(pencilBtn, titleWrapper, titleSpan, folderCard, folder);
+          bindEditFolderTitle(pencilBtn, folderCard, folder);
      }
 
      //FOLDER FUNCTION 3 - DRAG AND DROP A FOLDER TO A NEW FOLDER
@@ -2896,6 +2933,7 @@ function isAnyDropdownOpenRobust() {
           'tab-switcher-dropdown',
           'folder-search-dropdown',
           'tab-history-dropdown' /*important! */,
+          FOLDER_LIST_PANEL_ID,
      ];
 
      return ids.some((id) => {
@@ -2913,19 +2951,34 @@ function isAnyDropdownOpenRobust() {
 ///////////////////////////////////////////////////////////////////
 ///////////////////////////////////////////////////////////////////
 
+// Folder cards work like folders on Chrome's bookmarks bar:
+//   click        → pop up the folder's contents (folderList.js); click again to close
+//   double-click → go to the folder's page
+//   right-click  → rename in place (top-level folders can't be renamed)
 function bindFolderCardClick(folderCard, folder) {
-     folderCard.addEventListener('click', (e) => {
-          // Don't trigger navigation if clicking on a control
-          if (
-               e.target.closest('.folder-delete-btn') ||
-               e.target.closest('.edit-pencil') ||
-               e.target.closest('.folder-title-input')
-          ) {
-               return;
-          }
+     const onControl = (e) =>
+          e.target.closest('.folder-delete-btn') ||
+          e.target.closest('.edit-pencil') ||
+          e.target.closest('.folder-title-input');
 
-          //console.log(`📂 Navigating into folder ${folder.id} (${folder.title})`);
+     folderCard.addEventListener('click', (e) => {
+          if (onControl(e)) return;
+          if (e.detail > 1) return; // second click of a double-click: dblclick handles it
+          toggleFolderList(folderCard, folder);
+     });
+
+     folderCard.addEventListener('dblclick', (e) => {
+          if (onControl(e)) return;
+          closeFolderList();
           refreshTreeAndShowFolderById(folder.id);
+     });
+
+     folderCard.addEventListener('contextmenu', (e) => {
+          if (e.target.closest('.folder-title-input')) return; // normal copy/paste menu while renaming
+          e.preventDefault();
+          if (!folderCard.querySelector('.edit-pencil')) return; // top-level folder: no rename
+          closeFolderList();
+          startFolderRename(folderCard, folder);
      });
 }
 
@@ -2938,47 +2991,64 @@ function bindDeleteFolder(deleteBtn, folderCard, folder) {
 }
 
 //Pencil edit stylus edit the title of a folder called by renderfoldercard
-function bindEditFolderTitle(pencilBtn, titleWrapper, titleSpan, folderCard, folder) {
+function bindEditFolderTitle(pencilBtn, folderCard, folder) {
      pencilBtn.addEventListener('click', (e) => {
           e.stopPropagation();
-          if (titleWrapper.querySelector('input')) return;
+          startFolderRename(folderCard, folder);
+     });
+}
 
-          const input = document.createElement('input');
-          input.type = 'text';
-          input.value = titleSpan.textContent;
-          input.className = 'folder-title-input';
-          input.style.width = '100%';
+// Rename a folder in place: the title becomes a text box. Enter or clicking
+// away saves, Esc cancels. Used by the pencil button and by right-click.
+function startFolderRename(folderCard, folder) {
+     const titleWrapper = folderCard.querySelector('.folder-title-wrapper');
+     const titleSpan = folderCard.querySelector('.folder-title');
+     if (!titleWrapper || !titleSpan) return; // already renaming
 
-          titleWrapper.innerHTML = '';
-          titleWrapper.appendChild(input);
-          input.focus();
+     const originalTitle = titleSpan.textContent;
+     let finished = false; // Esc then blur must not also save
 
-          input.addEventListener('blur', () => {
-               const newTitle = input.value.trim();
-               if (!newTitle) return restoreTitle(titleSpan.textContent);
+     const input = document.createElement('input');
+     input.type = 'text';
+     input.value = originalTitle;
+     input.className = 'folder-title-input';
+     input.style.width = '100%';
 
-               chrome.bookmarks.update(folder.id, { title: newTitle }, () => {
-                    chrome.bookmarks.getTree().then((treeNodes) => {
-                         bookmarksTree = mapChromeTreeToFolderTree(treeNodes[0]);
-                         const parentFolder = findParentFolder(bookmarksTree, folder.id);
-                         refreshTreeAndShowFolderById(parentFolder?.id || bookmarksTree.id);
-                    });
+     titleWrapper.innerHTML = '';
+     titleWrapper.appendChild(input);
+     input.focus();
+     input.select();
+
+     input.addEventListener('blur', () => {
+          if (finished) return;
+          finished = true;
+          const newTitle = input.value.trim();
+          if (!newTitle || newTitle === originalTitle) return restoreTitle(originalTitle);
+
+          chrome.bookmarks.update(folder.id, { title: newTitle }, () => {
+               chrome.bookmarks.getTree().then((treeNodes) => {
+                    bookmarksTree = mapChromeTreeToFolderTree(treeNodes[0]);
+                    const parentFolder = findParentFolder(bookmarksTree, folder.id);
+                    refreshTreeAndShowFolderById(parentFolder?.id || bookmarksTree.id);
                });
           });
+     });
 
-          input.addEventListener('keydown', (e) => {
-               if (e.key === 'Enter') input.blur();
-               if (e.key === 'Escape') restoreTitle(titleSpan.textContent);
-          });
-
-          function restoreTitle(title) {
-               titleWrapper.innerHTML = '';
-               const span = document.createElement('span');
-               span.className = 'folder-title';
-               span.textContent = title;
-               titleWrapper.appendChild(span);
+     input.addEventListener('keydown', (e) => {
+          if (e.key === 'Enter') input.blur();
+          if (e.key === 'Escape') {
+               finished = true;
+               restoreTitle(originalTitle);
           }
      });
+
+     function restoreTitle(title) {
+          titleWrapper.innerHTML = '';
+          const span = document.createElement('span');
+          span.className = 'folder-title';
+          span.textContent = title;
+          titleWrapper.appendChild(span);
+     }
 }
 
 //DRAG AND DROP A FOLDER INTO A FOLDER
@@ -10398,6 +10468,7 @@ function exclusiveDropdowns() {
           'folder-search-dropdown': () => window.__closeFolderDropdown?.(),
           'tab-switcher-dropdown': () => window.__closeTabsDropdown?.(),
           'tab-history-dropdown': () => window.__closeHistoryDropdown?.(),
+          [FOLDER_LIST_PANEL_ID]: () => closeFolderList(),
      };
 }
 
