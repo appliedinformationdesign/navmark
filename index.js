@@ -1200,10 +1200,24 @@ function ensureDropdownHeader(panel, titleText = '', onClose) {
           header.appendChild(closeBtn);
      }
 
-     // If a close handler is provided, wire it once
+     // If a close handler is provided, wire it once.
+     // The X works the same in every dropdown: it never takes keyboard focus
+     // (so pressing, dragging off and releasing changes nothing), and a real
+     // click closes the dropdown and leaves its search box, just like clicking
+     // elsewhere on the page. The next Tab continues from that search box.
      if (typeof onClose === 'function' && !closeBtn.dataset.wiredClose) {
-          closeBtn.addEventListener('click', onClose);
           closeBtn.dataset.wiredClose = '1';
+          closeBtn.tabIndex = -1;
+          const noFocus = (e) => e.preventDefault();
+          closeBtn.addEventListener('pointerdown', noFocus);
+          closeBtn.addEventListener('mousedown', noFocus);
+          closeBtn.__navmarkClose = (e) => {
+               const owner = findInputOwning(panel);
+               onClose(e);
+               if (owner && document.activeElement === owner) owner.blur();
+               window.__navmarkLastDismissedInput = owner;
+          };
+          closeBtn.addEventListener('click', (e) => closeBtn.__navmarkClose(e));
      }
 
      // ---- 4) Ensure body / scroll container -------------------------------
@@ -5599,6 +5613,8 @@ async function findBookmarks() {
      function openBookmarkDropdown() {
           if (bookmarkDropdownOpen) return; // 🚫 no double-open / double-lock
 
+          closeOtherDropdowns('bookmark-search-dropdown'); // one dropdown at a time
+
           updateDropdownAnchorVars();
           bookmarkDropdown.style.display = 'block';
           bookmarkDropdown.classList.remove('hidden');
@@ -6868,14 +6884,15 @@ async function findTabs() {
 
                     ///end pinned toggle
 
-                    // 0) HEADER CLOSE (X)
+                    // 0) HEADER CLOSE (X): run the shared X code from ensureDropdownHeader.
+                    // (Called from here because the Dropdowns manager stops clicks inside
+                    // the Tabs panel before they reach the button's own listener.)
                     const headerClose = e.target.closest('.dropdown-close-btn');
                     if (headerClose) {
                          e.preventDefault();
                          e.stopPropagation();
                          e.stopImmediatePropagation?.();
-
-                         closeTabs(); // this calls Dropdowns.close() + tabInput.blur()
+                         headerClose.__navmarkClose?.(e);
                          return; // ✅ handled
                     }
 
@@ -7094,6 +7111,7 @@ async function findTabs() {
      const isTabsOpen = () => Dropdowns.isOpen(tabDropdown);
 
      const openTabs = () => {
+          closeOtherDropdowns('tab-switcher-dropdown'); // one dropdown at a time
           setTabsPillOpen(true);
           Dropdowns.open(tabInput, tabDropdown);
      };
@@ -7412,30 +7430,6 @@ async function findTabs() {
                return;
           }
 
-          // --- ESC: clear text, keep focus, show dropdown (like X) ----------
-          input.addEventListener('keydown', (e) => {
-               if (e.key !== 'Escape') return;
-
-               // Case 1: there is text -> clear it (your current behavior)
-               if (input.value) {
-                    input.value = '';
-                    toggle('');
-                    save();
-
-                    // keep downstream UI in sync (search refresh, etc.)
-                    input.dispatchEvent(new Event('input', { bubbles: true }));
-
-                    e.stopPropagation();
-                    e.preventDefault();
-                    return;
-               }
-
-               // Case 2: already empty -> optionally swallow Escape
-               if (opts?.swallowEscapeWhenEmpty) {
-                    e.stopPropagation();
-                    e.preventDefault();
-               }
-          });
      });
 
      function clearTabsQuerySilently() {
@@ -7538,6 +7532,8 @@ async function findHistorySearch() {
 
      function openHistoryDropdown() {
           if (historyDropdownOpen) return; // 🔒 no double-locks
+
+          closeOtherDropdowns('tab-history-dropdown'); // one dropdown at a time
 
           updateDropdownAnchorVars?.(); // if we use this elsewhere
           panel.style.display = 'block';
@@ -9327,6 +9323,7 @@ async function findFolders() {
           if (isOpen) {
                // going CLOSED -> OPEN
                if (!folderDropdownOpen) {
+                    closeOtherDropdowns('folder-search-dropdown'); // one dropdown at a time
                     folderDropdownOpen = true;
                     folderDropdown.style.display = 'block';
 
@@ -10329,57 +10326,106 @@ chrome.storage.onChanged.addListener((changes, area) => {
 });
 //----------------------------------------------------------------
 
-//ensure dropdown close during tab cycling
-function closeAllSearchDropdowns() {
-     try {
-          window.__closeBookmarkDropdown?.();
-          window.__closeFolderDropdown?.();
-          window.__closeTabsDropdown?.();
-          window.__closeHistoryDropdown?.();
-          window.__closeWebSearchDropdown?.(); // if we add one for search-with
-     } catch (err) {
-          console.warn('[tab-cycle] closeAllSearchDropdowns failed', err);
+// ===== One dropdown open at a time =====
+// Every search dropdown (Bookmarks, Folders, Tabs, Recent) is listed here with
+// the function that closes it. Each dropdown's open code calls
+// closeOtherDropdowns(itsOwnId) first, so opening one always closes the rest.
+// A new dropdown (for example a folder quick-list) only needs one line here
+// plus a closeOtherDropdowns() call in its open code.
+// (A function, not a const, so it works even if a dropdown opens while the page is still loading.)
+function exclusiveDropdowns() {
+     return {
+          'bookmark-search-dropdown': () => window.__closeBookmarkDropdown?.(),
+          'folder-search-dropdown': () => window.__closeFolderDropdown?.(),
+          'tab-switcher-dropdown': () => window.__closeTabsDropdown?.(),
+          'tab-history-dropdown': () => window.__closeHistoryDropdown?.(),
+     };
+}
+
+function isDropdownPanelShowing(panelId) {
+     const el = document.getElementById(panelId);
+     return !!el && getComputedStyle(el).display !== 'none';
+}
+
+function closeOtherDropdowns(keepPanelId) {
+     for (const [panelId, close] of Object.entries(exclusiveDropdowns())) {
+          if (panelId === keepPanelId) continue;
+          if (!isDropdownPanelShowing(panelId)) continue; // closing a closed one can have side effects
+          try {
+               close();
+          } catch (err) {
+               console.warn('[dropdowns] could not close', panelId, err);
+          }
      }
 }
 
+//ensure dropdown close during tab cycling
+function closeAllSearchDropdowns() {
+     closeOtherDropdowns(null);
+}
+
 //tab cycling both directions tab cycle navmarktabcycling
+// One document-level handler, so Tab / Shift+Tab behave the same whether focus is
+// in a search box or anywhere inside its open dropdown (a row, a button, the X).
+// It always moves to the next / previous search box, closing the open dropdown.
+function findInputOwning(el) {
+     const ctl = el?.closest?.('.ctl');
+     return ctl?.querySelector('input[data-cycle="find-input"]') || null;
+}
+
 function installFindInputsTabCycle() {
-     const inputs = Array.from(document.querySelectorAll('input[data-cycle="find-input"]'));
-     if (!inputs.length) {
-          console.warn('[tab-cycle] No find-input fields found');
-          return;
-     }
+     if (installFindInputsTabCycle._bound) return;
+     installFindInputsTabCycle._bound = true;
 
-     inputs.forEach((input, index) => {
-          // optional: guard so you don't double-bind if function runs twice
-          if (input.dataset.cycleBound) return;
-          input.dataset.cycleBound = '1';
+     // After the X closes a dropdown, focus is on nothing. Remember which search box
+     // it belonged to, so the next Tab continues from there.
+     document.addEventListener('focusin', (e) => {
+          if (e.target !== document.body) window.__navmarkLastDismissedInput = null;
+     });
 
-          //tab cycling in either direction - listen shift tab or tab
-          input.addEventListener('keydown', (e) => {
+     document.addEventListener(
+          'keydown',
+          (e) => {
                // Only Tab / Shift+Tab (no Ctrl/Alt/Meta)
                if (e.key !== 'Tab' || e.ctrlKey || e.metaKey || e.altKey) return;
+               if (window.modalOpen) return; // let dialogs handle their own Tab
+
+               const active = document.activeElement;
+               let from = findInputOwning(active);
+               if (!from && (!active || active === document.body)) {
+                    from = window.__navmarkLastDismissedInput || null;
+               }
+               if (!from) return; // focus is somewhere else on the page: normal Tab
+
+               const inputs = Array.from(
+                    document.querySelectorAll('input[data-cycle="find-input"]')
+               ).filter((el) => el.offsetParent !== null); // skip hidden ones
+               const index = inputs.indexOf(from);
+               if (index < 0 || !inputs.length) return;
 
                e.preventDefault();
+               e.stopPropagation();
+               window.__navmarkLastDismissedInput = null;
 
-               // ✅ new: tell the rest of the UI "this focus is from tab-cycling"
+               // tell the rest of the UI "this focus is from tab-cycling"
                window.__navmarkTabCycling = true;
 
                const dir = e.shiftKey ? -1 : +1;
-               const nextIndex = (index + dir + inputs.length) % inputs.length;
-               const nextInput = inputs[nextIndex];
+               const nextInput = inputs[(index + dir + inputs.length) % inputs.length];
 
                closeAllSearchDropdowns();
+               if (active && active !== document.body && active !== nextInput) active.blur?.();
 
                nextInput.focus();
                nextInput.select?.();
 
-               // ✅ clear the flag on next tick (after focus/blur chain settles)
+               // clear the flag on next tick (after focus/blur chain settles)
                setTimeout(() => {
                     window.__navmarkTabCycling = false;
                }, 0);
-          });
-     });
+          },
+          true
+     );
 }
 
 //set defaults end
