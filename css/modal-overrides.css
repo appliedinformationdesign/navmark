@@ -182,11 +182,16 @@
 
 
 /* ── Save button star: outline, same shape as Chrome's address-bar star ── */
-/* Material Symbols "star" (outlined, weight 400), Apache 2.0. Same star as
-   the Add Bookmark ghost card and the Add New Bookmark dialog title. */
+/* Material Symbols "star" (outlined, weight 700 so it reads white on green),
+   Apache 2.0. Same star as the Add Bookmark ghost card and dialog title.
+   Larger than the text-sized icon box: there is room after "Bookmark". */
 .tab-to-bookmark-save::after {
-  -webkit-mask-image: url("data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%20-960%20960%20960%27%3E%3Cpath%20d%3D%27m323-245%20157-94%20157%2095-42-178%20138-120-182-16-71-168-71%20167-182%2016%20138%20120-42%20178Zm-90%20125%2065-281L80-590l288-25%20112-265%20112%20265%20288%2025-218%20189%2065%20281-247-149-247%20149Zm247-355Z%27%2F%3E%3C%2Fsvg%3E") !important;
-          mask-image: url("data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%20-960%20960%20960%27%3E%3Cpath%20d%3D%27m323-245%20157-94%20157%2095-42-178%20138-120-182-16-71-168-71%20167-182%2016%20138%20120-42%20178Zm-90%20125%2065-281L80-590l288-25%20112-265%20112%20265%20288%2025-218%20189%2065%20281-247-149-247%20149Zm247-355Z%27%2F%3E%3C%2Fsvg%3E") !important;
+  -webkit-mask-image: url("data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%20-960%20960%20960%27%3E%3Cpath%20d%3D%27m337.07-265.04%20142.97-85.16L623-264l-39-161%20126-110-166-14-64-152-64%20152-166%2013%20126.37%20109.02-39.3%20161.94ZM196-68l75-324L19-610l331.6-27.79L480-944l129.4%20306.21L941-610%20689-392l76%20324-285-173L196-68Zm284-405Z%27%2F%3E%3C%2Fsvg%3E") !important;
+          mask-image: url("data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%20-960%20960%20960%27%3E%3Cpath%20d%3D%27m337.07-265.04%20142.97-85.16L623-264l-39-161%20126-110-166-14-64-152-64%20152-166%2013%20126.37%20109.02-39.3%20161.94ZM196-68l75-324L19-610l331.6-27.79L480-944l129.4%20306.21L941-610%20689-392l76%20324-285-173L196-68Zm284-405Z%27%2F%3E%3C%2Fsvg%3E") !important;
+  width: 20px !important;
+  height: 20px !important;
+  flex: 0 0 20px !important;
+  margin-left: 3px !important;
 }
 
 
