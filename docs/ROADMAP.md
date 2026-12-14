@@ -244,7 +244,7 @@ A small round button in the top menu bar closes all unpinned tabs in one click, 
 
 **Open questions.**
 
-- Keep the confirmation dialog for the one-click button? It prevents accidents but adds back a click. Option: confirm only above a threshold, or allow turning it off in Settings.
+- Decided: the one-click button keeps some form of the "Close n tabs across all windows?" warning. Its exact form (always, or only above a number of tabs) is still open.
 - Show the unpinned count on the button itself as a small badge, or only in the tooltip?
 - Add a one-click "Bookmark & Close" too, or keep that in the dropdown?
 
