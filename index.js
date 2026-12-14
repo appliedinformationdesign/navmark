@@ -5599,6 +5599,8 @@ async function findBookmarks() {
      function openBookmarkDropdown() {
           if (bookmarkDropdownOpen) return; // 🚫 no double-open / double-lock
 
+          closeOtherDropdowns('bookmark-search-dropdown'); // one dropdown at a time
+
           updateDropdownAnchorVars();
           bookmarkDropdown.style.display = 'block';
           bookmarkDropdown.classList.remove('hidden');
@@ -7094,6 +7096,7 @@ async function findTabs() {
      const isTabsOpen = () => Dropdowns.isOpen(tabDropdown);
 
      const openTabs = () => {
+          closeOtherDropdowns('tab-switcher-dropdown'); // one dropdown at a time
           setTabsPillOpen(true);
           Dropdowns.open(tabInput, tabDropdown);
      };
@@ -7412,30 +7415,6 @@ async function findTabs() {
                return;
           }
 
-          // --- ESC: clear text, keep focus, show dropdown (like X) ----------
-          input.addEventListener('keydown', (e) => {
-               if (e.key !== 'Escape') return;
-
-               // Case 1: there is text -> clear it (your current behavior)
-               if (input.value) {
-                    input.value = '';
-                    toggle('');
-                    save();
-
-                    // keep downstream UI in sync (search refresh, etc.)
-                    input.dispatchEvent(new Event('input', { bubbles: true }));
-
-                    e.stopPropagation();
-                    e.preventDefault();
-                    return;
-               }
-
-               // Case 2: already empty -> optionally swallow Escape
-               if (opts?.swallowEscapeWhenEmpty) {
-                    e.stopPropagation();
-                    e.preventDefault();
-               }
-          });
      });
 
      function clearTabsQuerySilently() {
@@ -7538,6 +7517,8 @@ async function findHistorySearch() {
 
      function openHistoryDropdown() {
           if (historyDropdownOpen) return; // 🔒 no double-locks
+
+          closeOtherDropdowns('tab-history-dropdown'); // one dropdown at a time
 
           updateDropdownAnchorVars?.(); // if we use this elsewhere
           panel.style.display = 'block';
@@ -9327,6 +9308,7 @@ async function findFolders() {
           if (isOpen) {
                // going CLOSED -> OPEN
                if (!folderDropdownOpen) {
+                    closeOtherDropdowns('folder-search-dropdown'); // one dropdown at a time
                     folderDropdownOpen = true;
                     folderDropdown.style.display = 'block';
 
@@ -10329,17 +10311,42 @@ chrome.storage.onChanged.addListener((changes, area) => {
 });
 //----------------------------------------------------------------
 
+// ===== One dropdown open at a time =====
+// Every search dropdown (Bookmarks, Folders, Tabs, Recent) is listed here with
+// the function that closes it. Each dropdown's open code calls
+// closeOtherDropdowns(itsOwnId) first, so opening one always closes the rest.
+// A new dropdown (for example a folder quick-list) only needs one line here
+// plus a closeOtherDropdowns() call in its open code.
+// (A function, not a const, so it works even if a dropdown opens while the page is still loading.)
+function exclusiveDropdowns() {
+     return {
+          'bookmark-search-dropdown': () => window.__closeBookmarkDropdown?.(),
+          'folder-search-dropdown': () => window.__closeFolderDropdown?.(),
+          'tab-switcher-dropdown': () => window.__closeTabsDropdown?.(),
+          'tab-history-dropdown': () => window.__closeHistoryDropdown?.(),
+     };
+}
+
+function isDropdownPanelShowing(panelId) {
+     const el = document.getElementById(panelId);
+     return !!el && getComputedStyle(el).display !== 'none';
+}
+
+function closeOtherDropdowns(keepPanelId) {
+     for (const [panelId, close] of Object.entries(exclusiveDropdowns())) {
+          if (panelId === keepPanelId) continue;
+          if (!isDropdownPanelShowing(panelId)) continue; // closing a closed one can have side effects
+          try {
+               close();
+          } catch (err) {
+               console.warn('[dropdowns] could not close', panelId, err);
+          }
+     }
+}
+
 //ensure dropdown close during tab cycling
 function closeAllSearchDropdowns() {
-     try {
-          window.__closeBookmarkDropdown?.();
-          window.__closeFolderDropdown?.();
-          window.__closeTabsDropdown?.();
-          window.__closeHistoryDropdown?.();
-          window.__closeWebSearchDropdown?.(); // if we add one for search-with
-     } catch (err) {
-          console.warn('[tab-cycle] closeAllSearchDropdowns failed', err);
-     }
+     closeOtherDropdowns(null);
 }
 
 //tab cycling both directions tab cycle navmarktabcycling
