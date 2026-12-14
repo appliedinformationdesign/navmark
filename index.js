@@ -1932,6 +1932,8 @@ function createAddFolderCard() {
 function createAddBookmarkCard() {
      const addCard = document.createElement('div');
      addCard.className = 'add-refresh-bookmark';
+     // Hover tip: point new users at Chrome's own address-bar star
+     addCard.title = 'Add a bookmark here.\nTip: you can also click the ☆ star in the address bar to bookmark the page you are on.';
 
      // Build an SVG icon with a single filled <path>
      const makeSvg = (pathD, titleText, size = 24) => {
@@ -1953,11 +1955,11 @@ function createAddBookmarkCard() {
      };
 
      // ✚ Plus — communicates "add"
-     const plusSvg = makeSvg('M11 11V5h2v6h6v2h-6v6h-2v-6H5v-2z', 'Add', 28);
+     const plusSvg = makeSvg('M11 11V5h2v6h6v2h-6v6h-2v-6H5v-2z', null, 28);
      // ★ Star — nod to Chrome's URL-bar bookmark star
      const starSvg = makeSvg(
           'M12 .587l3.668 7.568L24 9.75l-6 5.897L19.336 24 12 19.897 4.664 24 6 15.647 0 9.75l8.332-1.595L12 .587z',
-          'Bookmark star', 16
+          null, 16 // no SVG <title>: it would replace the card's hover tip
      );
 
      const iconRow = document.createElement('div');
