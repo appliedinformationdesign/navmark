@@ -7878,6 +7878,134 @@ async function findTabs() {
 //----------------------------------------------------------------
 
 //----------------------------------------------------------------
+//----------------------------------------------------------------
+// Recent Tabs "By site" grouping
+//----------------------------------------------------------------
+// How pages are grouped into one "site" row:
+//   'prefixes' = same host once www., www2., m., mobile. and amp. are removed
+//                (mail.google.com and calendar.google.com stay separate)
+//   'domain'   = same main domain (all of *.google.com becomes google.com)
+// In both, hosts where each subdomain belongs to a different person
+// (SHARED_HOST_SUFFIXES, e.g. someone.tumblr.com) stay separate.
+const RECENT_SITE_GROUPING = 'prefixes';
+
+// Name on the top-bar button and the dropdown header (was "Recent Tabs").
+const RECENT_LABEL = 'Recent';
+
+const SITE_PREFIXES_RE = /^(www\d*|m|mobile|amp)\./;
+
+const SHARED_HOST_SUFFIXES = [
+     'tumblr.com',
+     'blogspot.com',
+     'wordpress.com',
+     'substack.com',
+     'medium.com',
+     'github.io',
+     'netlify.app',
+     'vercel.app',
+     'pages.dev',
+     'web.app',
+     'firebaseapp.com',
+     'herokuapp.com',
+     'wixsite.com',
+     'neocities.org',
+];
+
+// Second-level labels used under country codes, e.g. co.uk, com.au, ac.il.
+const COUNTRY_SECOND_LEVELS = new Set([
+     'co', 'com', 'org', 'net', 'ac', 'gov', 'edu', 'ne', 'or', 'go', 'gob', 'nic', 'ltd', 'plc',
+]);
+
+// Purpose: the main domain of a host, e.g. support.google.com -> google.com,
+// news.bbc.co.uk -> bbc.co.uk. A short built-in rule, not the full public suffix list.
+function mainDomainOfHost(host) {
+     const parts = host.split('.');
+     if (parts.length <= 2) return host;
+     const tld = parts[parts.length - 1];
+     const second = parts[parts.length - 2];
+     const keep = tld.length === 2 && COUNTRY_SECOND_LEVELS.has(second) ? 3 : 2;
+     return parts.slice(-keep).join('.');
+}
+
+// Purpose: work out which "site" a URL belongs to for the By site view.
+// Returns { key, home }: key groups pages, home is the site's front page.
+// Non-web URLs (chrome-extension://, file://) group by origin and have no home.
+function recentSiteOf(rawUrl) {
+     let u;
+     try {
+          u = new URL(rawUrl);
+     } catch {
+          return { key: rawUrl, home: '' };
+     }
+     if (u.protocol !== 'http:' && u.protocol !== 'https:') {
+          return { key: u.origin !== 'null' ? u.origin : u.protocol, home: '' };
+     }
+     const host = u.hostname.toLowerCase();
+     // IP addresses and single-word hosts (localhost) are their own site
+     if (/^[\d.]+$/.test(host) || host.includes(':') || !host.includes('.')) {
+          return { key: host, home: `${u.protocol}//${u.host}/` };
+     }
+     const bare = host.replace(SITE_PREFIXES_RE, '');
+     const shared = SHARED_HOST_SUFFIXES.find((s) => bare === s || bare.endsWith('.' + s));
+     let key;
+     if (shared && bare !== shared) {
+          // someone.tumblr.com: keep the person's own subdomain
+          key = bare.split('.').slice(-(shared.split('.').length + 1)).join('.');
+     } else if (RECENT_SITE_GROUPING === 'domain') {
+          key = mainDomainOfHost(bare);
+     } else {
+          key = bare;
+     }
+     return { key, home: `${u.protocol}//${u.host}/` };
+}
+
+// Purpose: turn the (newest first) page list into By site rows. One row per
+// site in order of its most recent visit; a site with one page stays a plain
+// page row. Pages of expanded sites follow their site row as child rows.
+function groupRecentRowsBySite(pages, expanded) {
+     const sites = new Map();
+     for (const p of pages) {
+          const { key, home } = recentSiteOf(p.url);
+          let s = sites.get(key);
+          if (!s) {
+               s = { key, home, pages: [], homeTitle: '' };
+               sites.set(key, s);
+          }
+          s.pages.push(p);
+          if (!s.homeTitle) {
+               try {
+                    const u = new URL(p.url);
+                    if (u.pathname === '/' && !u.search && p.title && p.title !== p.url) {
+                         s.homeTitle = p.title;
+                    }
+               } catch {}
+          }
+     }
+
+     const out = [];
+     for (const s of sites.values()) {
+          const newest = s.pages[0];
+          if (s.pages.length === 1) {
+               out.push({ ...newest, kind: 'page', siteKey: s.key });
+               continue;
+          }
+          const isOpen = expanded.has(s.key);
+          out.push({
+               kind: 'site',
+               siteKey: s.key,
+               url: s.home || newest.url,
+               title: s.homeTitle || s.key,
+               lastVisitTime: newest.lastVisitTime,
+               pageCount: s.pages.length,
+               expanded: isOpen,
+          });
+          if (isOpen) {
+               for (const p of s.pages) out.push({ ...p, kind: 'page', siteKey: s.key, child: true });
+          }
+     }
+     return out;
+}
+
 //begin find history search
 //----------------------------------------------------------------
 //"History" is now called "Recent" for users - findHistory
@@ -7892,7 +8020,7 @@ async function findHistorySearch() {
      // ✅ define container + labels EARLY (before any open/close calls)
      const historyContainer = document.getElementById('find-tabs-closed');
 
-     const CLOSED_LABEL = 'Recent Tabs';
+     const CLOSED_LABEL = RECENT_LABEL;
      const OPEN_LABEL = '';
      const CLOSED_PH = '';
      const OPEN_PH = 'Type to search…';
@@ -7976,7 +8104,8 @@ async function findHistorySearch() {
      };
 
      // ---- Open-tab counts (badges) ---
-     const openCounts = new Map();
+     const openCounts = new Map(); // exact page -> number of open tabs
+     const siteOpenCounts = new Map(); // By site key -> number of open tabs
 
      const canonKey = (raw) => {
           try {
@@ -7989,20 +8118,29 @@ async function findHistorySearch() {
           }
      };
 
+     // Purpose: rebuild the page and site open-tab counts from a list of open URLs.
      const recomputeCountsFromUrls = (urls = []) => {
           openCounts.clear();
+          siteOpenCounts.clear();
           for (const u of urls) {
                const k = canonKey(u);
                openCounts.set(k, (openCounts.get(k) || 0) + 1);
+               const sk = recentSiteOf(u).key;
+               siteOpenCounts.set(sk, (siteOpenCounts.get(sk) || 0) + 1);
           }
           debug('[history] openCounts size:', openCounts.size);
      };
 
+     // Purpose: one tab closed; lower its page and site counts.
      const decCountForUrl = (url = '') => {
           const k = canonKey(url);
           const n = (openCounts.get(k) || 0) - 1;
           if (n <= 0) openCounts.delete(k);
           else openCounts.set(k, n);
+          const sk = recentSiteOf(url).key;
+          const sn = (siteOpenCounts.get(sk) || 0) - 1;
+          if (sn <= 0) siteOpenCounts.delete(sk);
+          else siteOpenCounts.set(sk, sn);
      };
 
      //scroll lock unlock controller
@@ -8017,6 +8155,40 @@ async function findHistorySearch() {
                }
           }
           return best ? { tabId: best.id, windowId: best.windowId } : null;
+     }
+
+     // Purpose: the most recently used open tab on a By site row's site, if any.
+     async function getMostRecentOpenTabForSite(siteKey) {
+          const tabs = await chrome.tabs.query({});
+          let best = null;
+          for (const t of tabs) {
+               if (t.url && recentSiteOf(t.url).key === siteKey) {
+                    if (!best || (t.lastAccessed ?? 0) > (best?.lastAccessed ?? 0)) best = t;
+               }
+          }
+          return best ? { tabId: best.id, windowId: best.windowId } : null;
+     }
+
+     // Purpose: what clicking or Enter on a row does. A page switches to its open
+     // tab or reopens it; a site switches to its most recent open tab, else opens
+     // the site's front page.
+     async function activateHistoryRow(r) {
+          try {
+               const target =
+                    r.kind === 'site'
+                         ? await getMostRecentOpenTabForSite(r.siteKey)
+                         : await getMostRecentOpenTabForUrl(r.url);
+               if (target) {
+                    await chrome.tabs.update(target.tabId, { active: true });
+                    await chrome.windows.update(target.windowId, { focused: true });
+               } else {
+                    await chrome.tabs.create({ url: r.url });
+               }
+          } catch (err) {
+               console.error('[history] activate row failed', err);
+          } finally {
+               closeHistoryDropdown();
+          }
      }
 
      // ---- Runtime listener for open-tab snapshots --------------------------
@@ -8111,8 +8283,8 @@ async function findHistorySearch() {
           return `${d}d ago`;
      };
 
-     const MAX_RESULTS = 500;
-     const LOOKBACK_MS = 1000 * 60 * 60 * 24 * 15; // 15 days
+     const MAX_RESULTS = 2000;
+     const LOOKBACK_MS = 1000 * 60 * 60 * 24 * 90; // 90 days (the 2,000 cap usually comes first)
 
      const fetchHistoryRows = async (queryText = '') => {
           const startTime = Date.now() - LOOKBACK_MS;
@@ -8131,7 +8303,7 @@ async function findHistorySearch() {
 
      // ---- Body container & paging state ------------------------------------
      const body =
-          ensureDropdownHeader(panel, 'Recent Tabs', () =>
+          ensureDropdownHeader(panel, RECENT_LABEL, () =>
                closeHistoryDropdown({ clearQuery: true, silentClear: true })
           ) || panel; //silentClear:true to enable x close
      body.innerHTML = '';
@@ -8144,6 +8316,120 @@ async function findHistorySearch() {
      let cachedAllRows = [];
      let lastRows = [];
      let selected = -1;
+
+     // ---- All pages / By site view ----------------------------------------
+     const VIEW_KEY = 'recentTabsView';
+     let recentView = 'site'; // By site is the default until the user picks
+     const expandedSites = new Set();
+     chrome.storage.local
+          .get(VIEW_KEY)
+          .then((got) => {
+               const v = got?.[VIEW_KEY];
+               if ((v === 'all' || v === 'site') && v !== recentView) {
+                    recentView = v;
+                    paintViewToggle();
+                    if (isHistoryOpen()) rebuildHistoryRows({ keepScroll: false });
+               }
+          })
+          .catch(() => {});
+
+     const viewExtras = panel.__dropdownExtras;
+     if (viewExtras && !viewExtras.dataset.recentViewWired) {
+          viewExtras.dataset.recentViewWired = '1';
+          viewExtras.innerHTML = `
+  <div class="recent-view-toggle" role="group" aria-label="Show recent sites or pages">
+    <button type="button" tabindex="-1" data-view="site"
+      title="One line per website, newest first. Click the arrow to see its pages">Sites</button>
+    <button type="button" tabindex="-1" data-view="all"
+      title="Every page you visited, newest first">Pages</button>
+  </div>`;
+          // The header swallows clicks for its children, so listen on window
+          // in capture phase (same approach as the Open Tabs header buttons).
+          window.addEventListener(
+               'click',
+               (e) => {
+                    const btn = e.target.closest?.('.recent-view-toggle button[data-view]');
+                    if (!btn || !panel.contains(btn)) return;
+                    e.preventDefault();
+                    e.stopPropagation();
+                    setRecentView(btn.dataset.view);
+               },
+               true
+          );
+     }
+
+     // Purpose: show which view button is pressed.
+     function paintViewToggle() {
+          panel.querySelectorAll('.recent-view-toggle button[data-view]').forEach((b) => {
+               const on = b.dataset.view === recentView;
+               b.classList.toggle('is-active', on);
+               b.setAttribute('aria-pressed', on ? 'true' : 'false');
+          });
+          panel.classList.toggle('recent-by-site', recentView === 'site');
+     }
+     paintViewToggle();
+
+     // Purpose: switch between All pages and By site, remember it, redraw.
+     function setRecentView(view) {
+          if (view !== 'all' && view !== 'site') return;
+          if (view !== recentView) {
+               recentView = view;
+               chrome.storage.local.set({ [VIEW_KEY]: view }).catch(() => {});
+               scrollContainer.scrollTop = 0;
+               rebuildHistoryRows({ keepScroll: false });
+          }
+          paintViewToggle();
+          input.focus();
+     }
+
+     // Purpose: the rows to show for the current search text and view.
+     function buildHistoryRows() {
+          const q = (input.value || '').trim();
+          const pages = filterRows(cachedAllRows, q).map((r) => ({ ...r, kind: 'page' }));
+          return recentView === 'site' ? groupRecentRowsBySite(pages, expandedSites) : pages;
+     }
+
+     // Purpose: redraw the list in place (after expand/collapse or a view change),
+     // keeping the selected row and, if asked, the scroll position.
+     function rebuildHistoryRows({ keepScroll = true, selectKey = null } = {}) {
+          const top = scrollContainer.scrollTop;
+          const prevRendered = renderedCount;
+          const rows = buildHistoryRows();
+          let idx = -1;
+          if (selectKey) idx = rows.findIndex((r) => r.kind === 'site' && r.siteKey === selectKey);
+          renderHistory(rows, idx, { reset: true });
+          if (keepScroll) {
+               while (renderedCount < Math.min(prevRendered, lastRows.length)) renderHistoryPage();
+               scrollContainer.scrollTop = top;
+          }
+     }
+
+     // Purpose: open or close a site's list of pages.
+     function toggleSiteExpanded(siteKey, open = !expandedSites.has(siteKey)) {
+          if (open) expandedSites.add(siteKey);
+          else expandedSites.delete(siteKey);
+          rebuildHistoryRows({ keepScroll: true, selectKey: siteKey });
+     }
+
+     // Purpose: Active/Reopen badge markup, shared by first draw and live refresh.
+     function historyBadgeHtml(count, isSite) {
+          if (count > 0) {
+               const what = isSite ? 'A page on this site is open' : 'This page is open in a tab';
+               return `<span class="badge badge-active" title="${what} - click to view">${
+                    count > 1 ? `Active ×${count}` : 'Active'
+               }</span>`;
+          }
+          return isSite
+               ? `<span class="badge badge-reopen" title="Click to open this site again">Reopen</span>`
+               : `<span class="badge badge-reopen" title="Click to reopen this page">Reopen</span>`;
+     }
+
+     // Purpose: open-tab count for a row (site rows count every tab on the site).
+     function rowOpenCount(r) {
+          return r.kind === 'site'
+               ? siteOpenCounts.get(r.siteKey) || 0
+               : openCounts.get(canonKey(r.url)) || 0;
+     }
 
      function isHistoryOpen() {
           return historyDropdownOpen;
@@ -8234,30 +8520,45 @@ async function findHistorySearch() {
 
           for (let i = start; i < end; i++) {
                const r = lastRows[i];
+               const isSite = r.kind === 'site';
                const el = document.createElement('div');
-               el.className = 'tab-search-result' + (i === selected ? ' selected' : '');
+               el.className =
+                    'tab-search-result' +
+                    (i === selected ? ' selected' : '') +
+                    (isSite ? ' recent-site-row' : '') +
+                    (r.child ? ' recent-site-child' : '');
                el.dataset.title = r.title;
                el.dataset.url = r.url;
+               el.dataset.kind = r.kind || 'page';
+               if (isSite) el.dataset.siteKey = r.siteKey;
 
                const fav = getInitialIconSrc(r.title, r.url);
+               const badgeInner = historyBadgeHtml(rowOpenCount(r), isSite);
 
-               const histKey = canonKey(r.url);
-               const count = openCounts.get(histKey) || 0;
+               // By site view: an arrow slot on every row keeps the columns lined up
+               const expandSlot =
+                    recentView !== 'site'
+                         ? ''
+                         : isSite
+                           ? `<button class="recent-site-expand" type="button" tabindex="-1"
+                                aria-expanded="${r.expanded ? 'true' : 'false'}"
+                                title="${r.expanded ? 'Hide' : 'Show'} the ${r.pageCount} pages">${
+                                     r.expanded ? '▾' : '▸'
+                                }</button>`
+                           : `<span class="recent-site-expand-spacer"></span>`;
 
-               const badgeInner =
-                    count > 0
-                         ? `<span class="badge badge-active" title="This page is open in a tab - click to view">${
-                                count > 1 ? `Active ×${count}` : 'Active'
-                           }</span>`
-                         : `<span class="badge badge-reopen" title="Click to reopen this page">Reopen</span>`;
+               const urlText = isSite
+                    ? `${esc(r.siteKey)} · ${r.pageCount} pages`
+                    : esc(r.url);
 
                el.innerHTML = `
     <button class="tab-to-bookmark-save" type="button" title="Save to Selected Destination Folder">Bookmark</button>
     <span class="badge-slot">${badgeInner}</span>
     <span class="time-box"><span class="tab-history-time">${timeAgo(r.lastVisitTime)}</span></span>
+    ${expandSlot}
     <img class="tab-search-favicon" src="${fav}" alt="" />
     <span class="tab-search-title">${esc(r.title)}</span>&nbsp;&nbsp;
-    <span class="tab-search-url">${esc(r.url)}</span>
+    <span class="tab-search-url">${urlText}</span>
   `;
 
                // ... rest of your wiring (icon handlers, click handlers, etc.)
@@ -8305,23 +8606,21 @@ async function findHistorySearch() {
                     }
                });
 
+               el.querySelector('.recent-site-expand')?.addEventListener('mousedown', (e) => {
+                    e.preventDefault(); // keep focus in the search box
+                    e.stopPropagation();
+                    toggleSiteExpanded(r.siteKey);
+               });
+
                el.addEventListener('mousedown', async (e) => {
-                    if (e.target.closest('.tab-to-bookmark-save, .tab-open-btn, .tab-focus-btn'))
+                    if (
+                         e.target.closest(
+                              '.tab-to-bookmark-save, .tab-open-btn, .tab-focus-btn, .recent-site-expand'
+                         )
+                    )
                          return;
                     e.preventDefault();
-                    try {
-                         const target = await getMostRecentOpenTabForUrl(r.url);
-                         if (target) {
-                              await chrome.tabs.update(target.tabId, { active: true });
-                              await chrome.windows.update(target.windowId, { focused: true });
-                         } else {
-                              await chrome.tabs.create({ url: r.url });
-                         }
-                    } catch (err) {
-                         console.error('[history] row click failed', err);
-                    } finally {
-                         closeHistoryDropdown();
-                    }
+                    await activateHistoryRow(r);
                });
 
                el.querySelector('.tab-open-btn')?.addEventListener('mousedown', async (e) => {
@@ -8411,9 +8710,7 @@ async function findHistorySearch() {
                     if (token !== reqToken) return;
                     cachedAllRows = base;
                }
-               const q = (input.value || '').trim();
-               const rows = filterRows(cachedAllRows, q);
-               renderHistory(rows, -1, { reset: true });
+               renderHistory(buildHistoryRows(), -1, { reset: true });
           } catch (err) {
                console.error('[history] fetch failed', err);
                body.innerHTML = `<div class="tab-search-result">Could not load history</div>`;
@@ -8537,24 +8834,27 @@ async function findHistorySearch() {
                return;
           }
 
+          // By site: Right arrow opens a site's pages, Left closes them
+          // (from a page row, Left jumps back to its site).
+          if ((key === 'ArrowRight' || key === 'ArrowLeft') && selected >= 0) {
+               const r = lastRows[selected];
+               if (r?.kind === 'site') {
+                    e.preventDefault();
+                    toggleSiteExpanded(r.siteKey, key === 'ArrowRight');
+                    ensureHistorySelectedVisible();
+                    return;
+               }
+               if (r?.child && key === 'ArrowLeft') {
+                    e.preventDefault();
+                    toggleSiteExpanded(r.siteKey, false);
+                    ensureHistorySelectedVisible();
+                    return;
+               }
+          }
+
           if (key === 'Enter' && selected >= 0) {
                e.preventDefault();
-               const r = lastRows[selected];
-               (async () => {
-                    try {
-                         const target = await getMostRecentOpenTabForUrl(r.url);
-                         if (target) {
-                              await chrome.tabs.update(target.tabId, { active: true });
-                              await chrome.windows.update(target.windowId, { focused: true });
-                         } else {
-                              await chrome.tabs.create({ url: r.url });
-                         }
-                    } catch (err) {
-                         console.error('[history] enter activate failed', err);
-                    } finally {
-                         closeHistoryDropdown();
-                    }
-               })();
+               activateHistoryRow(lastRows[selected]);
                return;
           }
      });
@@ -8588,7 +8888,7 @@ async function findHistorySearch() {
           const OPEN_PH = 'Type to search…'; // coaching hint when open
 
           if (historyContainer) {
-               historyContainer.dataset.label = 'Recent Tabs'; //start value
+               historyContainer.dataset.label = RECENT_LABEL; //start value
           }
           input.placeholder = '';
           requestOpenUrlsSnapshot();
@@ -8620,21 +8920,18 @@ async function findHistorySearch() {
      }
 
      //update the open status
+     // Purpose: update Active/Reopen badges after tabs open or close, using the
+     // same markup as the first draw (it used to switch to a different "Open" badge).
      function refreshOpenBadgesInDom() {
           const els = body.querySelectorAll('.tab-search-result');
           for (const el of els) {
-               const url = el.dataset.url || '';
-               const count = openCounts.get(canonKey(url)) || 0;
-
                const slot = el.querySelector('.badge-slot');
                if (!slot) continue;
-
-               slot.innerHTML =
-                    count > 0
-                         ? `<span class="badge-open" title="Open now">${
-                                count > 1 ? `Open ×${count}` : 'Open'
-                           }</span>`
-                         : '';
+               const isSite = el.dataset.kind === 'site';
+               const r = isSite
+                    ? { kind: 'site', siteKey: el.dataset.siteKey }
+                    : { url: el.dataset.url || '' };
+               slot.innerHTML = historyBadgeHtml(rowOpenCount(r), isSite);
           }
      }
 
