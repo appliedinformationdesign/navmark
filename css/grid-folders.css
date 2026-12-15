@@ -13,8 +13,8 @@
   --gf-radius: 10px;
   --gf-fill: #e3eefc;          /* light blue tint */
   --gf-fill-hover: #d4e5fb;
-  --gf-line: rgba(47, 122, 214, 0.55);
-  --gf-line-hover: rgba(47, 122, 214, 0.9);
+  --gf-line: #1f3f6b;           /* dark navy: gives the light folders a clear container edge */
+  --gf-line-hover: #1976d2;
   --gf-text: #1a1a1a;
   --gf-drop: #1976d2;          /* "place here" bar and "drop inside" ring */
 }
@@ -135,7 +135,9 @@
 }
 
 /* Pencil and X in the body's top corners: faint at Large, on hover only at
-   Medium and Compact; no pencil at Compact (right-click renames). */
+   Medium and Compact; no pencil at Compact (right-click renames).
+   The X sits in from the rounded corner; the pencil glyph draws low in its
+   box, so it is raised to line up with the X and clear a 2-line name. */
 .grid-folder .edit-pencil,
 .grid-folder .folder-delete-btn {
   position: absolute;
@@ -150,8 +152,8 @@
   opacity: 0.45;
   transition: opacity 0.15s ease;
 }
-.grid-folder .edit-pencil { left: 2px; }
-.grid-folder .folder-delete-btn { right: 2px; }
+.grid-folder .edit-pencil { top: -1px; left: 3px; }
+.grid-folder .folder-delete-btn { top: 4px; right: 4px; }
 .grid-folder:hover .edit-pencil,
 .grid-folder:hover .folder-delete-btn { opacity: 0.85; }
 .grid-folder .edit-pencil:hover,
