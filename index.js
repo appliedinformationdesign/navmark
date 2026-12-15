@@ -3559,7 +3559,7 @@ async function renderSiblingNav(folder, parentFolder) {
      nav.style.justifyContent = 'center';
      nav.style.alignItems = 'center';
      nav.style.gap = '12px';
-     nav.style.margin = '8px 0 12px 0';
+     nav.style.margin = '4px 0 12px 0';
 
      // Helper to inline SVG (fallback to text)
      const loadSvgInto = async (el, path, fallback) => {

@@ -139,3 +139,40 @@ input.pill-input {
   border: none;
   margin-right: 0.8rem;   /* prevent style.css hover rule from jumping to 20px */
 }
+
+
+/* ══ COMPACT BREADCRUMB BAR (roadmap 9) ═════════════════════════════
+ *
+ * Tightens the top of the page:
+ *  - gap from search pills to the bar = gap from window top to the pills
+ *    (the stray <br> after #top-bar was removed; margin-top replaces it)
+ *  - smaller text (16px, still larger than the 14px pill text)
+ *  - less padding, so the bar is shorter (about 38px vs 51px) but still
+ *    taller than the 30px pills
+ *  - smaller gap below the bar to the sibling dots (the dots' own top
+ *    margin is set inline in index.js renderSiblingNav)
+ * Folder names stay about 30px tall, a comfortable drop target.
+ * ID selector so it beats #breadcrumb in style.css.
+ */
+
+#breadcrumb {
+  margin: 8px auto 8px auto;
+  min-height: 0;
+  padding: 3px 18px;
+  font-size: 1rem;
+}
+
+#breadcrumb .breadcrumb-link {
+  padding: 0.2em 0.65em;
+}
+
+#breadcrumb .breadcrumb-arrow {
+  font-size: 1.25rem;
+}
+
+#breadcrumb .breadcrumb-up,
+#breadcrumb .breadcrumb-up:hover {
+  width: 24px;
+  height: 24px;
+  margin-right: 0.6rem;
+}
