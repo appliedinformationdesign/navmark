@@ -1733,42 +1733,6 @@ async function renderFolderView(targetFolder, parentFolder = null) {
      const folderId = String(targetFolder?.id);
      if (!folderId) return;
 
-     // Re-rendering the folder already on screen (after a drop, delete, rename…)
-     // keeps the page where it was instead of jumping back to the top.
-     const scrollHold = String(currentFolderId) === folderId ? holdPageScroll() : null;
-     try {
-          await renderFolderViewInner(targetFolder, parentFolder, folderId);
-     } finally {
-          scrollHold?.release();
-     }
-}
-
-// Keep the page's scroll position across a re-render that empties and refills
-// the grids. While the grids are empty the page gets short and the browser
-// snaps the scroll to the top, so we pin the page's height until the new
-// content is in, then put the scroll back and unpin.
-let scrollHoldCount = 0;
-let scrollHoldPrevMinHeight = '';
-function holdPageScroll() {
-     const root = document.documentElement;
-     const x = window.scrollX;
-     const y = window.scrollY;
-     if (scrollHoldCount++ === 0) {
-          scrollHoldPrevMinHeight = root.style.minHeight;
-          root.style.minHeight = `${root.scrollHeight}px`;
-     }
-     let released = false;
-     return {
-          release() {
-               if (released) return;
-               released = true;
-               if (--scrollHoldCount === 0) root.style.minHeight = scrollHoldPrevMinHeight;
-               window.scrollTo(x, y); // the browser clamps if the page got shorter
-          },
-     };
-}
-
-async function renderFolderViewInner(targetFolder, parentFolder, folderId) {
      // Update globals *before* any logic that depends on them
      currentFolder = targetFolder;
      currentFolderId = folderId;
