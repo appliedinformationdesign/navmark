@@ -2447,7 +2447,7 @@ function bindDragAndDrop(card, b) {
           suppressHoverPreview = false;
           // ---------------------------------------
 
-          card.classList.remove('dragging', 'drag-over');
+          card.classList.remove('dragging', 'drag-over', 'drag-origin');
           currentDraggedBookmarkId = null;
           dropHandled = false;
           delete card.dataset.dragMode;
@@ -3215,6 +3215,35 @@ function startFolderRename(folderCard, folder) {
 // card or a single bookmark dragged within the grid (several selected
 // bookmarks, tabs and outside drags never use the gap line).
 let lastGridGap = null; // spot found by the latest grid dragover (null = none)
+
+// "Here's what you just moved": outline the moved bookmark or folder in its new
+// spot for 5 seconds (same color as the drop line), fading out at the end.
+// A new drag clears it at once.
+const MOVED_MARK_MS = 5000;
+const MOVED_FADE_MS = 700;
+let movedMarkTimers = [];
+function markMovedItem(id) {
+     clearMovedMark();
+     const g = document.getElementById('bookmark-grid');
+     const sel = `:scope > [data-bookmark-id="${CSS.escape(String(id))}"], :scope > .grid-folder[data-folder-id="${CSS.escape(String(id))}"]`;
+     const el = g?.querySelector(sel);
+     if (!el) return;
+     el.classList.add('moved-here');
+     movedMarkTimers.push(
+          setTimeout(() => el.classList.add('moved-here-out'), MOVED_MARK_MS - MOVED_FADE_MS),
+          setTimeout(clearMovedMark, MOVED_MARK_MS)
+     );
+}
+
+// Remove the "just moved" outline wherever it is.
+function clearMovedMark() {
+     movedMarkTimers.forEach(clearTimeout);
+     movedMarkTimers = [];
+     document
+          .querySelectorAll('.moved-here')
+          .forEach((el) => el.classList.remove('moved-here', 'moved-here-out'));
+}
+document.addEventListener('dragstart', clearMovedMark, true);
 function gridGapForDrag(e) {
      if (e.dataTransfer?.types?.includes('application/x-bookmark-ids')) return null;
      const movingId = currentDraggedFolderId || currentDraggedBookmarkId;
@@ -3255,6 +3284,7 @@ function bindGridGapDrops(gridEl) {
                const movingId = currentDraggedFolderId || currentDraggedBookmarkId;
                if (foldersInGrid()) await moveInGrid(movingId, gap.targetId, gap.where);
                else await reorderBookmarks(movingId, gap.targetId, gap.where);
+               markMovedItem(movingId);
           },
           true
      );
