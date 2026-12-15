@@ -176,3 +176,19 @@ input.pill-input {
   height: 24px;
   margin-right: 0.6rem;
 }
+
+/* ══ SEARCH PILL WIDTH ═══════════════════════════════════════════════
+ *
+ * The four dropdown pills (Bookmarks, Folders, Tabs, Recent) show a
+ * "Search bookmarks" style prompt while open. At the old 160px the
+ * longest one ("Search bookmarks") was clipped by a few pixels, so the
+ * pills are 6px wider. Font size is unchanged. Total cost 24px; the top
+ * bar still fits on one line at 1366px.
+ */
+#pro-tools .ctl #bookmark-search-input,
+#pro-tools .ctl #find-folders,
+#pro-tools .ctl #tab-switcher-bar,
+#pro-tools .ctl #tab-history-bar {
+  width: 166px;
+  max-width: 166px;
+}
