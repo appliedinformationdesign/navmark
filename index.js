@@ -2476,7 +2476,9 @@ function bindDragAndDrop(card, b) {
 
           dragAutoScroll.updatePointer(e); // <-- add this
 
-          card.classList.add('drag-over');
+          // Single bookmark or folder drags show the gap line instead; this
+          // highlight is left only for drags the line doesn't cover.
+          if (!lastGridGap) card.classList.add('drag-over');
      });
 
      // DRAG LEAVE
@@ -3212,6 +3214,7 @@ function startFolderRename(folderCard, folder) {
 // The "place between" spot for the current drag, or null. Only for a folder
 // card or a single bookmark dragged within the grid (several selected
 // bookmarks, tabs and outside drags never use the gap line).
+let lastGridGap = null; // spot found by the latest grid dragover (null = none)
 function gridGapForDrag(e) {
      if (e.dataTransfer?.types?.includes('application/x-bookmark-ids')) return null;
      const movingId = currentDraggedFolderId || currentDraggedBookmarkId;
@@ -3227,6 +3230,7 @@ function bindGridGapDrops(gridEl) {
           'dragover',
           (e) => {
                const gap = gridGapForDrag(e);
+               lastGridGap = gap;
                showGapLine(gap);
                if (gap) {
                     e.preventDefault();
@@ -3242,17 +3246,27 @@ function bindGridGapDrops(gridEl) {
           'drop',
           async (e) => {
                const gap = gridGapForDrag(e);
+               lastGridGap = null;
                showGapLine(null);
                if (!gap) return;
                e.preventDefault();
                e.stopPropagation();
+               if (gap.noop) return; // dropped right next to where it already is
                const movingId = currentDraggedFolderId || currentDraggedBookmarkId;
-               await moveInGrid(movingId, gap.targetId, gap.where);
+               if (foldersInGrid()) await moveInGrid(movingId, gap.targetId, gap.where);
+               else await reorderBookmarks(movingId, gap.targetId, gap.where);
           },
           true
      );
      // Hide the line however the drag ends (Esc, drop elsewhere).
-     document.addEventListener('dragend', () => showGapLine(null), true);
+     document.addEventListener(
+          'dragend',
+          () => {
+               lastGridGap = null;
+               showGapLine(null);
+          },
+          true
+     );
 }
 
 //DRAG AND DROP A FOLDER INTO A FOLDER
@@ -4219,7 +4233,9 @@ async function refreshBookmarkTreeAndRender(folderId = currentFolderId) {
 
 // --- BOOKMARK REORDERING ---
 // called from bindDragAndDrop - works cleanly - calls renderFolderView - bUG WATCH
-async function reorderBookmarks(draggedId, targetId) {
+// Move a bookmark in the current folder's grid and save the order.
+// where = 'at' (take target's place), 'before' or 'after' the target.
+async function reorderBookmarks(draggedId, targetId, where = 'at') {
      ////diagnostic
 
      suppressNextMovedRefresh = true; //for bookmark grid doubling
@@ -4233,7 +4249,7 @@ async function reorderBookmarks(draggedId, targetId) {
 
      // Folders in the grid: move among bookmarks AND folders, so folders stay put
      if (foldersInGrid()) {
-          await moveInGrid(draggedId, targetId, 'at');
+          await moveInGrid(draggedId, targetId, where);
           return;
      }
 
@@ -4257,7 +4273,11 @@ async function reorderBookmarks(draggedId, targetId) {
           }
 
           visibleIds.splice(oldIndex, 1);
-          visibleIds.splice(newIndex, 0, draggedId);
+          if (where === 'at') visibleIds.splice(newIndex, 0, draggedId);
+          else {
+               const t = visibleIds.indexOf(targetId);
+               visibleIds.splice(where === 'after' ? t + 1 : t, 0, draggedId);
+          }
 
           const folderIds = currentFolder.folders.map((f) => f.id);
           const newOrder = [...visibleIds, ...folderIds];

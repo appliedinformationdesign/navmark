@@ -224,8 +224,8 @@ export function dropZone(card, clientX) {
 // ---------------------------------------------------------------------------
 // "Place between" gap line
 // The space between two grid items is ONE drop spot, whatever side of it the
-// pointer is on: the empty gap itself plus the outer quarter of any folder
-// card next to it. One line is drawn, centered in that gap, and stays put
+// pointer is on: the empty gap itself, the outer quarter of any folder card
+// next to it, and the nearer half of any bookmark card next to it. One line is drawn, centered in that gap, and stays put
 // while the pointer crosses it. At the start or end of a row the line sits
 // just outside the first or last item.
 // ---------------------------------------------------------------------------
@@ -240,14 +240,15 @@ function itemId(el) {
 
 /**
  * Find the "place between" spot under the pointer, or null when the pointer is
- * on a bookmark card or the middle of a folder card (those mean "take its
- * place" and "drop inside"). movingId = the item being dragged; a spot that
- * would leave it where it already is counts as no spot.
- * Returns { targetId, where: 'before'|'after', x, top, bottom } in viewport px.
+ * on the middle of a folder card ("drop inside") or off the grid items.
+ * Over a bookmark card: left half = before it, right half = after it.
+ * movingId = the item being dragged. A spot that would leave it where it
+ * already is comes back with noop: true (draw nothing, drop does nothing).
+ * Returns { targetId, where: 'before'|'after', x, top, bottom, noop }.
  */
 export function findGridGap(clientX, clientY, movingId) {
      const g = grid();
-     if (!g || !foldersInGrid()) return null;
+     if (!g) return null;
      const items = [...g.querySelectorAll(ITEM_SELECTOR)].map((el) => ({ el, r: el.getBoundingClientRect() }));
      if (!items.length) return null;
      // Only for items already in this grid (not a folder dragged in from elsewhere).
@@ -278,8 +279,11 @@ export function findGridGap(clientX, clientY, movingId) {
      let next = null;
      const over = row.find((it) => clientX >= it.r.left && clientX <= it.r.right);
      if (over) {
-          if (!over.el.classList.contains('grid-folder')) return null; // bookmark: take its place
-          const zone = dropZone(over.el, clientX);
+          const zone = over.el.classList.contains('grid-folder')
+               ? dropZone(over.el, clientX)
+               : clientX < (over.r.left + over.r.right) / 2 // bookmark: halves
+                 ? 'before'
+                 : 'after';
           if (zone === 'inside') return null;
           const i = row.indexOf(over);
           prev = zone === 'after' ? over : row[i - 1] || null;
@@ -294,11 +298,11 @@ export function findGridGap(clientX, clientY, movingId) {
      const spot = prev
           ? { targetId: itemId(prev.el), where: 'after' }
           : { targetId: itemId(next.el), where: 'before' };
-     if (movingId && wouldNotMove(g, String(movingId), spot)) return null;
+     const noop = !!movingId && wouldNotMove(g, String(movingId), spot);
 
      const x = prev && next ? (prev.r.right + next.r.left) / 2 : prev ? prev.r.right + margin : next.r.left - margin;
      const ref = (prev || next).r;
-     return { ...spot, x, top: ref.top + ref.height * 0.1, bottom: ref.bottom - ref.height * 0.1 };
+     return { ...spot, noop, x, top: ref.top + ref.height * 0.1, bottom: ref.bottom - ref.height * 0.1 };
 }
 
 /** True when dropping movingId at spot would leave it where it already is. */
@@ -310,9 +314,9 @@ function wouldNotMove(g, movingId, spot) {
      return spot.targetId === movingId || (spot.where === 'after' ? t + 1 === from : t - 1 === from);
 }
 
-/** Draw the single gap line at a spot from findGridGap, or hide it (null). */
+/** Draw the single gap line at a spot from findGridGap, or hide it (null or no-op). */
 export function showGapLine(gap) {
-     if (!gap) {
+     if (!gap || gap.noop) {
           if (gapLine) gapLine.hidden = true;
           return;
      }
