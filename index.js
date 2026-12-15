@@ -5971,6 +5971,7 @@ function debounce(fn, ms = 120) {
 }
 
 /* find bookmarks with paged dropdown rendering */
+// Wires the Bookmarks pill: "Bookmarks(n)" when closed, "Search bookmarks" prompt when open.
 async function findBookmarks() {
      const bookmarkInput = document.getElementById('bookmark-search-input');
      const bookmarkDropdown = document.getElementById('bookmark-search-dropdown');
@@ -6412,7 +6413,7 @@ async function findBookmarks() {
 
      const totalBookmarks = countBookmarks(window.bookmarksTree);
      const CLOSED_PH = `Bookmarks(${totalBookmarks})`;
-     const OPEN_PH = `Type to search…`; // or '' if you want it blank
+     const OPEN_PH = 'Search bookmarks'; // shown while the dropdown is open
 
      bookmarkInput.placeholder = CLOSED_PH;
 
@@ -7010,6 +7011,7 @@ let __tabsCaptureBound = false;
 //-------------------------------------------------------------------------
 // === find open tabs find tabs
 //-------------------------------------------------------------------------
+// Wires the Tabs pill and dropdown: "Tabs(n)" label, "Search tabs" prompt, bulk close buttons.
 async function findTabs() {
      let bulkActionInProgress = false;
 
@@ -7420,7 +7422,7 @@ async function findTabs() {
 
      const thisWindowId = (await chrome.windows.getCurrent())?.id;
 
-     const tabsBody = ensureDropdownHeader(tabDropdown, 'Open Tabs', closeTabsHeader) || tabDropdown;
+     const tabsBody = ensureDropdownHeader(tabDropdown, 'Tabs', closeTabsHeader) || tabDropdown;
      const extras = tabDropdown.__dropdownExtras;
 
      log('[tabs] extras?', !!extras, 'tabsWired?', extras?.dataset?.tabsWired);
@@ -7475,7 +7477,7 @@ async function findTabs() {
      const tabsContainer = document.getElementById('find-tabs-container');
 
      const CLOSED_PH = ''; // closed: no placeholder
-     const OPEN_PH = 'Type to search…'; // open: coaching hint
+     const OPEN_PH = 'Search tabs'; // open: coaching hint
 
      function setTabsPillOpen(isOpen) {
           if (tabsContainer) {
@@ -7560,7 +7562,7 @@ async function findTabs() {
 
           const tabsContainer = document.getElementById('find-tabs-container');
           if (tabsContainer) {
-               tabsContainer.dataset.label = `Open Tabs(${tabs.length})`;
+               tabsContainer.dataset.label = `Tabs(${tabs.length})`;
           }
      };
 
@@ -8010,6 +8012,7 @@ function groupRecentRowsBySite(pages, expanded) {
 //----------------------------------------------------------------
 //"History" is now called "Recent" for users - findHistory
 //----------------------------------------------------------------
+// Wires the Recent pill and dropdown: Sites/Pages views, "Search recent" prompt when open.
 async function findHistorySearch() {
      let historyDropdownOpen = false;
      let lastSnapshotAt = 0;
@@ -8023,7 +8026,7 @@ async function findHistorySearch() {
      const CLOSED_LABEL = RECENT_LABEL;
      const OPEN_LABEL = '';
      const CLOSED_PH = '';
-     const OPEN_PH = 'Type to search…';
+     const OPEN_PH = 'Search recent'; // shown while the dropdown is open
 
      function applyHistoryPillState(isOpen) {
           if (historyContainer) {
@@ -8061,7 +8064,9 @@ async function findHistorySearch() {
           applyHistoryPillState(true);
      }
 
-     function closeHistoryDropdown({ clearQuery = false } = {}) {
+     // Closes the Recent dropdown and puts the "Recent" label back. Always clears the typed
+     // search too: the closed pill draws "Recent" over the input, so leftover text would overlap it.
+     function closeHistoryDropdown({ clearQuery = true } = {}) {
           if (!historyDropdownOpen) return;
 
           panel.style.display = 'none';
@@ -8885,7 +8890,7 @@ async function findHistorySearch() {
           const CLOSED_LABEL = 'Recent'; // shown via ::before
           const OPEN_LABEL = ''; // hide label when open
           const CLOSED_PH = ''; // nothing when closed PH=PLACEHOLDER
-          const OPEN_PH = 'Type to search…'; // coaching hint when open
+          const OPEN_PH = 'Search recent'; // coaching hint when open
 
           if (historyContainer) {
                historyContainer.dataset.label = RECENT_LABEL; //start value
@@ -8984,6 +8989,7 @@ document.addEventListener(
 //----------------------------------------------------------------
 //(global scope)
 
+// Sets the folder count on the Folders pill/button at startup, e.g. "Folders(12)".
 async function updateFindFoldersButtonCount() {
      const btn = document.getElementById('find-folders-btn');
      if (!btn) return;
@@ -9000,7 +9006,7 @@ async function updateFindFoldersButtonCount() {
      const count = Math.max(0, all.length - 1); // exclude Top
      // const count = all.length;                // include Top
 
-     btn.textContent = `Folders (${count})`;
+     btn.textContent = `Folders(${count})`;
 }
 
 function getFaviconUrl(urlString) {
@@ -9937,16 +9943,17 @@ async function countAllFolders() {
      return Math.max(0, countFoldersNode(root) - 1); // exclude synthetic root
 }
 
+// Sets the Folders pill label to the total folder count, e.g. "Folders(12)".
 async function updateFolderCountUI() {
      const total = await countAllFolders();
 
      // If we have an input, set its placeholder
      const input = document.getElementById('find-folders');
-     if (input) input.placeholder = `Folders (${total})`;
+     if (input) input.placeholder = `Folders(${total})`;
 
      // If we also have a button, set its text (harmless if absent)
      const btn = document.getElementById('find-folders-btn');
-     if (btn) btn.textContent = `Find Folders (${total})`;
+     if (btn) btn.textContent = `Find Folders(${total})`;
 }
 
 // run on load and keep in sync with tree changes
@@ -9975,12 +9982,13 @@ chrome.storage.onChanged.addListener((changes, areaName) => {
 //----------------------------------------------------------------
 // --- FOLDER SEARCH DROPDOWN LOGIC find folders ---
 //----------------------------------------------------------------
+// Wires the Folders pill: "Folders(n)" when closed, "Search folders" prompt when open.
 async function findFolders() {
      const folderInput = document.getElementById('find-folders');
      const folderDropdown = document.getElementById('folder-search-dropdown');
      if (!folderInput || !folderDropdown) return;
 
-     const OPEN_PH = 'Type to search…';
+     const OPEN_PH = 'Search folders'; // shown while the dropdown is open
      let savedClosedPH = /** @type {HTMLInputElement} */ (folderInput).placeholder || 'Folders';
 
      // one-time wiring guard
