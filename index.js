@@ -3316,8 +3316,10 @@ async function handleBookmarkDropOnFolder(bookmarkId, targetFolderId) {
      }
 }
 
+// Move a folder (dragged in the grid or folder row) into another folder,
+// refusing a move into itself or its own subfolders, then redraw the current folder.
 async function changeFolderLocation(draggedFolderId, targetFolderId) {
-     if (isDescendant(targetFolderId, draggedFolderId, bookmarkMap)) {
+     if (await isSameOrInsideFolder(targetFolderId, draggedFolderId)) {
           alert('❌ Cannot move a folder into one of its subfolders.');
           return;
      }
@@ -4182,12 +4184,19 @@ async function reorderBookmarks(draggedId, targetId) {
      }
 }
 
-//for folder drag and drop - called once, works
-function isDescendant(possibleDescendantId, targetFolderId, folderMap) {
-     let parent = folderMap.get(targetFolderId);
-     while (parent && parent.parentId && parent.parentId !== '0') {
-          if (parent.parentId === possibleDescendantId) return true;
-          parent = folderMap.get(parent.parentId);
+// True if folderId is ancestorId itself or anywhere inside it. Walks up from
+// folderId using Chrome's live bookmark data, so it is never out of date after a move.
+async function isSameOrInsideFolder(folderId, ancestorId) {
+     let id = String(folderId);
+     const target = String(ancestorId);
+     while (id && id !== '0') {
+          if (id === target) return true;
+          try {
+               const [node] = await chrome.bookmarks.get(id);
+               id = node?.parentId ? String(node.parentId) : '';
+          } catch {
+               return false; // folder no longer exists
+          }
      }
      return false;
 }
