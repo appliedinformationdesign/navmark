@@ -307,19 +307,19 @@ To be decided together. Facts that bear on it:
 - 3 is the largest and riskiest change; doing 1 first means folder cards in the grid can be sized once.
 - Each feature becomes its own thread and pull request, tested in the Navmark Test profile before merging.
 
-**Proposed order (Dec 13, pending Miles's OK).** Each feature is its own pull request, but they're grouped into releases so users get a few visible improvements at a time.
+**Order (agreed Dec 14; all in 3.0 per Miles, Dec 15).** Each feature is its own pull request. 3.0 has not shipped to the stores yet, so all of these go into the 3.0 release.
 
 | Order | Feature | Target release | Notes |
 | --- | --- | --- | --- |
-| 1 | Dropdown bug (second dropdown opens behind the first) | 3.1 | Can't be reproduced now; review the shared open/close code and add a firm "close any open dropdown first" rule anyway |
-| 2 | 5. Settings overlay with live preview | 3.1 | Build first so features 1, 4, 9 and 10 add their settings once, directly in the overlay, and can be tested live |
-| 3 | 8. One-click Close Unpinned Tabs | 3.1 | Small, daily value |
-| 4 | 1. Icon sizes | 3.1 | Sets up the sizing variables that folder cards in the grid will reuse |
-| 5 | 9. Header size adjustments | 3.1 | Same CSS pattern as icon sizes; do right after |
-| 6 | 2 and 6. Folder list on left-click, with animation | 3.2 | Builds on the dropdown fix |
-| 7 | 3 and 4. Folders in the grid, placement setting, folder design | 3.3 | Largest change; benefits from sizes and the folder list already working |
+| 1 | Dropdown bug (second dropdown opens behind the first) | 3.0 | Can't be reproduced now; review the shared open/close code and add a firm "close any open dropdown first" rule anyway |
+| 2 | 5. Settings overlay with live preview | 3.0 | Build first so features 1, 4, 9 and 10 add their settings once, directly in the overlay, and can be tested live |
+| 3 | 8. One-click Close Unpinned Tabs | 3.0 | Small, daily value |
+| 4 | 1. Icon sizes | 3.0 | Sets up the sizing variables that folder cards in the grid will reuse |
+| 5 | 9. Header size adjustments | 3.0 | Same CSS pattern as icon sizes; do right after |
+| 6 | 2 and 6. Folder list on left-click, with animation | 3.0 | Builds on the dropdown fix |
+| 7 | 3 and 4. Folders in the grid, placement setting, folder design | 3.0 | Largest change; benefits from sizes and the folder list already working |
 | Any time | 7. Settings links and tip jar | When the repo goes public | Mostly setup outside the code |
-| Any time | 10. Custom search engines | 3.2 or later | Independent |
+| Any time | 10. Custom search engines | 3.0 | Independent |
 
 ## Backlog
 
