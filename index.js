@@ -2642,7 +2642,8 @@ function shortTitle(title, url = '', max = 200) {
      return t;
 }
 
-//hovercard build preview
+// Build and show the bookmark hover pop-up: title, URL, Bookmark Manager button,
+// one line of usage tips, and a button to hide the pop-up for good.
 function buildPreview(b, anchorEl) {
      if (hideHovercard) return; //notice user pref for hide
      if (suppressHoverPreview) return; //stop hovercard on manage bookmarks open
@@ -2666,21 +2667,13 @@ function buildPreview(b, anchorEl) {
   Open in Bookmark Manager   
 </div>
 
-<div class="bm-hovercard__hint">
-  Quick edit: click ✎ or right-click bookmark  
-</div>
-
-<div class="bm-hovercard__chips" aria-hidden="true">
-  <div class="bm-chip">
-  Multi-select bookmarks: Ctrl/Cmd-click
-  </div>
-  <div class="bm-chip">
-  Move: drag bookmarks or folders
-  </div>
+<div class="bm-hovercard__tips" aria-hidden="true">
+  <div>Right-click to edit · Drag to move</div>
+  <div>Ctrl/Cmd-click to select</div>
 </div>
 
 <div class="bm-hovercard__dismiss" role="button" tabindex="0">
-  Hide this pop-up (unhide in Help → Settings)
+  Hide pop-up (undo in Help → Settings)
 </div>
 
 `;
