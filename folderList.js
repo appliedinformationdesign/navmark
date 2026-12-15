@@ -11,10 +11,6 @@
 //   "Open folder" (top row)  → goes to this folder's page
 //   ▲ ▼ ⏎                    → move and open from the keyboard
 //
-// The list grows out of its folder card when it opens (about 180 ms) and
-// shrinks back faster when it closes (about 110 ms). No animation for users
-// whose system asks for reduced motion.
-//
 // Bookmarks are listed in the user's saved Navmark order, then subfolders A to Z,
 // which is the same order the folder's own page shows them in.
 //
@@ -29,57 +25,6 @@ let anchorCard = null;
 let openFolderId = null;
 let selected = -1;
 let openToken = 0;
-let closingAnim = null;
-
-// ----- open / close animation -----
-const OPEN_MS = 180;
-const CLOSE_MS = 110;
-const reduceMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)');
-
-function motionAllowed() {
-     return !reduceMotion?.matches && typeof panel?.animate === 'function';
-}
-
-function animateOpen() {
-     if (!motionAllowed()) return;
-     panel.animate(
-          [
-               { opacity: 0, transform: 'scale(0.85)' },
-               { opacity: 1, transform: 'scale(1)' },
-          ],
-          { duration: OPEN_MS, easing: 'cubic-bezier(0.2, 0.7, 0.2, 1)' }
-     );
-}
-
-/** Shrink back toward the card, then hide. Hides at once if motion is off. */
-function animateCloseThenHide() {
-     const hide = () => {
-          closingAnim = null;
-          // Only hide if nothing reopened the list meanwhile.
-          if (!openFolderId) panel.style.display = 'none';
-     };
-     if (!motionAllowed()) {
-          hide();
-          return;
-     }
-     panel.style.pointerEvents = 'none'; // a closing list takes no clicks
-     closingAnim = panel.animate(
-          [
-               { opacity: 1, transform: 'scale(1)' },
-               { opacity: 0, transform: 'scale(0.92)' },
-          ],
-          { duration: CLOSE_MS, easing: 'ease-in' }
-     );
-     closingAnim.onfinish = hide;
-     closingAnim.oncancel = () => {
-          closingAnim = null;
-     };
-}
-
-function stopAnimations() {
-     panel?.getAnimations?.().forEach((a) => a.cancel());
-     closingAnim = null;
-}
 
 /**
  * @param {Object} d
@@ -110,12 +55,12 @@ export function toggleFolderList(card, folder) {
 export function closeFolderList() {
      if (!panel || !openFolderId) return;
      openToken++; // cancel any list still loading
+     panel.style.display = 'none';
      anchorCard?.classList.remove('folder-list-open');
      anchorCard = null;
      openFolderId = null;
      selected = -1;
      removeGlobalClosers();
-     animateCloseThenHide();
 }
 
 async function openFolderList(card, folder) {
@@ -124,8 +69,6 @@ async function openFolderList(card, folder) {
      if (openFolderId) closeFolderList();
 
      ensurePanel();
-     stopAnimations(); // a list that is still shrinking away stops at once
-     panel.style.pointerEvents = '';
      const token = ++openToken;
 
      anchorCard = card;
@@ -151,7 +94,6 @@ async function openFolderList(card, folder) {
 
      panel.style.display = 'flex';
      position();
-     animateOpen();
      addGlobalClosers();
 
      const { bookmarks, folders } = await loadContents(openFolderId);
@@ -344,11 +286,6 @@ function position() {
      const width = panel.offsetWidth || 416;
      const left = Math.max(margin, Math.min(r.left, vw - width - margin));
      panel.style.left = `${left}px`;
-
-     // Grow from the card: horizontally from the card's middle, vertically
-     // from the edge that touches the card.
-     const originX = Math.max(0, Math.min(width, r.left + r.width / 2 - left));
-     panel.style.transformOrigin = `${originX}px ${placeAbove ? '100%' : '0'}`;
 
      if (placeAbove) {
           panel.style.top = '';
