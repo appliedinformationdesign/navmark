@@ -15,6 +15,7 @@ import { dlog } from './utils/logger.js';
 
 // ---------- keys and limits ----------
 const KEY_HIDE_CLOCK = 'hideClock';
+const KEY_HIDE_FOLDER_DOTS = 'hideFolderDots';
 const KEY_HIDE_HOVERCARD = 'opt.hideHovercard';
 const MAX_BG_IMAGE_BYTES = 2 * 1024 * 1024; // 2 MB
 
@@ -107,6 +108,12 @@ const FORM_HTML = `
   <div class="form-row checkbox">
     <label>
       <input type="checkbox" id="opt-show-clock">Show Date/Time Clock - uncheck to hide.
+    </label>
+  </div>
+
+  <div class="form-row checkbox">
+    <label>
+      <input type="checkbox" id="opt-show-folder-dots">Show neighbor-folder dots (dots and arrows to step between folders at the same level) - uncheck to hide.
     </label>
   </div>
 
@@ -389,6 +396,14 @@ export function renderSettingsForm(container) {
           defaultValue: false,
           invert: true,
           message: 'HIDE_CLOCK_CHANGED',
+     });
+     setupCheckbox(root, {
+          id: 'opt-show-folder-dots',
+          area: 'sync',
+          key: KEY_HIDE_FOLDER_DOTS,
+          defaultValue: false,
+          invert: true,
+          message: 'HIDE_FOLDER_DOTS_CHANGED',
      });
      setupCheckbox(root, {
           id: 'opt-show-hoverhint',
