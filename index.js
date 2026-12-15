@@ -8064,7 +8064,9 @@ async function findHistorySearch() {
           applyHistoryPillState(true);
      }
 
-     function closeHistoryDropdown({ clearQuery = false } = {}) {
+     // Closes the Recent dropdown and puts the "Recent" label back. Always clears the typed
+     // search too: the closed pill draws "Recent" over the input, so leftover text would overlap it.
+     function closeHistoryDropdown({ clearQuery = true } = {}) {
           if (!historyDropdownOpen) return;
 
           panel.style.display = 'none';
