@@ -650,6 +650,48 @@ function onDragEnd(e) {
      window.addEventListener('blur', () => dragAutoScroll.stop(), true);
 })();
 
+// ---------------------------------------------------------------------------
+// Let a drag finish before the grid is redrawn.
+// A drop used to redraw the grid right away, removing the card being dragged
+// while Chrome was still finishing the drag. Chrome then never sends that card
+// its "dragend", and twice (Dec 15) Chrome's drag images stopped working on
+// every page until a restart. Redraws now wait for dragend (or 500 ms at most).
+// ---------------------------------------------------------------------------
+let pageDragActive = false;
+let dragEndWaiters = [];
+
+(function bindDragFinishTracking() {
+     document.addEventListener('dragstart', () => (pageDragActive = true), true);
+     document.addEventListener(
+          'dragend',
+          () => {
+               pageDragActive = false;
+               const waiters = dragEndWaiters;
+               dragEndWaiters = [];
+               waiters.forEach((done) => done());
+          },
+          true
+     );
+})();
+
+// Resolves once no drag started on this page is still in progress (dragend has
+// fired), or after maxMs if dragend never comes. Call before removing cards.
+function dragSettled(maxMs = 500) {
+     if (!pageDragActive) return Promise.resolve();
+     return new Promise((resolve) => {
+          const timer = setTimeout(() => {
+               pageDragActive = false; // dragend was lost; don't make later redraws wait
+               dragEndWaiters = dragEndWaiters.filter((d) => d !== done);
+               resolve();
+          }, maxMs);
+          function done() {
+               clearTimeout(timer);
+               resolve();
+          }
+          dragEndWaiters.push(done);
+     });
+}
+
 //----------------------------------------------------
 //--END BOOKMARK DRAG SCROLLING
 //----------------------------------------------------
@@ -703,6 +745,7 @@ const tileById = (id) => gridEl()?.querySelector(`[data-bmid="${CSS.escape(Strin
 // Re-lay the bookmark grid in a new order (after a drag to reorder), reusing the
 // cards already on screen. Holds the page's scroll position while it works.
 async function reflowGridFromOrder(folderId, orderOpt) {
+     await dragSettled(); // never pull the dragged card out mid-drag
      const scrollHold = holdPageScroll();
      try {
           await reflowGridFromOrderInner(folderId, orderOpt);
@@ -1750,6 +1793,7 @@ async function renderFolderView(targetFolder, parentFolder = null) {
      // Resolve the folder we're actually rendering
      const folderId = String(targetFolder?.id);
      if (!folderId) return;
+     await dragSettled(); // never pull the dragged card out mid-drag
 
      // Re-rendering the folder already on screen (after a drop, delete, rename…)
      // keeps the page where it was instead of jumping back to the top.
@@ -3349,6 +3393,7 @@ async function handleBookmarkDropOnFolder(bookmarkId, targetFolderId) {
 
           // --- 4) Let the fade be visible, then remove old card if still present ---
           await new Promise((r) => setTimeout(r, BOOKMARK_FADE_MS));
+          await dragSettled(); // the card may be the one still being dragged
           card?.remove();
 
           // --- 5) Refresh the CURRENT view (so counts/UI are correct) ---
