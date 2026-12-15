@@ -8987,6 +8987,7 @@ document.addEventListener(
 //----------------------------------------------------------------
 //(global scope)
 
+// Sets the folder count on the Folders pill/button at startup, e.g. "Folders(12)".
 async function updateFindFoldersButtonCount() {
      const btn = document.getElementById('find-folders-btn');
      if (!btn) return;
@@ -9003,7 +9004,7 @@ async function updateFindFoldersButtonCount() {
      const count = Math.max(0, all.length - 1); // exclude Top
      // const count = all.length;                // include Top
 
-     btn.textContent = `Folders (${count})`;
+     btn.textContent = `Folders(${count})`;
 }
 
 function getFaviconUrl(urlString) {
@@ -9940,16 +9941,17 @@ async function countAllFolders() {
      return Math.max(0, countFoldersNode(root) - 1); // exclude synthetic root
 }
 
+// Sets the Folders pill label to the total folder count, e.g. "Folders(12)".
 async function updateFolderCountUI() {
      const total = await countAllFolders();
 
      // If we have an input, set its placeholder
      const input = document.getElementById('find-folders');
-     if (input) input.placeholder = `Folders (${total})`;
+     if (input) input.placeholder = `Folders(${total})`;
 
      // If we also have a button, set its text (harmless if absent)
      const btn = document.getElementById('find-folders-btn');
-     if (btn) btn.textContent = `Find Folders (${total})`;
+     if (btn) btn.textContent = `Find Folders(${total})`;
 }
 
 // run on load and keep in sync with tree changes
