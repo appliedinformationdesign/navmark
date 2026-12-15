@@ -13,7 +13,7 @@
   --gf-radius: 10px;
   --gf-fill: #e3eefc;          /* light blue tint */
   --gf-fill-hover: #d4e5fb;
-  --gf-line: #1f3f6b;           /* dark navy: gives the light folders a clear container edge */
+  --gf-line: #000000;           /* black: a container edge that shows on any light background */
   --gf-line-hover: #1976d2;
   --gf-text: #1a1a1a;
   --gf-drop: #1976d2;          /* "place here" bar and "drop inside" ring */
