@@ -206,7 +206,7 @@ When a left-click on a folder icon opens its list (feature 2), the list opens wi
 | Staggered items | List appears, then entries slide in one after another | Playful; can feel slow on long folders |
 | Fade and lift | Fades in while rising a few pixels | Subtle, matches current Navmark style |
 
-**Suggestion.** Grow from the folder, around 150 to 200 ms, optionally with a light stagger on the first several items. Closing should be quicker than opening. Respect the reduced-motion setting.
+**Decided (Dec 15).** Grow from the folder, about 100 to 200 ms. No stagger on the list items. Closing is quicker than opening. Respect the reduced-motion setting (no animation for those users).
 
 **Feasibility.** Small, once feature 2 exists. Best built as part of feature 2 or right after it. Earlier idea worth keeping alongside: a subtle hover animation on folder icons.
 
