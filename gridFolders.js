@@ -221,6 +221,112 @@ export function dropZone(card, clientX) {
      return 'inside';
 }
 
+// ---------------------------------------------------------------------------
+// "Place between" gap line
+// The space between two grid items is ONE drop spot, whatever side of it the
+// pointer is on: the empty gap itself plus the outer quarter of any folder
+// card next to it. One line is drawn, centered in that gap, and stays put
+// while the pointer crosses it. At the start or end of a row the line sits
+// just outside the first or last item.
+// ---------------------------------------------------------------------------
+
+const ITEM_SELECTOR = ':scope > .bookmark-card[data-bookmark-id], :scope > .grid-folder[data-folder-id]';
+let gapLine = null;
+
+/** Id of a grid item element (bookmark or folder). */
+function itemId(el) {
+     return String(el.dataset.bookmarkId || el.dataset.folderId);
+}
+
+/**
+ * Find the "place between" spot under the pointer, or null when the pointer is
+ * on a bookmark card or the middle of a folder card (those mean "take its
+ * place" and "drop inside"). movingId = the item being dragged; a spot that
+ * would leave it where it already is counts as no spot.
+ * Returns { targetId, where: 'before'|'after', x, top, bottom } in viewport px.
+ */
+export function findGridGap(clientX, clientY, movingId) {
+     const g = grid();
+     if (!g || !foldersInGrid()) return null;
+     const items = [...g.querySelectorAll(ITEM_SELECTOR)].map((el) => ({ el, r: el.getBoundingClientRect() }));
+     if (!items.length) return null;
+     // Only for items already in this grid (not a folder dragged in from elsewhere).
+     if (movingId && !items.some((it) => itemId(it.el) === String(movingId))) return null;
+
+     // The row under the pointer, or the nearest row when between rows.
+     const rowKey = (r) => Math.round(r.top);
+     const rows = new Map();
+     for (const it of items) {
+          const k = rowKey(it.r);
+          if (!rows.has(k)) rows.set(k, []);
+          rows.get(k).push(it);
+     }
+     let row = null;
+     let best = Infinity;
+     for (const list of rows.values()) {
+          const r = list[0].r;
+          const d = clientY < r.top ? r.top - clientY : clientY > r.bottom ? clientY - r.bottom : 0;
+          if (d < best) {
+               best = d;
+               row = list;
+          }
+     }
+     row.sort((a, b) => a.r.left - b.r.left);
+
+     // prev / next = the items on either side of the gap the pointer is in.
+     let prev = null;
+     let next = null;
+     const over = row.find((it) => clientX >= it.r.left && clientX <= it.r.right);
+     if (over) {
+          if (!over.el.classList.contains('grid-folder')) return null; // bookmark: take its place
+          const zone = dropZone(over.el, clientX);
+          if (zone === 'inside') return null;
+          const i = row.indexOf(over);
+          prev = zone === 'after' ? over : row[i - 1] || null;
+          next = zone === 'before' ? over : row[i + 1] || null;
+     } else {
+          prev = [...row].reverse().find((it) => it.r.right <= clientX) || null;
+          next = row.find((it) => it.r.left >= clientX) || null;
+     }
+     if (!prev && !next) return null;
+
+     const margin = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--card-margin')) || 4;
+     const spot = prev
+          ? { targetId: itemId(prev.el), where: 'after' }
+          : { targetId: itemId(next.el), where: 'before' };
+     if (movingId && wouldNotMove(g, String(movingId), spot)) return null;
+
+     const x = prev && next ? (prev.r.right + next.r.left) / 2 : prev ? prev.r.right + margin : next.r.left - margin;
+     const ref = (prev || next).r;
+     return { ...spot, x, top: ref.top + ref.height * 0.1, bottom: ref.bottom - ref.height * 0.1 };
+}
+
+/** True when dropping movingId at spot would leave it where it already is. */
+function wouldNotMove(g, movingId, spot) {
+     const ids = [...g.querySelectorAll(ITEM_SELECTOR)].map(itemId);
+     const from = ids.indexOf(movingId);
+     if (from < 0) return false;
+     const t = ids.indexOf(spot.targetId);
+     return spot.targetId === movingId || (spot.where === 'after' ? t + 1 === from : t - 1 === from);
+}
+
+/** Draw the single gap line at a spot from findGridGap, or hide it (null). */
+export function showGapLine(gap) {
+     if (!gap) {
+          if (gapLine) gapLine.hidden = true;
+          return;
+     }
+     if (!gapLine) {
+          gapLine = document.createElement('div');
+          gapLine.className = 'grid-gap-line';
+          document.body.appendChild(gapLine);
+     }
+     gapLine.hidden = false;
+     gapLine.style.left = `${gap.x - 2}px`;
+     gapLine.style.top = `${gap.top}px`;
+     gapLine.style.height = `${gap.bottom - gap.top}px`;
+}
+
 function sameList(a, b) {
      return Array.isArray(b) && a.length === b.length && a.every((v, i) => v === String(b[i]));
 }

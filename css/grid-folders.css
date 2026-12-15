@@ -187,19 +187,17 @@
 }
 .grid-folder.drag-over .gf-tab { border-bottom: none; margin-bottom: -2px; }
 
-/* "Place next to this folder": a bar on the left or right edge */
-.grid-folder.drop-before::before,
-.grid-folder.drop-after::after {
-  content: '';
-  position: absolute;
-  top: 10%;
-  bottom: 10%;
+/* "Place here": one bar centered in the gap between two grid items
+   (gridFolders.js showGapLine). Fixed to the viewport; never takes the pointer. */
+.grid-gap-line {
+  position: fixed;
+  z-index: 50;
   width: 4px;
   border-radius: 2px;
   background: var(--gf-drop);
+  pointer-events: none;
 }
-.grid-folder.drop-before::before { left: calc(-1 * var(--card-margin) - 2px); }
-.grid-folder.drop-after::after { right: calc(-1 * var(--card-margin) - 2px); }
+.grid-gap-line[hidden] { display: none; }
 
 .grid-folder.dragging { opacity: 0.4; }
 

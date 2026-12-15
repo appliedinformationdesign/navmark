@@ -21,6 +21,8 @@ import {
      arrangeGridFolders,
      moveInGrid,
      dropZone,
+     findGridGap,
+     showGapLine,
 } from './gridFolders.js';
 
 //-- global CONST DEFINITIONS HERE --
@@ -481,6 +483,7 @@ let justDropped = false; // ✅ Prevent double render after drop
 let addBookmarkModal = null; // --- Add Bookmark Modal Logic ---
 let initialLoadComplete = false; //prevent double bookmark grid load at start
 let currentDraggedBookmarkId = null; //setting global to fix doublebookmark grid
+let currentDraggedFolderId = null; // folder card being dragged (for the grid gap line)
 let dropHandled = false; //setting global to fix doublebookmark grid
 let renderInProgress = false; //NOT USED
 let renderTaskRunning = false; //slow down renderFolderview
@@ -3162,37 +3165,79 @@ function startFolderRename(folderCard, folder) {
      }
 }
 
+// The "place between" spot for the current drag, or null. Only for a folder
+// card or a single bookmark dragged within the grid (several selected
+// bookmarks, tabs and outside drags never use the gap line).
+function gridGapForDrag(e) {
+     if (e.dataTransfer?.types?.includes('application/x-bookmark-ids')) return null;
+     const movingId = currentDraggedFolderId || currentDraggedBookmarkId;
+     if (!movingId) return null;
+     return findGridGap(e.clientX, e.clientY, movingId);
+}
+
+// One gap line for the whole grid: listens in the capture phase, so it sees
+// the pointer over cards and over the empty space between them, and a drop
+// on a gap spot moves the item there before any card handles the drop.
+function bindGridGapDrops(gridEl) {
+     gridEl.addEventListener(
+          'dragover',
+          (e) => {
+               const gap = gridGapForDrag(e);
+               showGapLine(gap);
+               if (gap) {
+                    e.preventDefault();
+                    gridEl.querySelectorAll('.drag-over').forEach((el) => el.classList.remove('drag-over'));
+               }
+          },
+          true
+     );
+     gridEl.addEventListener('dragleave', (e) => {
+          if (!gridEl.contains(e.relatedTarget)) showGapLine(null);
+     });
+     gridEl.addEventListener(
+          'drop',
+          async (e) => {
+               const gap = gridGapForDrag(e);
+               showGapLine(null);
+               if (!gap) return;
+               e.preventDefault();
+               e.stopPropagation();
+               const movingId = currentDraggedFolderId || currentDraggedBookmarkId;
+               await moveInGrid(movingId, gap.targetId, gap.where);
+          },
+          true
+     );
+     // Hide the line however the drag ends (Esc, drop elsewhere).
+     document.addEventListener('dragend', () => showGapLine(null), true);
+}
+
 //DRAG AND DROP A FOLDER INTO A FOLDER
 async function bindFolderDragAndDrop(folderCard, folder) {
      folderCard.addEventListener('dragstart', (e) => {
           e.stopPropagation();
           e.dataTransfer.effectAllowed = 'move';
           e.dataTransfer.setData('application/x-folder-id', folder.id);
+          currentDraggedFolderId = String(folder.id);
 
           folderCard.classList.add('dragging');
      });
 
      folderCard.addEventListener('dragend', (e) => {
           e.stopPropagation();
+          currentDraggedFolderId = null;
           folderCard.classList.remove('dragging');
      });
 
      // Folder cards in the bookmark grid: the middle of the card means "drop
-     // inside", the left or right quarter means "place next to it".
+     // inside". The left or right quarter belongs to the gap next to the card,
+     // which the grid's gap line handles (bindGridGapDrops).
      const inGrid = () => !!folderCard.closest('#bookmark-grid');
-     const clearDropMarks = () =>
-          folderCard.classList.remove('drag-over', 'drop-before', 'drop-after');
+     const clearDropMarks = () => folderCard.classList.remove('drag-over');
 
      folderCard.addEventListener('dragover', (e) => {
           e.preventDefault();
-          if (!inGrid()) {
-               folderCard.classList.add('drag-over');
-               return;
-          }
-          const zone = dropZone(folderCard, e.clientX);
-          folderCard.classList.toggle('drag-over', zone === 'inside');
-          folderCard.classList.toggle('drop-before', zone === 'before');
-          folderCard.classList.toggle('drop-after', zone === 'after');
+          const inside = !inGrid() || dropZone(folderCard, e.clientX) === 'inside';
+          folderCard.classList.toggle('drag-over', inside);
      });
 
      folderCard.addEventListener('dragleave', (e) => {
@@ -3206,17 +3251,11 @@ async function bindFolderDragAndDrop(folderCard, folder) {
           e.stopPropagation();
           clearDropMarks();
 
-          // Edge of a grid folder: reorder instead of dropping inside.
+          // Edge of a grid folder with no gap spot (e.g. dragging a folder in
+          // from outside the grid): do nothing rather than drop inside.
           // (Several selected bookmarks always go inside.)
           if (inGrid() && !e.dataTransfer.getData('application/x-bookmark-ids')) {
-               const zone = dropZone(folderCard, e.clientX);
-               if (zone !== 'inside') {
-                    const movingId =
-                         e.dataTransfer.getData('application/x-folder-id') ||
-                         e.dataTransfer.getData('text/plain');
-                    if (movingId) await moveInGrid(movingId, folder.id, zone);
-                    return;
-               }
+               if (dropZone(folderCard, e.clientX) !== 'inside') return;
           }
 
           const idsJson = e.dataTransfer.getData('application/x-bookmark-ids'); //add this
@@ -10923,6 +10962,7 @@ async function onReady() {
           bookmarkGrid.addEventListener('dragleave', () => {
                bookmarkGrid.classList.remove('drag-over');
           });
+          bindGridGapDrops(bookmarkGrid);
      }
 
      const legacyBackButton = document.getElementById('back-button');
