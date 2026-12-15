@@ -2668,7 +2668,8 @@ function buildPreview(b, anchorEl) {
 </div>
 
 <div class="bm-hovercard__tips" aria-hidden="true">
-  <span>Right-click to edit</span> · <span>Ctrl/Cmd-click to select</span> · <span>Drag to move</span>
+  <div>Right-click to edit · Drag to move</div>
+  <div>Ctrl/Cmd-click to select</div>
 </div>
 
 <div class="bm-hovercard__dismiss" role="button" tabindex="0">

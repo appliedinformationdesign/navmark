@@ -6586,7 +6586,7 @@ body.dark .keycap {
 
 /* Title + URL */
 .bm-hovercard__title{
-  font-size: var(--fs-2xl);
+  font-size: var(--fs-xl); /* 20px */
   font-weight: 700;
   line-height: 1.2;
   margin: 0 0 6px;
@@ -6599,14 +6599,14 @@ body.dark .keycap {
 
  
 .bm-hovercard__url{
-  font-size: var(--fs-2xl, 12px);
+  font-size: var(--fs-md); /* 16px: small enough for 3 lines */
   opacity: 1.0;
   line-height: 1.25;
   margin: 0 0 10px;
 
-  /* 2-line clamp */
+  /* up to 3 lines, then … (shorter URLs use only the lines they need) */
   display: -webkit-box;
-  -webkit-line-clamp: 2;
+  -webkit-line-clamp: 3;
   -webkit-box-orient: vertical;
   overflow: hidden;
 
@@ -6664,7 +6664,7 @@ body.dark .keycap {
   outline-offset: 2px;
 }
 
-/* Tips line: one quiet line of how-tos (wraps to 2 lines between phrases) */
+/* Tips: two short, quiet lines of how-tos */
 .bm-hovercard__tips{
   margin: 8px 0 0;
   font-size: 0.6875rem; /* 11px, 2px below the old hint text */
@@ -6674,8 +6674,8 @@ body.dark .keycap {
   user-select: none;
 }
 
-.bm-hovercard__tips span{
-  white-space: nowrap; /* break only between tips, never inside one */
+.bm-hovercard__tips div{
+  white-space: nowrap; /* each tip line stays whole */
 }
 
 /* Optional: compact on very short viewports (high zoom / small screens) */
