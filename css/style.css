@@ -647,39 +647,6 @@ border-radius: 25px;
 }
 
 
-/* Modal variant of the folder card for the add folder modal */
-.folder-card--modal {
-  width: 180px;          /* larger than grid cards */
-  min-height: 180px;     /* let content breathe */
-  height: auto;          /* allow natural height */
-  padding: 12px;         /* some inner padding */
-}
-
-/* Don’t zoom the modal card on hover */
-.folder-card--modal:hover {
-  transform: none;
-  background-color: var(--color-folder); /* keep base color */
-}
-
-/* Keep the header tidy inside the modal */
-.folder-card--modal .folder-card-header {
-  top: 8px;
-  padding: 0 6px;
-}
-
-/* Make the edit input stretch nicely inside the modal card */
-.folder-card--modal .folder-title-edit {
-  width: 90%;
-  max-width: 100%;
-}
-
-/* optional: center the actions row under the title */
-.folder-card--modal .folder-actions {
-  justify-content: center;
-}
-
-
-
 .bookmark-card {
   display: flex;
   flex-direction: column;
@@ -4538,23 +4505,6 @@ background-color: var(--background-color-alt);
 #confirm-modal { display: none !important; }
 
 /*end Main Bookmark Modal styles */
-/* Make the host a full-viewport grid and force centering */
-#add-folder-modal {
-  position: fixed;
-  top: 0; right: 0; bottom: 0; left: 0;   /* same as inset: 0 */
-  display: grid !important;
-  align-items: center !important;          /* vertical centering */
-  justify-items: center !important;        /* horizontal centering */
-  z-index: 12000;
-}
- 
-/* Backdrop fills host */
-#add-folder-modal .modal-backdrop {
-  position: absolute;
-  inset: 0;
-  background: rgba(0,0,0,.08);
-}
-
 /* Full-screen overlay */
 .modal-backdrop{
   position: fixed;
@@ -4624,45 +4574,6 @@ background-color: var(--background-color-alt);
 }
 
 
-
-
-
-/* Card just sizes naturally; no transforms or fixed positioning */
-#add-folder-modal .folder-card.folder-card--modal {
-  position: relative;
-  width: 160px;         /* or 240–280px if you prefer */
-  min-height: 160px;
-  height: auto;
-  padding: 12px;
-}
-
-/* Never scale the modal card on hover (prevents “skittering”) */
-#add-folder-modal .folder-card.folder-card--modal:hover,
-#add-folder-modal .folder-card:hover {
-  transform: none !important;
-}
-
-/* Ensure the cancel X in the add-folder modal looks like other folder X */
-#add-folder-modal .folder-delete-btn {
-  background: transparent;
-  border: none;
-  cursor: pointer;
-  color: var(--color-text-light);
-   font-size: var(--fs-md);
-  line-height: 1;
-  padding: 2px 6px;
-}
-#add-folder-modal .folder-delete-btn:hover {
-  color: #c62828; /* red on hover (matches your danger hover) */
-}
-
-/* Bigger icon just in the add-folder modal */
-#add-folder-modal .folder-card--modal .folder-icon-image {
-  width: 24px;
-  height: 24px;
-  /* optional: crisper rendering for PNGs */
-  image-rendering: -webkit-optimize-contrast;
-}
 
 
 
