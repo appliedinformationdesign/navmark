@@ -295,3 +295,29 @@
   stroke: var(--color-accent);
 }
 :root[data-theme="dark"] .add-folder-ghost:hover { color: var(--color-accent); }
+
+/* "Here's what you just moved" (index.js markMovedItem): the moved bookmark or
+   folder is outlined in the drop-line color for 5 s, fading out at the end. */
+.bookmark-card.moved-here {
+  outline: 3px solid var(--gf-drop) !important;
+  outline-offset: 2px;
+  z-index: 3;
+  transition: outline-color 0.7s ease-out;
+}
+.grid-folder.moved-here .gf-tab,
+.grid-folder.moved-here .gf-body {
+  border-color: var(--gf-drop);
+  border-width: 2px;
+  transition: border-color 0.7s ease-out;
+}
+.grid-folder.moved-here .gf-tab { border-bottom: none; margin-bottom: -2px; }
+.bookmark-card.moved-here.moved-here-out { outline-color: transparent !important; }
+.grid-folder.moved-here.moved-here-out .gf-tab,
+.grid-folder.moved-here.moved-here-out .gf-body { border-color: var(--gf-line); }
+@media (prefers-reduced-motion: reduce) {
+  .bookmark-card.moved-here,
+  .grid-folder.moved-here .gf-tab,
+  .grid-folder.moved-here .gf-body { transition: none; }
+}
+.grid-folder.folder-empty.moved-here .gf-tab,
+.grid-folder.folder-empty.moved-here .gf-body { opacity: 1; }
