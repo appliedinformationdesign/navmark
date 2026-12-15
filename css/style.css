@@ -3029,6 +3029,8 @@ padding-bottom: 20px;
 
 /* date time click hide visible status styles.css */
 .hide-clock #clock-slot { display: none !important; }
+/* Settings: "Show neighbor-folder dots" unchecked. Removing the host leaves no gap. */
+.hide-folder-dots #sibling-nav-host { display: none !important; }
 
 
 

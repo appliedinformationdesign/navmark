@@ -710,6 +710,7 @@ const PRO_KEYS = {
 
 const DEFAULT_TRIAL_DAYS = 7;
 const KEY_HIDE_CLOCK = 'hideClock';
+const KEY_HIDE_FOLDER_DOTS = 'hideFolderDots';
 
 //for first installation - starting points for good user experience
 //Change defaults in background.js only; copy here when changing version."
@@ -722,6 +723,7 @@ const UI_DEFAULTS = {
      iconSize: 'large',
      folderPlacement: 'below',
      hideClock: true,
+     hideFolderDots: false,
      startFolderId: '1',
      startFolderLabel: 'Bookmarks Bar',
 };
@@ -11060,6 +11062,36 @@ async function initClockVisibility() {
 //----------------------------------------------------------------
 
 //----------------------------------------------------------------
+//neighbor-folder dots (sibling nav) visibility
+//----------------------------------------------------------------
+// Show or hide the dots + arrows row under the breadcrumb.
+// Hidden = display:none on the host, so the grid moves up with no gap.
+function applyFolderDotsVisibility(hidden) {
+     document.body.classList.toggle('hide-folder-dots', !!hidden);
+}
+
+// Read the saved setting once, then follow changes from the settings panel.
+function initFolderDotsVisibility() {
+     chrome.storage.sync.get({ [KEY_HIDE_FOLDER_DOTS]: false }, (res) => {
+          applyFolderDotsVisibility(res[KEY_HIDE_FOLDER_DOTS]);
+     });
+
+     chrome.storage.onChanged.addListener((changes, area) => {
+          if (area === 'sync' && changes[KEY_HIDE_FOLDER_DOTS]) {
+               applyFolderDotsVisibility(changes[KEY_HIDE_FOLDER_DOTS].newValue);
+          }
+     });
+
+     chrome.runtime.onMessage.addListener((msg) => {
+          if (msg?.type === 'HIDE_FOLDER_DOTS_CHANGED') {
+               applyFolderDotsVisibility(!!msg.value);
+          }
+     });
+}
+//neighbor-folder dots end
+//----------------------------------------------------------------
+
+//----------------------------------------------------------------
 //react to grid changes via storage listner
 //----------------------------------------------------------------
 chrome.storage.onChanged.addListener((changes, area) => {
@@ -11240,6 +11272,7 @@ async function onReady() {
 
      // Call this early in UI bootstrap (e.g., inside onReady())
      initClockVisibility();
+     initFolderDotsVisibility();
 
      //await hydrateBgSolidFromSyncOnce();// inject default on install
      initColorPicker();
@@ -11494,6 +11527,7 @@ function loadConfigThenBoot() {
      chrome.storage.sync.get(UI_DEFAULTS, (cfg) => {
           CONFIG = cfg; // cache it
           document.body.classList.toggle('hide-clock', !!cfg.hideClock);
+          document.body.classList.toggle('hide-folder-dots', !!cfg.hideFolderDots);
           applyTheme?.(cfg.theme);
           START_FOLDER_ID = cfg.startFolderId;
           onReady();
