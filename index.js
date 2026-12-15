@@ -3803,6 +3803,9 @@ function cardTrackWidth() {
      return Number.isFinite(v) && v > 0 ? v : 120;
 }
 
+// Apply the Grid columns setting ('auto' or a number) to the bookmark grid
+// AND the "Folders in … A to Z" row below it, so both share one width limit.
+// Re-runs on window resize. A fixed number never exceeds what fits.
 function applyGridColumns(setting = currentGridColumnsSetting) {
      currentGridColumnsSetting = setting;
      if (!gridResizeListenerAdded) {
@@ -3810,20 +3813,27 @@ function applyGridColumns(setting = currentGridColumnsSetting) {
           window.addEventListener('resize', () => applyGridColumns());
      }
 
-     const grid = document.getElementById('bookmark-grid');
-     if (!grid) return;
-
-     const autoColumns = 'repeat(auto-fit, var(--card-track))';
-
-     // AUTO MODE: as many columns as fit
      const requested = Number(setting);
-     if (!setting || setting === 'auto' || setting === 'auto-fit' || !Number.isFinite(requested) || requested <= 0) {
+     const isAuto =
+          !setting || setting === 'auto' || setting === 'auto-fit' || !Number.isFinite(requested) || requested <= 0;
+
+     for (const id of ['bookmark-grid', 'folder-grid']) {
+          const grid = document.getElementById(id);
+          if (grid) setGridColumnLimit(grid, isAuto ? null : requested);
+     }
+}
+
+// Set one grid's columns: null = as many as fit (auto-fit),
+// otherwise the requested count, capped at what fits the grid's width.
+function setGridColumnLimit(grid, requested) {
+     const autoColumns = 'repeat(auto-fit, var(--card-track))';
+     if (requested == null) {
           grid.classList.remove('fixed-columns');
           grid.style.gridTemplateColumns = autoColumns;
           return;
      }
 
-     // 🔍 Measure the *inner* grid width & gap so we match auto-fit behavior
+     // Measure the *inner* grid width & gap so we match auto-fit behavior
      const style = getComputedStyle(grid);
      const paddingLeft = parseFloat(style.paddingLeft) || 0;
      const paddingRight = parseFloat(style.paddingRight) || 0;

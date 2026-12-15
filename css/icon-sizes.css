@@ -179,6 +179,14 @@
 
 #folder-grid {
   grid-template-columns: repeat(auto-fit, var(--card-track));
+  box-sizing: border-box; /* padding inside the 100% width, so the row is truly centered */
   gap: var(--grid-gap);
   justify-content: center;
+}
+
+/* Bookmark grid: padding inside its 100% width (was 40px wider than the page,
+   which pushed the cards ~20px right of center). Matches #folder-grid, so the
+   folder row's columns line up under the bookmark columns. */
+#bookmark-grid {
+  box-sizing: border-box;
 }
