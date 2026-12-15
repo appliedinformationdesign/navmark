@@ -6664,67 +6664,24 @@ body.dark .keycap {
   outline-offset: 2px;
 }
 
-/* Informational section */
-.bm-hovercard__subhead{
-  margin: 10px 0 6px;
-  font-size: var(--fs-xs, 12px);
-  font-weight: 700;
-  opacity: .78;
+/* Tips line: one quiet line of how-tos (wraps to 2 lines between phrases) */
+.bm-hovercard__tips{
+  margin: 8px 0 0;
+  font-size: 0.6875rem; /* 11px, 2px below the old hint text */
+  line-height: 1.35;
+  opacity: .8;
   text-align: center;
-}
-
-/* Chips: informational, not clickable */.bm-hovercard__chips{
-  display: flex;
-  flex-direction: column;   /* 👈 forces new line per chip */
-  gap: 6px;
-  margin: 0 0 10px;
-}
-
-.bm-chip{
-  padding: 4px 8px;
-  border-radius: 8px;
-
-  font-size: var(--fs-xs, 12px);
-  line-height: 1.25;
-
-  border: 1px solid rgba(127,127,127,.25);
-  background: rgba(255,255,255,0.05);
-  opacity: .85;
-
-  /* informational only */
-  cursor: default;
   user-select: none;
-  pointer-events: none;
-  text-align: center;
 }
 
-
-/* Hint line */
-.bm-hovercard__hint{
-  margin-top: 8px;
-  margin-bottom: 8px;
-  font-size: var(--fs-xs, 12px);
-  opacity: 1;
-  font-weight: 600p
-  line-height: 1.25;
-  text-align: center;
+.bm-hovercard__tips span{
+  white-space: nowrap; /* break only between tips, never inside one */
 }
-
-
-
-
 
 /* Optional: compact on very short viewports (high zoom / small screens) */
 @media (max-height: 680px){
   .bm-hovercard{
     padding: 10px 10px 8px;
-  }
-  .bm-hovercard__subhead,
-  .bm-hovercard__chips{
-    display: none; /* keep it focused: title + URL + CTA + hint */
-  }
-  .bm-hovercard__hint{
-    margin-top: 8px;
   }
 }
 
@@ -6734,7 +6691,7 @@ body.dark .keycap {
 
 .bm-hovercard__dismiss{
   margin-top: 8px;
-  font-size: var(--fs-xxs);
+  font-size: 0.6875rem; /* 11px */
   opacity: 1;
   text-align: center;
   cursor: pointer;
