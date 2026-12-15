@@ -4,6 +4,24 @@
 // Navmark
 
 import { openPublicAIModal } from './aipublic.js';
+import { openSettingsPanel } from './settingsPanel.js';
+import { applyStoredBackground, watchBackgroundChanges } from './settingsForm.js';
+import {
+     initFolderList,
+     toggleFolderList,
+     closeFolderList,
+     isFolderListOpen,
+     FOLDER_LIST_PANEL_ID,
+} from './folderList.js';
+import {
+     initGridFolders,
+     loadFolderPlacement,
+     foldersInGrid,
+     foldersBelow,
+     arrangeGridFolders,
+     moveInGrid,
+     dropZone,
+} from './gridFolders.js';
 
 //-- global CONST DEFINITIONS HERE --
 const folderGrid = document.getElementById('folder-grid');
@@ -237,6 +255,13 @@ chrome.storage.sync.get({ useFaviconService: true }, (items) => {
      USE_FAVICON_SERVICE = !!items.useFaviconService;
 });
 
+// Site icons toggled in Settings (this tab or another): redraw the grid with the new icons
+chrome.storage.onChanged.addListener((changes, area) => {
+     if (area !== 'sync' || !changes.useFaviconService) return;
+     USE_FAVICON_SERVICE = changes.useFaviconService.newValue !== false;
+     if (currentFolderId) refreshBookmarkTreeAndRender(currentFolderId);
+});
+
 //gets a favicon or a letter depending on user toggle
 //call in bookmarks, tabs, and history search dropdowns
 function getInitialIconSrc(title, url) {
@@ -369,6 +394,14 @@ function seenCreated(id) {
                const modal = document.getElementById('tab-to-bookmark-modal');
                if (modal?.classList.contains('open') || window.modalOpen) {
                     // let existing modal ESC handler close it
+                    return;
+               }
+
+               // 1b) Folder quick list: Esc just closes it
+               if (isFolderListOpen()) {
+                    closeFolderList();
+                    e.preventDefault();
+                    e.stopPropagation();
                     return;
                }
 
@@ -641,6 +674,8 @@ const UI_DEFAULTS = {
      bgOverrideColor: '#6b0015',
      resumeInLastFolder: true,
      gridColumns: 'auto',
+     iconSize: 'large',
+     folderPlacement: 'below',
      hideClock: true,
      startFolderId: '1',
      startFolderLabel: 'Bookmarks Bar',
@@ -714,9 +749,13 @@ async function reflowGridFromOrder(folderId, orderOpt) {
      }
 
      const ghost = grid.querySelector('.add-refresh-bookmark');
+     const folderGhost = grid.querySelector('.add-folder-ghost');
      grid.innerHTML = '';
      grid.appendChild(frag);
      if (ghost) grid.appendChild(ghost);
+     if (folderGhost) grid.appendChild(folderGhost);
+
+     await arrangeGridFolders(); // put folder cards back, if they're shown in the grid
 }
 
 // Insert/Move a child element to a specific index within the grid
@@ -829,6 +868,12 @@ function updateTileContent(el, { title, url }) {
      if (window.Dropdowns) return; // don't install twice
      const state = { panel: null, toggle: null };
 
+     // True when the last press began inside the open panel or its toggle.
+     // A press that starts inside and is released outside (for example pressing
+     // the X and dragging off) makes the browser send a 'click' to the page
+     // outside; that click must not count as "clicked outside, close".
+     let pressStartedInside = false;
+
      function open(toggleEl, panelEl) {
           if (state.panel && state.panel !== panelEl) close();
           state.panel = panelEl;
@@ -872,10 +917,14 @@ function updateTileContent(el, { title, url }) {
                }
 
                const p = state.panel;
-               if (!p) return;
+               if (!p) {
+                    pressStartedInside = false;
+                    return;
+               }
 
                const path = e.composedPath ? e.composedPath() : [];
                const inside = path.includes(p) || (state.toggle && path.includes(state.toggle));
+               pressStartedInside = !!inside;
 
                if (inside) {
                     // shield clicks inside the open panel from *other* outside-closers
@@ -901,6 +950,12 @@ function updateTileContent(el, { title, url }) {
 
                const p = state.panel;
                if (!p) return;
+
+               // press began inside, released outside: not an outside click
+               if (pressStartedInside) {
+                    pressStartedInside = false;
+                    return;
+               }
 
                const path = e.composedPath ? e.composedPath() : [];
                const inside = path.includes(p) || (state.toggle && path.includes(state.toggle));
@@ -1200,10 +1255,24 @@ function ensureDropdownHeader(panel, titleText = '', onClose) {
           header.appendChild(closeBtn);
      }
 
-     // If a close handler is provided, wire it once
+     // If a close handler is provided, wire it once.
+     // The X works the same in every dropdown: it never takes keyboard focus
+     // (so pressing, dragging off and releasing changes nothing), and a real
+     // click closes the dropdown and leaves its search box, just like clicking
+     // elsewhere on the page. The next Tab continues from that search box.
      if (typeof onClose === 'function' && !closeBtn.dataset.wiredClose) {
-          closeBtn.addEventListener('click', onClose);
           closeBtn.dataset.wiredClose = '1';
+          closeBtn.tabIndex = -1;
+          const noFocus = (e) => e.preventDefault();
+          closeBtn.addEventListener('pointerdown', noFocus);
+          closeBtn.addEventListener('mousedown', noFocus);
+          closeBtn.__navmarkClose = (e) => {
+               const owner = findInputOwning(panel);
+               onClose(e);
+               if (owner && document.activeElement === owner) owner.blur();
+               window.__navmarkLastDismissedInput = owner;
+          };
+          closeBtn.addEventListener('click', (e) => closeBtn.__navmarkClose(e));
      }
 
      // ---- 4) Ensure body / scroll container -------------------------------
@@ -1349,6 +1418,7 @@ function addBookmarkCardToGrid(bookmarkId, insertIndex) {
           }
 
           _addingNow.delete(bookmarkId);
+          if (foldersInGrid()) arrangeGridFolders(); // keep folders at their places
      });
 }
 
@@ -1694,23 +1764,27 @@ async function renderFolderView(targetFolder, parentFolder = null) {
      lastRenderTime = now;
      lastRenderId = targetFolder.id;
 
-     // Header + Add Folder button
+     // Folder section heading
      const folderHeader = document.getElementById('folder-section-label');
-     const folderAddBtn = document.getElementById('add-folder-btn');
      const isRoot = targetFolder.id === bookmarksTree.id;
 
-     if (folderHeader && folderAddBtn) {
+     if (folderHeader) {
           if (isRoot) {
                folderHeader.textContent = 'Top Level Folders';
-               folderAddBtn.style.display = 'none';
           } else {
                const name = (targetFolder.title || '').trim() || '(no name)';
-               folderHeader.textContent = `Subfolders of ${name}`;
-               folderAddBtn.style.display = 'inline-block';
+               folderHeader.textContent = `Folders in ${name} · A to Z`;
           }
      }
 
      if (!folderGrid || !bookmarkGrid) return;
+
+     // Where folders show (Settings → Folders): below, in the grid, or both
+     await loadFolderPlacement();
+     // Folders only in the grid: the whole "Folders in …" section is hidden
+     const showBelow = foldersBelow();
+     const folderSection = document.getElementById('folder-section');
+     if (folderSection) folderSection.style.display = showBelow ? '' : 'none';
 
      // Clear UI
      folderGrid.innerHTML = '';
@@ -1811,19 +1885,68 @@ async function renderFolderView(targetFolder, parentFolder = null) {
           bookmarkGrid.appendChild(addCard);
      }
 
+     // Add Folder ghost card goes where the folders are: last in the grid when
+     // folders are in the grid, otherwise last in the folder row below.
+     if (currentFolderId !== bookmarksTree.id) {
+          (foldersInGrid() ? bookmarkGrid : folderGrid).appendChild(createAddFolderCard());
+     }
+
+     await arrangeGridFolders(); // folder cards into the grid, if that setting is on
+
      updateRootBrandingGuard(folderId); // insert branding element if at top folder
 }
+
+// Ghost card that adds a folder to the folder being shown: a dashed file-folder
+// outline with a plus, the folder counterpart of the Add Bookmark card.
+// Styles: css/grid-folders.css.
+function createAddFolderCard() {
+     const card = document.createElement('div');
+     card.className = 'add-folder-ghost';
+     card.title = 'Add a folder here';
+     card.setAttribute('role', 'button');
+     // The dashed outline is one SVG path (tab + body), so the dashes run
+     // around the folder shape without a seam where the tab meets the body.
+     card.innerHTML = `
+        <div class="afg-shape">
+            <svg class="afg-outline" viewBox="0 0 100 104" preserveAspectRatio="none" aria-hidden="true">
+                <path vector-effect="non-scaling-stroke"
+                      d="M1 12 V5 Q1 1 5 1 H38 Q42 1 44 5 L46 10 H95 Q99 10 99 14 V99 Q99 103 95 103 H5 Q1 103 1 99 Z"/>
+            </svg>
+            <div class="afg-body">
+                <svg class="afg-plus" width="24" height="24" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                    <path d="M11 11V5h2v6h6v2h-6v6h-2v-6H5v-2z"/>
+                </svg>
+                <span class="afg-label">Add Folder</span>
+            </div>
+        </div>`;
+     const open = (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          openAddFolderModal();
+     };
+     card.addEventListener('click', open);
+     card.addEventListener('contextmenu', open); // same as Add Bookmark: right-click does the same
+     return card;
+}
+
+// Outline star, the same shape as Chrome's address-bar bookmark star.
+// Google Material Symbols "star" (outlined, weight 400), Apache License 2.0.
+const STAR_OUTLINE_VIEWBOX = '0 -960 960 960';
+const STAR_OUTLINE_PATH = 'm323-245 157-94 157 95-42-178 138-120-182-16-71-168-71 167-182 16 138 120-42 178Zm-90 125 65-281L80-590l288-25 112-265 112 265 288 25-218 189 65 281-247-149-247 149Zm247-355Z';
+const STAR_OUTLINE_SVG = `<svg class="bm-title-star" viewBox="${STAR_OUTLINE_VIEWBOX}" aria-hidden="true"><path d="${STAR_OUTLINE_PATH}"/></svg>`;
 
 function createAddBookmarkCard() {
      const addCard = document.createElement('div');
      addCard.className = 'add-refresh-bookmark';
+     // Hover tip: point new users at Chrome's own address-bar star
+     addCard.title = 'Add a bookmark here.\nTip: you can also click the ☆ star in the address bar to bookmark the page you are on.';
 
      // Build an SVG icon with a single filled <path>
-     const makeSvg = (pathD, titleText, size = 24) => {
+     const makeSvg = (pathD, titleText, size = 24, viewBox = '0 0 24 24') => {
           const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
           svg.setAttribute('width', String(size));
           svg.setAttribute('height', String(size));
-          svg.setAttribute('viewBox', '0 0 24 24');
+          svg.setAttribute('viewBox', viewBox);
           svg.setAttribute('fill', 'currentColor');
           svg.setAttribute('aria-hidden', 'true');
           if (titleText) {
@@ -1838,15 +1961,14 @@ function createAddBookmarkCard() {
      };
 
      // ✚ Plus — communicates "add"
-     const plusSvg = makeSvg('M11 11V5h2v6h6v2h-6v6h-2v-6H5v-2z', 'Add', 28);
-     // ★ Star — nod to Chrome's URL-bar bookmark star
-     const starSvg = makeSvg(
-          'M12 .587l3.668 7.568L24 9.75l-6 5.897L19.336 24 12 19.897 4.664 24 6 15.647 0 9.75l8.332-1.595L12 .587z',
-          'Bookmark star', 16
-     );
+     const plusSvg = makeSvg('M11 11V5h2v6h6v2h-6v6h-2v-6H5v-2z', null, 28);
+     // ☆ Outline star: same shape as Chrome's address-bar bookmark star
+     const starSvg = makeSvg(STAR_OUTLINE_PATH, null, 16, STAR_OUTLINE_VIEWBOX); // no <title>: keeps the card's hover tip
 
      const iconRow = document.createElement('div');
      iconRow.className = 'add-bm-icon-row';
+     plusSvg.classList.add('add-bm-plus');
+     starSvg.classList.add('add-bm-star');
      iconRow.appendChild(plusSvg);
      iconRow.appendChild(starSvg);
 
@@ -1860,23 +1982,11 @@ function createAddBookmarkCard() {
 }
 
 //call before DomContentLoaded - setup background color and image
+// (shared with the Settings form; also re-applies live when another Navmark page changes it)
 function loadBackgroundTheme() {
-     const savedColor = localStorage.getItem('customBackgroundColor'); // no default
-     const savedImage = localStorage.getItem('backgroundImage');
-
-     if (savedImage) {
-          document.documentElement.style.setProperty('--background-image', `url(${savedImage})`);
-          // leave --background-color alone; image covers it
-     } else {
-          document.documentElement.style.removeProperty('--background-image');
-          if (savedColor) {
-               document.documentElement.style.setProperty('--background-color', savedColor);
-          } else {
-               // no overrides -> let the theme supply its default
-               document.documentElement.style.removeProperty('--background-color');
-          }
-     }
+     applyStoredBackground();
 }
+watchBackgroundChanges();
 
 //render bookmark card
 function renderBookmarkCard(b, bookmarkGrid) {
@@ -1949,6 +2059,14 @@ function renderBookmarkCard(b, bookmarkGrid) {
     </div>
   </div>
 `;
+
+     // Full title on hover. The Bookmark Manager pop-up already shows it, so the
+     // plain browser tooltip appears only when the user has hidden that pop-up.
+     // Matters most at Medium and Compact sizes, where titles are cut short.
+     card.addEventListener('mouseenter', () => {
+          if (hideHovercard) card.title = b.title || b.url;
+          else card.removeAttribute('title');
+     });
 
      const editIcon = card.querySelector('.bookmark-edit-icon');
      if (editIcon) {
@@ -2275,6 +2393,13 @@ function bindDragAndDrop(card, b) {
           e.stopPropagation();
           card.classList.remove('dragging', 'drag-over', 'drag-origin');
 
+          // A folder card dropped on a bookmark card takes its place in the grid
+          const droppedFolderId = e.dataTransfer.getData('application/x-folder-id');
+          if (droppedFolderId) {
+               if (foldersInGrid()) await moveInGrid(droppedFolderId, b.id, 'at');
+               return;
+          }
+
           // ✅ If this drop is from a multi-drag, do NOT reorder.
           // Multi-drop should be handled by folder targets, not by card-on-card.
           const idsJson = e.dataTransfer.getData('application/x-bookmark-ids');
@@ -2425,6 +2550,13 @@ function initHovercardPref() {
                hideHovercard = !!msg.value;
                if (hideHovercard) removePreview();
           }
+     });
+
+     // Changed from the Settings panel on this same page (messages don't reach their sender)
+     chrome.storage.onChanged.addListener((changes, area) => {
+          if (area !== 'sync' || !changes[KEY_HIDE_HOVERCARD]) return;
+          hideHovercard = !!changes[KEY_HIDE_HOVERCARD].newValue;
+          if (hideHovercard) removePreview();
      });
 }
 
@@ -2693,6 +2825,7 @@ function bindBackgroundClickToClearSelection() {
                if (
                     isInside('.bookmark-card') ||
                     isInside('.folder-card') ||
+                    isInside('.grid-folder') ||
                     isInside('.bookmark-mark-btn') ||
                     isInside('.bookmark-edit-icon') ||
                     isInside('#breadcrumb') ||
@@ -2739,7 +2872,6 @@ function closeBookmarkManagerModal() {
 // //////////////////////////////////////////////////
 
 // 🔍 Find the parent folder ID of a given folderId in the bookmarksTree
-// used in renderFolderCard when differentiating top level folders
 function findParentFolderId(targetId, node = bookmarksTree) {
      if (!node.folders) return null;
 
@@ -2758,74 +2890,101 @@ function findParentFolderId(targetId, node = bookmarksTree) {
 /// add folder addfolder modal ///
 let addFolderCardModal = null;
 
-/////////////////////////////////////////////////////////////////
+// Display-name overrides for Chrome/Firefox system folders whose API titles
+// have awkward capitalisation or wording (e.g. "Bookmarks bar" → "Bookmarks Bar").
+const FOLDER_DISPLAY_NAMES = {
+     'Bookmarks bar': 'Bookmarks Bar',
+};
+function folderDisplayTitle(title) {
+     return FOLDER_DISPLAY_NAMES[title] ?? title;
+}
+
+// Folder quick list (folderList.js) gets the page helpers it needs from here.
+initFolderList({
+     openUrl: openBookmarkUrl,
+     goToFolder: refreshTreeAndShowFolderById,
+     closeOtherDropdowns,
+     ensureDropdownHeader,
+     setBookmarkIcon: setListRowIcon,
+     displayTitle: folderDisplayTitle,
+});
+
+// Folders in the bookmark grid (gridFolders.js) and the placement setting.
+initGridFolders({
+     getCurrentFolder: () => currentFolder || null,
+     isTopLevel: (id) => !!bookmarksTree && String(bookmarksTree.id) === String(id),
+     renderFolderCard,
+     saveBookmarkOrder: saveFolderOrder,
+     reflowGrid: reflowGridFromOrder,
+     rerender: () => currentFolderId && refreshTreeAndShowFolderById(currentFolderId),
+});
+
+// Favicon for a small list row, with the same letter-icon fallback the cards
+// and the bookmark search dropdown use (globe or failed favicon → letter).
+function setListRowIcon(img, b) {
+     img.src = getInitialIconSrc(b.title, b.url);
+     if (!USE_FAVICON_SERVICE) return; // getInitialIconSrc already gave a letter
+     const toLetter = () =>
+          getCachedOrGeneratedLetterIcon(b.id, b.title).then((icon) => {
+               img.src = icon;
+          });
+     img.onload = () => {
+          if (img.naturalWidth === 16 && img.naturalHeight === 16) toLetter();
+     };
+     img.onerror = toLetter;
+}
+
+// Folder card: a file-folder shape (tab on the upper left) in the same slot as
+// a bookmark card. Used both in the bookmark grid and in the "Folders in …"
+// section below it, so a folder looks the same wherever it shows.
+// Click opens the quick list, double-click goes to the folder, right-click or
+// the pencil renames, X deletes, drag moves. Top-level folders (Bookmarks Bar,
+// Other Bookmarks) can't be renamed, deleted or dragged, so they get no pencil
+// or X. Styles: css/grid-folders.css.
 function renderFolderCard(folder) {
-     const folderCard = document.createElement('div');
-     folderCard.className = 'folder-card';
-     folderCard.dataset.dropType = 'folder';
-     folderCard.dataset.folderId = folder.id;
-     folderCard.suppressNextClick = false;
-     // Determine if this is a top-level folder (Bookmarks Bar / Other / Mobile)
-     const isRootFolder =
+     const isTopLevelFolder =
           Array.isArray(bookmarksTree?.folders) &&
           bookmarksTree.folders.some((child) => child.id === folder.id);
 
-     folderCard.setAttribute('draggable', isRootFolder ? 'false' : 'true');
+     const card = document.createElement('div');
+     card.className = 'grid-folder';
+     card.dataset.dropType = 'folder';
+     card.dataset.folderId = folder.id;
+     card.setAttribute('draggable', isTopLevelFolder ? 'false' : 'true');
 
-     // Build header, omitting edit/delete buttons for top-level folders
-     folderCard.innerHTML = `
-        <div class="folder-card-header">
-            <div class="icon-side">
-                ${isRootFolder ? '' : '<button type="button" class="edit-pencil" title="Rename Folder">✎</button>'}
+     const name = folderDisplayTitle(folder.title) || 'Untitled';
+     const nb = folder.bookmarkCount || 0;
+     const nf = folder.folderCount || 0;
+     const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
+     if (nb + nf === 0) card.classList.add('folder-empty');
+
+     card.innerHTML = `
+        <div class="gf-tab" aria-hidden="true"></div>
+        <div class="gf-body">
+            <button type="button" class="edit-pencil" title="Rename Folder">✎</button>
+            <button type="button" class="folder-delete-btn" title="Delete Folder">✕</button>
+            <div class="folder-title-wrapper"><span class="folder-title"></span></div>
+            <div class="gf-count">
+                <div class="gf-count-bookmarks"></div>
+                <div class="gf-count-folders"></div>
             </div>
-            <div class="icon-center">
-                <img src="icons/folder_open_24dp_B7B7B7_FILL0_wght400_GRAD0_opsz24.png"
-                     class="folder-icon-image"
-                     alt="Folder Icon"
-                     draggable="false">
-            </div>
-            <div class="icon-side">
-                ${
-                     isRootFolder
-                          ? '' // no delete button for top-level
-                          : '<button type="button" class="folder-delete-btn" title="Delete Folder">✕</button>'
-                }
-            </div>
-        </div>
+        </div>`;
+     if (isTopLevelFolder) card.querySelectorAll('.edit-pencil, .folder-delete-btn').forEach((b) => b.remove());
+     card.querySelector('.folder-title').textContent = name;
+     // Line 1 is always bookmarks, line 2 always folders; a zero leaves its line
+     // blank, except that a completely empty folder says "Empty" on line 1.
+     card.querySelector('.gf-count-bookmarks').textContent =
+          nb > 0 ? plural(nb, 'bookmark') : nf > 0 ? '' : 'Empty';
+     card.querySelector('.gf-count-folders').textContent = nf > 0 ? plural(nf, 'folder') : '';
+     card.title = `${name}\n${plural(nb, 'bookmark')}, ${plural(nf, 'folder')}`;
 
-        <div class="folder-title-wrapper">
-            <span class="folder-title">${folder.title}</span>
-        </div>
-
-        <div class="folder-counts">
-            <div>${folder.bookmarkCount} bookmark${folder.bookmarkCount === 1 ? '' : 's'}</div>
-            <div>${folder.folderCount} folder${folder.folderCount === 1 ? '' : 's'}</div>
-        </div>
-    `;
-
-     const titleWrapper = folderCard.querySelector('.folder-title-wrapper');
-     const titleSpan = folderCard.querySelector('.folder-title');
-
-     const deleteBtn = folderCard.querySelector('.folder-delete-btn');
-     const pencilBtn = folderCard.querySelector('.edit-pencil');
-
-     //FOLDER FUNCTION 0 - CLICK ON FOLDER TO OPEN
-     bindFolderCardClick(folderCard, folder);
-
-     //FOLDER FUNCTION 1 - DELETE A FOLDER (only if button exists)
-     if (deleteBtn && !isRootFolder) {
-          bindDeleteFolder(deleteBtn, folderCard, folder);
+     bindFolderCardClick(card, folder);
+     if (!isTopLevelFolder) {
+          bindDeleteFolder(card.querySelector('.folder-delete-btn'), card, folder);
+          bindEditFolderTitle(card.querySelector('.edit-pencil'), card, folder);
      }
-
-     //FOLDER FUNCTION 2 - EDIT A FOLDER TITLE (only for non-root folders)
-     if (pencilBtn) {
-          bindEditFolderTitle(pencilBtn, titleWrapper, titleSpan, folderCard, folder);
-     }
-
-     //FOLDER FUNCTION 3 - DRAG AND DROP A FOLDER TO A NEW FOLDER
-     bindFolderDragAndDrop(folderCard, folder);
-
-     return folderCard;
+     bindFolderDragAndDrop(card, folder);
+     return card;
 }
 
 ///////////////////////////////////////////////////////////////////
@@ -2841,6 +3000,7 @@ function isAnyDropdownOpenRobust() {
           'tab-switcher-dropdown',
           'folder-search-dropdown',
           'tab-history-dropdown' /*important! */,
+          FOLDER_LIST_PANEL_ID,
      ];
 
      return ids.some((id) => {
@@ -2858,19 +3018,34 @@ function isAnyDropdownOpenRobust() {
 ///////////////////////////////////////////////////////////////////
 ///////////////////////////////////////////////////////////////////
 
+// Folder cards work like folders on Chrome's bookmarks bar:
+//   click        → pop up the folder's contents (folderList.js); click again to close
+//   double-click → go to the folder's page
+//   right-click  → rename in place (top-level folders can't be renamed)
 function bindFolderCardClick(folderCard, folder) {
-     folderCard.addEventListener('click', (e) => {
-          // Don't trigger navigation if clicking on a control
-          if (
-               e.target.closest('.folder-delete-btn') ||
-               e.target.closest('.edit-pencil') ||
-               e.target.closest('.folder-title-input')
-          ) {
-               return;
-          }
+     const onControl = (e) =>
+          e.target.closest('.folder-delete-btn') ||
+          e.target.closest('.edit-pencil') ||
+          e.target.closest('.folder-title-input');
 
-          //console.log(`📂 Navigating into folder ${folder.id} (${folder.title})`);
+     folderCard.addEventListener('click', (e) => {
+          if (onControl(e)) return;
+          if (e.detail > 1) return; // second click of a double-click: dblclick handles it
+          toggleFolderList(folderCard, folder);
+     });
+
+     folderCard.addEventListener('dblclick', (e) => {
+          if (onControl(e)) return;
+          closeFolderList();
           refreshTreeAndShowFolderById(folder.id);
+     });
+
+     folderCard.addEventListener('contextmenu', (e) => {
+          if (e.target.closest('.folder-title-input')) return; // normal copy/paste menu while renaming
+          e.preventDefault();
+          if (!folderCard.querySelector('.edit-pencil')) return; // top-level folder: no rename
+          closeFolderList();
+          startFolderRename(folderCard, folder);
      });
 }
 
@@ -2883,47 +3058,64 @@ function bindDeleteFolder(deleteBtn, folderCard, folder) {
 }
 
 //Pencil edit stylus edit the title of a folder called by renderfoldercard
-function bindEditFolderTitle(pencilBtn, titleWrapper, titleSpan, folderCard, folder) {
+function bindEditFolderTitle(pencilBtn, folderCard, folder) {
      pencilBtn.addEventListener('click', (e) => {
           e.stopPropagation();
-          if (titleWrapper.querySelector('input')) return;
+          startFolderRename(folderCard, folder);
+     });
+}
 
-          const input = document.createElement('input');
-          input.type = 'text';
-          input.value = titleSpan.textContent;
-          input.className = 'folder-title-input';
-          input.style.width = '100%';
+// Rename a folder in place: the title becomes a text box. Enter or clicking
+// away saves, Esc cancels. Used by the pencil button and by right-click.
+function startFolderRename(folderCard, folder) {
+     const titleWrapper = folderCard.querySelector('.folder-title-wrapper');
+     const titleSpan = folderCard.querySelector('.folder-title');
+     if (!titleWrapper || !titleSpan) return; // already renaming
 
-          titleWrapper.innerHTML = '';
-          titleWrapper.appendChild(input);
-          input.focus();
+     const originalTitle = titleSpan.textContent;
+     let finished = false; // Esc then blur must not also save
 
-          input.addEventListener('blur', () => {
-               const newTitle = input.value.trim();
-               if (!newTitle) return restoreTitle(titleSpan.textContent);
+     const input = document.createElement('input');
+     input.type = 'text';
+     input.value = originalTitle;
+     input.className = 'folder-title-input';
+     input.style.width = '100%';
 
-               chrome.bookmarks.update(folder.id, { title: newTitle }, () => {
-                    chrome.bookmarks.getTree().then((treeNodes) => {
-                         bookmarksTree = mapChromeTreeToFolderTree(treeNodes[0]);
-                         const parentFolder = findParentFolder(bookmarksTree, folder.id);
-                         refreshTreeAndShowFolderById(parentFolder?.id || bookmarksTree.id);
-                    });
+     titleWrapper.innerHTML = '';
+     titleWrapper.appendChild(input);
+     input.focus();
+     input.select();
+
+     input.addEventListener('blur', () => {
+          if (finished) return;
+          finished = true;
+          const newTitle = input.value.trim();
+          if (!newTitle || newTitle === originalTitle) return restoreTitle(originalTitle);
+
+          chrome.bookmarks.update(folder.id, { title: newTitle }, () => {
+               chrome.bookmarks.getTree().then((treeNodes) => {
+                    bookmarksTree = mapChromeTreeToFolderTree(treeNodes[0]);
+                    const parentFolder = findParentFolder(bookmarksTree, folder.id);
+                    refreshTreeAndShowFolderById(parentFolder?.id || bookmarksTree.id);
                });
           });
+     });
 
-          input.addEventListener('keydown', (e) => {
-               if (e.key === 'Enter') input.blur();
-               if (e.key === 'Escape') restoreTitle(titleSpan.textContent);
-          });
-
-          function restoreTitle(title) {
-               titleWrapper.innerHTML = '';
-               const span = document.createElement('span');
-               span.className = 'folder-title';
-               span.textContent = title;
-               titleWrapper.appendChild(span);
+     input.addEventListener('keydown', (e) => {
+          if (e.key === 'Enter') input.blur();
+          if (e.key === 'Escape') {
+               finished = true;
+               restoreTitle(originalTitle);
           }
      });
+
+     function restoreTitle(title) {
+          titleWrapper.innerHTML = '';
+          const span = document.createElement('span');
+          span.className = 'folder-title';
+          span.textContent = title;
+          titleWrapper.appendChild(span);
+     }
 }
 
 //DRAG AND DROP A FOLDER INTO A FOLDER
@@ -2941,20 +3133,47 @@ async function bindFolderDragAndDrop(folderCard, folder) {
           folderCard.classList.remove('dragging');
      });
 
+     // Folder cards in the bookmark grid: the middle of the card means "drop
+     // inside", the left or right quarter means "place next to it".
+     const inGrid = () => !!folderCard.closest('#bookmark-grid');
+     const clearDropMarks = () =>
+          folderCard.classList.remove('drag-over', 'drop-before', 'drop-after');
+
      folderCard.addEventListener('dragover', (e) => {
           e.preventDefault();
-          folderCard.classList.add('drag-over');
+          if (!inGrid()) {
+               folderCard.classList.add('drag-over');
+               return;
+          }
+          const zone = dropZone(folderCard, e.clientX);
+          folderCard.classList.toggle('drag-over', zone === 'inside');
+          folderCard.classList.toggle('drop-before', zone === 'before');
+          folderCard.classList.toggle('drop-after', zone === 'after');
      });
 
-     folderCard.addEventListener('dragleave', () => {
-          folderCard.classList.remove('drag-over');
+     folderCard.addEventListener('dragleave', (e) => {
+          if (folderCard.contains(e.relatedTarget)) return; // moving between the card's own parts
+          clearDropMarks();
      });
 
      //drop folder or drop bookmark on subfolder
      folderCard.addEventListener('drop', async (e) => {
           e.preventDefault();
           e.stopPropagation();
-          folderCard.classList.remove('drag-over');
+          clearDropMarks();
+
+          // Edge of a grid folder: reorder instead of dropping inside.
+          // (Several selected bookmarks always go inside.)
+          if (inGrid() && !e.dataTransfer.getData('application/x-bookmark-ids')) {
+               const zone = dropZone(folderCard, e.clientX);
+               if (zone !== 'inside') {
+                    const movingId =
+                         e.dataTransfer.getData('application/x-folder-id') ||
+                         e.dataTransfer.getData('text/plain');
+                    if (movingId) await moveInGrid(movingId, folder.id, zone);
+                    return;
+               }
+          }
 
           const idsJson = e.dataTransfer.getData('application/x-bookmark-ids'); //add this
           const draggedBookmarkId = e.dataTransfer.getData('text/plain'); //replace
@@ -3125,7 +3344,7 @@ async function renderBreadcrumb(folder, bookmarksTree) {
           }
 
           const link = document.createElement('span');
-          link.textContent = ancestorFolder === bookmarksTree ? 'Navmark' : ancestorFolder.title;
+          link.textContent = ancestorFolder === bookmarksTree ? 'Navmark' : folderDisplayTitle(ancestorFolder.title);
           link.className = 'breadcrumb-link';
           link.dataset.folderId = ancestorFolder.id;
 
@@ -3397,54 +3616,81 @@ async function renderSiblingNav(folder, parentFolder) {
 }
 
 //enact user grid column preferences
-function applyGridColumns(setting) {
+// The column width comes from the CSS variable --card-track, which changes with
+// the bookmark size setting (css/icon-sizes.css), so the grid reflows with the cards.
+// One resize listener serves every call; it always uses the latest setting.
+let currentGridColumnsSetting = 'auto';
+let gridResizeListenerAdded = false;
+
+function cardTrackWidth() {
+     const v = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--card-track'));
+     return Number.isFinite(v) && v > 0 ? v : 120;
+}
+
+function applyGridColumns(setting = currentGridColumnsSetting) {
+     currentGridColumnsSetting = setting;
+     if (!gridResizeListenerAdded) {
+          gridResizeListenerAdded = true;
+          window.addEventListener('resize', () => applyGridColumns());
+     }
+
      const grid = document.getElementById('bookmark-grid');
      if (!grid) return;
 
-     const CARD_WIDTH = 120; // matches CSS
-     const applyForCurrentWidth = () => {
-          // AUTO MODE: behave exactly like before
-          if (!setting || setting === 'auto' || setting === 'auto-fit') {
-               grid.classList.remove('fixed-columns');
-               grid.style.gridTemplateColumns = 'repeat(auto-fit, 120px)';
-               return;
-          }
+     const autoColumns = 'repeat(auto-fit, var(--card-track))';
 
-          const requested = Number(setting);
-          if (!Number.isFinite(requested) || requested <= 0) {
-               grid.classList.remove('fixed-columns');
-               grid.style.gridTemplateColumns = 'repeat(auto-fit, 120px)';
-               return;
-          }
+     // AUTO MODE: as many columns as fit
+     const requested = Number(setting);
+     if (!setting || setting === 'auto' || setting === 'auto-fit' || !Number.isFinite(requested) || requested <= 0) {
+          grid.classList.remove('fixed-columns');
+          grid.style.gridTemplateColumns = autoColumns;
+          return;
+     }
 
-          // 🔍 Measure the *inner* grid width & gap so we match auto-fit behavior
-          const style = getComputedStyle(grid);
-          const paddingLeft = parseFloat(style.paddingLeft) || 0;
-          const paddingRight = parseFloat(style.paddingRight) || 0;
-          const colGap = parseFloat(style.columnGap) || 0;
+     // 🔍 Measure the *inner* grid width & gap so we match auto-fit behavior
+     const style = getComputedStyle(grid);
+     const paddingLeft = parseFloat(style.paddingLeft) || 0;
+     const paddingRight = parseFloat(style.paddingRight) || 0;
+     const colGap = parseFloat(style.columnGap) || 0;
 
-          // Width available for columns (inside padding)
-          let innerWidth = grid.clientWidth - paddingLeft - paddingRight;
-          if (!innerWidth || innerWidth <= 0) {
-               // Fallback if layout not settled yet
-               innerWidth = window.innerWidth;
-          }
+     // Width available for columns (inside padding)
+     let innerWidth = grid.clientWidth - paddingLeft - paddingRight;
+     if (!innerWidth || innerWidth <= 0) {
+          // Fallback if layout not settled yet
+          innerWidth = window.innerWidth;
+     }
 
-          // Each column "slot" is card width + gap, except the very last one
-          const totalTrackWidth = CARD_WIDTH + colGap;
+     // Each column "slot" is card track + gap, except the very last one
+     const totalTrackWidth = cardTrackWidth() + colGap;
+     const maxThatFits = Math.max(1, Math.floor((innerWidth + colGap) / totalTrackWidth));
 
-          // Approximate how many auto-fit would give us:
-          // add one gap so the math lines up with how CSS distributes space
-          const maxThatFits = Math.max(1, Math.floor((innerWidth + colGap) / totalTrackWidth));
-
-          const safeCols = Math.max(1, Math.min(requested, maxThatFits));
-          grid.classList.add('fixed-columns');
-          grid.style.gridTemplateColumns = `repeat(${safeCols}, 120px)`;
-     };
-
-     applyForCurrentWidth();
-     window.addEventListener('resize', applyForCurrentWidth);
+     const safeCols = Math.max(1, Math.min(requested, maxThatFits));
+     grid.classList.add('fixed-columns');
+     grid.style.gridTemplateColumns = `repeat(${safeCols}, var(--card-track))`;
 }
+
+//----------------------------------------------------------------
+// Bookmark size setting: 'large' (default), 'medium', 'compact'.
+// Large is today's look and needs no attribute; the other two set
+// data-icon-size on <html>, which switches the CSS variables in
+// css/icon-sizes.css. Then the grid column math runs again.
+//----------------------------------------------------------------
+const ICON_SIZES = ['large', 'medium', 'compact'];
+
+function applyIconSize(size) {
+     const s = ICON_SIZES.includes(size) ? size : 'large';
+     if (s === 'large') document.documentElement.removeAttribute('data-icon-size');
+     else document.documentElement.setAttribute('data-icon-size', s);
+     applyGridColumns();
+}
+
+function initIconSize() {
+     chrome.storage.sync.get({ iconSize: 'large' }, ({ iconSize }) => applyIconSize(iconSize));
+     chrome.storage.onChanged.addListener((changes, area) => {
+          if (area === 'sync' && changes.iconSize) applyIconSize(changes.iconSize.newValue);
+     });
+}
+initIconSize();
 
 /*
 A mythology reflects its region. "It is he, anew, in a freshened youth" Wallace Stevens
@@ -3855,6 +4101,12 @@ async function reorderBookmarks(draggedId, targetId) {
           return;
      }
 
+     // Folders in the grid: move among bookmarks AND folders, so folders stay put
+     if (foldersInGrid()) {
+          await moveInGrid(draggedId, targetId, 'at');
+          return;
+     }
+
      try {
           const bookmarkGrid = document.getElementById('bookmark-grid');
           const visibleIds = Array.from(bookmarkGrid.querySelectorAll('.bookmark-card'))
@@ -4104,8 +4356,9 @@ async function createNewFolderAndRefreshModal() {
                const pid = String(currentFolderId || created.parentId || '1');
                const updated = findFolderInTree(bookmarksTree, pid);
                const parent = findParentFolder(bookmarksTree, pid);
-               if (updated) renderFolderView(updated, parent);
+               if (updated) await renderFolderView(updated, parent);
           }
+          flashNewFolder(created.id);
      } catch (err) {
           console.warn('[add-folder] refresh failed (non-fatal):', err);
           // do NOT alert here; the folder was already created successfully
@@ -4114,6 +4367,20 @@ async function createNewFolderAndRefreshModal() {
      return true; // tell the caller to close the modal
 }
 //----------end folder create
+
+// Briefly highlight a just-created folder (in the grid or the row below) and
+// scroll it into view, so it's easy to spot after the dialog closes.
+function flashNewFolder(folderId, tries = 10) {
+     const sel = `#bookmark-grid [data-folder-id="${CSS.escape(String(folderId))}"], #folder-grid [data-folder-id="${CSS.escape(String(folderId))}"]`;
+     const el = document.querySelector(sel);
+     if (!el) {
+          if (tries > 0) setTimeout(() => flashNewFolder(folderId, tries - 1), 100);
+          return;
+     }
+     el.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+     el.classList.add('just-added');
+     el.addEventListener('animationend', () => el.classList.remove('just-added'), { once: true });
+}
 
 //---------------------------------------------------------------------
 // ENTRY POINT FOR MANAGER AND CREATE BOOKMARK
@@ -4392,7 +4659,7 @@ function renderCreateHtml({ title = '', url = '', suggestedFolderId = '' }) {
      return `
     <div class="bookmark-modal-body">
       <div class="bm-field">
-        <div class="tab-to-bookmark-modal-title">Create New Bookmark</div>
+        <div class="tab-to-bookmark-modal-title">${STAR_OUTLINE_SVG}Add New Bookmark</div>
       </div>
 
       <div class="bm-field">
@@ -5206,7 +5473,7 @@ function populateFolderDropdown(dropdownEl) {
           for (const folder of folders) {
                const opt = document.createElement('option');
                opt.value = folder.id;
-               opt.textContent = folder.title;
+               opt.textContent = folderDisplayTitle(folder.title);
                dropdownEl.appendChild(opt);
           }
 
@@ -5589,6 +5856,8 @@ async function findBookmarks() {
 
      function openBookmarkDropdown() {
           if (bookmarkDropdownOpen) return; // 🚫 no double-open / double-lock
+
+          closeOtherDropdowns('bookmark-search-dropdown'); // one dropdown at a time
 
           updateDropdownAnchorVars();
           bookmarkDropdown.style.display = 'block';
@@ -6859,14 +7128,15 @@ async function findTabs() {
 
                     ///end pinned toggle
 
-                    // 0) HEADER CLOSE (X)
+                    // 0) HEADER CLOSE (X): run the shared X code from ensureDropdownHeader.
+                    // (Called from here because the Dropdowns manager stops clicks inside
+                    // the Tabs panel before they reach the button's own listener.)
                     const headerClose = e.target.closest('.dropdown-close-btn');
                     if (headerClose) {
                          e.preventDefault();
                          e.stopPropagation();
                          e.stopImmediatePropagation?.();
-
-                         closeTabs(); // this calls Dropdowns.close() + tabInput.blur()
+                         headerClose.__navmarkClose?.(e);
                          return; // ✅ handled
                     }
 
@@ -7085,6 +7355,7 @@ async function findTabs() {
      const isTabsOpen = () => Dropdowns.isOpen(tabDropdown);
 
      const openTabs = () => {
+          closeOtherDropdowns('tab-switcher-dropdown'); // one dropdown at a time
           setTabsPillOpen(true);
           Dropdowns.open(tabInput, tabDropdown);
      };
@@ -7403,30 +7674,6 @@ async function findTabs() {
                return;
           }
 
-          // --- ESC: clear text, keep focus, show dropdown (like X) ----------
-          input.addEventListener('keydown', (e) => {
-               if (e.key !== 'Escape') return;
-
-               // Case 1: there is text -> clear it (your current behavior)
-               if (input.value) {
-                    input.value = '';
-                    toggle('');
-                    save();
-
-                    // keep downstream UI in sync (search refresh, etc.)
-                    input.dispatchEvent(new Event('input', { bubbles: true }));
-
-                    e.stopPropagation();
-                    e.preventDefault();
-                    return;
-               }
-
-               // Case 2: already empty -> optionally swallow Escape
-               if (opts?.swallowEscapeWhenEmpty) {
-                    e.stopPropagation();
-                    e.preventDefault();
-               }
-          });
      });
 
      function clearTabsQuerySilently() {
@@ -7529,6 +7776,8 @@ async function findHistorySearch() {
 
      function openHistoryDropdown() {
           if (historyDropdownOpen) return; // 🔒 no double-locks
+
+          closeOtherDropdowns('tab-history-dropdown'); // one dropdown at a time
 
           updateDropdownAnchorVars?.(); // if we use this elsewhere
           panel.style.display = 'block';
@@ -8617,7 +8866,7 @@ function initHelpMenuUI() {
 
      const ITEMS = [
           { key: 'howto', label: 'How-To' },
-          { key: 'settings', label: 'Settings & License' },
+          { key: 'settings', label: 'Settings' },
           { key: 'discover', label: 'Discover', proOnly: true },
      ];
 
@@ -8691,7 +8940,7 @@ function initHelpMenuUI() {
                if (action === 'howto') {
                     await openInCurrentTab('howto.html');
                } else if (action === 'settings') {
-                    await openInCurrentTab('options.html');
+                    openSettingsPanel();
                } else if (action === 'discover') {
                     if (!currentFolderId) {
                          showToast('Open a folder first to use Discover.');
@@ -9290,8 +9539,8 @@ async function findFolders() {
      const folderDropdown = document.getElementById('folder-search-dropdown');
      if (!folderInput || !folderDropdown) return;
 
-     const CLOSED_PH = folderInput.placeholder || 'Folders';
      const OPEN_PH = 'Type to search…';
+     let savedClosedPH = /** @type {HTMLInputElement} */ (folderInput).placeholder || 'Folders';
 
      // one-time wiring guard
      if (folderInput.dataset.wiredFolders === '1') return;
@@ -9318,9 +9567,11 @@ async function findFolders() {
           if (isOpen) {
                // going CLOSED -> OPEN
                if (!folderDropdownOpen) {
+                    closeOtherDropdowns('folder-search-dropdown'); // one dropdown at a time
                     folderDropdownOpen = true;
                     folderDropdown.style.display = 'block';
 
+                    savedClosedPH = /** @type {HTMLInputElement} */ (folderInput).placeholder || savedClosedPH;
                     folderInput.placeholder = OPEN_PH; // ✅
                     folderInput.classList.add('dropdown-open');
 
@@ -9333,7 +9584,7 @@ async function findFolders() {
                     folderDropdownOpen = false;
                     folderDropdown.style.display = 'none';
 
-                    folderInput.placeholder = CLOSED_PH; // ✅
+                    folderInput.placeholder = savedClosedPH; // ✅
                     folderInput.classList.remove('dropdown-open'); // optional
 
                     // 🔓 tell the manager "one fewer dropdown is open"
@@ -10319,57 +10570,107 @@ chrome.storage.onChanged.addListener((changes, area) => {
 });
 //----------------------------------------------------------------
 
-//ensure dropdown close during tab cycling
-function closeAllSearchDropdowns() {
-     try {
-          window.__closeBookmarkDropdown?.();
-          window.__closeFolderDropdown?.();
-          window.__closeTabsDropdown?.();
-          window.__closeHistoryDropdown?.();
-          window.__closeWebSearchDropdown?.(); // if we add one for search-with
-     } catch (err) {
-          console.warn('[tab-cycle] closeAllSearchDropdowns failed', err);
+// ===== One dropdown open at a time =====
+// Every search dropdown (Bookmarks, Folders, Tabs, Recent) is listed here with
+// the function that closes it. Each dropdown's open code calls
+// closeOtherDropdowns(itsOwnId) first, so opening one always closes the rest.
+// A new dropdown (for example a folder quick-list) only needs one line here
+// plus a closeOtherDropdowns() call in its open code.
+// (A function, not a const, so it works even if a dropdown opens while the page is still loading.)
+function exclusiveDropdowns() {
+     return {
+          'bookmark-search-dropdown': () => window.__closeBookmarkDropdown?.(),
+          'folder-search-dropdown': () => window.__closeFolderDropdown?.(),
+          'tab-switcher-dropdown': () => window.__closeTabsDropdown?.(),
+          'tab-history-dropdown': () => window.__closeHistoryDropdown?.(),
+          [FOLDER_LIST_PANEL_ID]: () => closeFolderList(),
+     };
+}
+
+function isDropdownPanelShowing(panelId) {
+     const el = document.getElementById(panelId);
+     return !!el && getComputedStyle(el).display !== 'none';
+}
+
+function closeOtherDropdowns(keepPanelId) {
+     for (const [panelId, close] of Object.entries(exclusiveDropdowns())) {
+          if (panelId === keepPanelId) continue;
+          if (!isDropdownPanelShowing(panelId)) continue; // closing a closed one can have side effects
+          try {
+               close();
+          } catch (err) {
+               console.warn('[dropdowns] could not close', panelId, err);
+          }
      }
 }
 
+//ensure dropdown close during tab cycling
+function closeAllSearchDropdowns() {
+     closeOtherDropdowns(null);
+}
+
 //tab cycling both directions tab cycle navmarktabcycling
+// One document-level handler, so Tab / Shift+Tab behave the same whether focus is
+// in a search box or anywhere inside its open dropdown (a row, a button, the X).
+// It always moves to the next / previous search box, closing the open dropdown.
+function findInputOwning(el) {
+     const ctl = el?.closest?.('.ctl');
+     return ctl?.querySelector('input[data-cycle="find-input"]') || null;
+}
+
 function installFindInputsTabCycle() {
-     const inputs = Array.from(document.querySelectorAll('input[data-cycle="find-input"]'));
-     if (!inputs.length) {
-          console.warn('[tab-cycle] No find-input fields found');
-          return;
-     }
+     if (installFindInputsTabCycle._bound) return;
+     installFindInputsTabCycle._bound = true;
 
-     inputs.forEach((input, index) => {
-          // optional: guard so you don't double-bind if function runs twice
-          if (input.dataset.cycleBound) return;
-          input.dataset.cycleBound = '1';
+     // After the X closes a dropdown, focus is on nothing. Remember which search box
+     // it belonged to, so the next Tab continues from there.
+     document.addEventListener('focusin', (e) => {
+          if (e.target !== document.body) window.__navmarkLastDismissedInput = null;
+     });
 
-          //tab cycling in either direction - listen shift tab or tab
-          input.addEventListener('keydown', (e) => {
+     document.addEventListener(
+          'keydown',
+          (e) => {
                // Only Tab / Shift+Tab (no Ctrl/Alt/Meta)
                if (e.key !== 'Tab' || e.ctrlKey || e.metaKey || e.altKey) return;
+               if (window.modalOpen) return; // let dialogs handle their own Tab
+
+               const active = document.activeElement;
+               let from = findInputOwning(active);
+               if (!from && (!active || active === document.body)) {
+                    from = window.__navmarkLastDismissedInput || null;
+               }
+               if (!from) return; // focus is somewhere else on the page: normal Tab
+
+               const inputs = Array.from(
+                    document.querySelectorAll('input[data-cycle="find-input"]')
+               ).filter((el) => el.offsetParent !== null); // skip hidden ones
+               const index = inputs.indexOf(from);
+               if (index < 0 || !inputs.length) return;
 
                e.preventDefault();
+               e.stopPropagation();
+               window.__navmarkLastDismissedInput = null;
 
-               // ✅ new: tell the rest of the UI "this focus is from tab-cycling"
+               // tell the rest of the UI "this focus is from tab-cycling"
                window.__navmarkTabCycling = true;
 
                const dir = e.shiftKey ? -1 : +1;
-               const nextIndex = (index + dir + inputs.length) % inputs.length;
-               const nextInput = inputs[nextIndex];
+               const nextInput = inputs[(index + dir + inputs.length) % inputs.length];
 
                closeAllSearchDropdowns();
+               if (active && active !== document.body && active !== nextInput) active.blur?.();
 
                nextInput.focus();
                nextInput.select?.();
 
-               // ✅ clear the flag on next tick (after focus/blur chain settles)
+               // clear the flag on next tick (after focus/blur chain settles)
                setTimeout(() => {
                     window.__navmarkTabCycling = false;
                }, 0);
-          });
-     });
+          },
+          true
+     );
 }
 
 //set defaults end
@@ -10521,7 +10822,7 @@ async function onReady() {
           if (
                addFolderCardModal &&
                !addFolderCardModal.contains(e.target) &&
-               e.target.id !== 'add-folder-btn'
+               !e.target.closest?.('.add-folder-ghost')
           ) {
                addFolderCardModal.remove();
                addFolderCardModal = null;
@@ -10567,14 +10868,6 @@ async function onReady() {
      const legacyBackButton = document.getElementById('back-button');
      if (legacyBackButton) legacyBackButton.remove();
 
-     const addFolderBtn = document.getElementById('add-folder-btn');
-     if (addFolderBtn) {
-          addFolderBtn.addEventListener('click', (e) => {
-               e.preventDefault();
-               e.stopPropagation();
-               openAddFolderModal(); // default to currentFolderId
-          });
-     }
 
      let lastFolderSnapshot = '';
      let lastBookmarkSnapshot = '';
