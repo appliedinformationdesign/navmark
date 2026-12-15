@@ -166,6 +166,17 @@ input.pill-input {
   padding: 0.2em 0.65em;
 }
 
+/* Current folder keeps its 2px border on hover and drag-over.
+ * style.css gives .breadcrumb-current a 2px border, but the later
+ * .breadcrumb-link:hover / .drag-over rules reset it to 1px, which made
+ * the bar 2px shorter and the whole grid jump on rollover. Only the
+ * color and background change now (hover color comes from style.css). */
+#breadcrumb .breadcrumb-current,
+#breadcrumb .breadcrumb-current:hover,
+#breadcrumb .breadcrumb-current.drag-over {
+  border-width: 2px;
+}
+
 #breadcrumb .breadcrumb-arrow {
   font-size: 1.25rem;
 }
