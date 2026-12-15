@@ -1,4 +1,5 @@
 //howto.js
+import { applyThemeSetting, followSystemTheme } from './utils/theme.js';
 
 document.addEventListener('DOMContentLoaded', async () => {
   // Version label
@@ -18,7 +19,8 @@ document.addEventListener('DOMContentLoaded', async () => {
   // Apply theme (matches your options behavior)
   try {
     const { theme } = await chrome.storage.sync.get('theme');
-    document.documentElement.setAttribute('data-theme', theme || 'light');
+    applyThemeSetting(theme || 'light');
+    followSystemTheme();
   } catch {
     document.documentElement.setAttribute('data-theme', 'light');
   }

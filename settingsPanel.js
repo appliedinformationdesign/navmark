@@ -23,7 +23,6 @@ function buildPanel() {
                <h2 id="settings-panel-title">Settings</h2>
                <button type="button" class="settings-panel-close" aria-label="Close settings" title="Close (Esc)">&times;</button>
           </div>
-          <p class="settings-panel-hint">Changes apply right away.</p>
           <div class="settings-panel-body"></div>
           <div class="settings-panel-footer">
                <a href="options.html" class="settings-panel-fullpage">Open the full Settings page</a>

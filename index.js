@@ -5,6 +5,7 @@
 
 import { openPublicAIModal } from './aipublic.js';
 import { openSettingsPanel } from './settingsPanel.js';
+import { applyThemeSetting, followSystemTheme } from './utils/theme.js';
 import { applyStoredBackground, watchBackgroundChanges } from './settingsForm.js';
 import {
      initFolderList,
@@ -1361,26 +1362,18 @@ import { setupMessageRouter } from './messageRouter.js';
 
 //---Setup Functions 1 to 7---
 //1a
+// Apply a saved theme setting ('light', 'dark' or 'system') to this page.
 function applyTheme(theme) {
-     const html = document.documentElement;
-
-     if (theme === 'dark') {
-          html.setAttribute('data-theme', 'dark');
-     } else if (theme === 'light') {
-          html.setAttribute('data-theme', 'light');
-     } else {
-          html.removeAttribute('data-theme');
-     }
+     applyThemeSetting(theme);
 }
 
 //1b
+// Read the saved theme and apply it; 'system' keeps following the computer.
 function applyStoredTheme() {
      chrome.storage.sync.get('theme', ({ theme }) => {
-          applyTheme(theme || 'system');
-          if (!theme || theme === 'system') {
-               listenForSystemTheme();
-          }
+          applyTheme(theme || 'light');
      });
+     followSystemTheme();
 }
 
 //2
@@ -1676,24 +1669,8 @@ async function getFolderNodeById(id) {
 // --------------------
 
 //THEME SELECTOR
-// Listen for system theme changes if "system" is selected
-function listenForSystemTheme() {
-     window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', (e) => {
-          chrome.storage.sync.get('theme', ({ theme }) => {
-               if (!theme || theme === 'system') {
-                    applyTheme('system');
-               }
-          });
-     });
-}
-
-// On load, apply saved theme
-chrome.storage.sync.get('theme', ({ theme }) => {
-     applyTheme(theme || 'system');
-     if (!theme || theme === 'system') {
-          listenForSystemTheme();
-     }
-});
+// Apply the saved theme as early as possible (see utils/theme.js).
+applyStoredTheme();
 
 chrome.windows.getCurrent((window) => {
      currentWindowId = window.id;
