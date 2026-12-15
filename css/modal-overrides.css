@@ -293,3 +293,101 @@
 .tab-actions .tab-close-btn {
   min-width: 80px !important;
 }
+
+
+/* ══ ADD FOLDER pop-up (#add-folder-modal, built in index.js) ════════
+ * Same frame as the Add New Bookmark dialog (#bookmark-modal): a 10px
+ * card-colored frame with a thin border and soft shadow, around an inner
+ * panel in the page background color. No hover change.
+ * JS places the card beside the Add Folder ghost (inline left/top);
+ * .af-centered is the fallback when there is no ghost to anchor to.
+ */
+
+#add-folder-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 12000;
+}
+
+#add-folder-modal .af-backdrop {
+  position: absolute;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.12);
+}
+
+#add-folder-modal .af-dialog {
+  position: fixed;
+  width: 200px;
+  box-sizing: border-box;
+  padding: 10px;
+  background: var(--color-card);
+  border: 1px solid var(--color-border);
+  border-radius: 10px;
+  box-shadow: 0 4px 24px rgba(0, 0, 0, 0.10), 0 1px 4px rgba(0, 0, 0, 0.07);
+}
+:root[data-theme="light"] #add-folder-modal .af-dialog {
+  background: #ffffff;
+  border-color: rgba(0, 0, 0, 0.10);
+}
+
+#add-folder-modal.af-centered .af-dialog {
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+}
+
+#add-folder-modal .af-body {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 12px 14px;
+  background: var(--background-color);
+}
+
+#add-folder-modal .af-icon {
+  display: block;
+  width: 28px;
+  height: 28px;
+  -webkit-user-drag: none;
+}
+
+#add-folder-modal .af-close {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  background: transparent;
+  border: none;
+  cursor: pointer;
+  color: var(--color-text-light);
+  font-size: var(--fs-md);
+  line-height: 1;
+  padding: 2px 6px;
+}
+#add-folder-modal .af-close:hover {
+  color: #c62828;
+}
+
+#add-folder-modal .af-input {
+  width: 100%;
+}
+
+/* Quick grow-in from the side the ghost is on. */
+#add-folder-modal.af-open .af-dialog {
+  animation: af-pop 140ms cubic-bezier(.2, .7, .2, 1) both;
+  transform-origin: left top;
+}
+#add-folder-modal .af-dialog[data-side="left"] {
+  transform-origin: right top;
+}
+#add-folder-modal.af-centered.af-open .af-dialog {
+  animation: none;
+}
+@keyframes af-pop {
+  from { transform: scale(.85); opacity: 0; }
+  to   { transform: scale(1);   opacity: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  #add-folder-modal.af-open .af-dialog { animation: none; }
+}

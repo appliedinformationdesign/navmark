@@ -1922,7 +1922,7 @@ function createAddFolderCard() {
      const open = (e) => {
           e.preventDefault();
           e.stopPropagation();
-          openAddFolderModal();
+          openAddFolderModal(card);
      };
      card.addEventListener('click', open);
      card.addEventListener('contextmenu', open); // same as Add Bookmark: right-click does the same
@@ -4160,56 +4160,82 @@ function isDescendant(possibleDescendantId, targetFolderId, folderMap) {
 // ADD A NEW FOLDER add new folder open add folder modal
 // ---------------
 
-// Minimal, centered "Add Folder" modal
-function openAddFolderModal() {
+// Small "Add Folder" pop-up. It opens next to the Add Folder ghost that was
+// clicked (anchorEl), or in the middle of the page when there is no anchor.
+// Styles: css/modal-overrides.css ("ADD FOLDER pop-up").
+function openAddFolderModal(anchorEl = null) {
      // kill any existing
      document.getElementById('add-folder-modal')?.remove();
 
      const host = document.createElement('div');
      host.id = 'add-folder-modal';
-     host.className = 'dropdown-modal'; // reuse my modal host styles
      host.innerHTML = `
-<div class="folder-card folder-card--modal modal-card" role="dialog" aria-modal="true" aria-labelledby="add-folder-title">
-  <div class="folder-card-header">
-
-    <div class="icon-side-left"></div>
-
-    <div class="icon-center">
-      <img src="icons/folder_open_24dp_B7B7B7_FILL0_wght400_GRAD0_opsz24.png"
-           class="folder-icon-image"
-           alt="Folder Icon">
-    </div>
-
-    <div class="icon-side">
-      <button id="add-folder-cancel" class="folder-delete-btn" title="Cancel">✕</button>
-    </div>
-
-  </div>
-
-  <div class="folder-title-wrapper" style="margin-top: 12px;">
-    <input id="new-folder-title-input" class="folder-title-edit" type="text" placeholder="Folder name" />
-  </div>
-
-  <div class="folder-actions" style="display:flex; gap:8px; margin-top:12px;">
-    <button id="add-folder-save" class="bm-btn bm-btn-primary">Save</button>
+<div class="af-backdrop" data-role="backdrop"></div>
+<div class="modal-card af-dialog" role="dialog" aria-modal="true" aria-label="New folder">
+  <div class="af-body">
+    <button id="add-folder-cancel" class="af-close" type="button" title="Cancel" aria-label="Cancel">✕</button>
+    <img src="icons/folder_open_24dp_B7B7B7_FILL0_wght400_GRAD0_opsz24.png"
+         class="af-icon" alt="" draggable="false">
+    <input id="new-folder-title-input" class="folder-title-edit af-input" type="text"
+           placeholder="Folder name" aria-label="Folder name" />
+    <button id="add-folder-save" class="bm-btn bm-btn-primary af-save" type="button">Save</button>
   </div>
 </div>
 `;
-
-     // show it
      document.body.appendChild(host);
-     host.style.display = 'block';
+     const card = host.querySelector('.af-dialog');
 
-     // mark modal open & shield background so dropdowns stay put
+     // Place the pop-up beside the ghost: to its right, top edges level.
+     // If there is no room on the right, use the left; keep it on screen.
+     const place = () => {
+          if (!anchorEl || !anchorEl.isConnected) {
+               host.classList.add('af-centered');
+               return;
+          }
+          const gap = 10, margin = 8;
+          const a = anchorEl.getBoundingClientRect();
+          const w = card.offsetWidth, h = card.offsetHeight;
+          const vw = document.documentElement.clientWidth, vh = window.innerHeight;
+          let left = a.right + gap;
+          let side = 'right';
+          if (left + w > vw - margin) {
+               left = a.left - gap - w;
+               side = 'left';
+          }
+          if (left < margin) left = Math.max(margin, Math.min(a.left, vw - margin - w));
+          let top = a.top;
+          top = Math.max(margin, Math.min(top, vh - margin - h));
+          card.style.left = `${Math.round(left)}px`;
+          card.style.top = `${Math.round(top)}px`;
+          card.dataset.side = side;
+     };
+     place();
+     host.classList.add('af-open');
+
+     const onResize = () => place();
+     window.addEventListener('resize', onResize);
+     window.addEventListener('scroll', onResize, true);
+
+     // close helpers
+     const close = () => {
+          host.remove();
+          window.removeEventListener('resize', onResize);
+          window.removeEventListener('scroll', onResize, true);
+          window.__teardownAddFolderShield?.();
+          window.modalOpen = false;
+     };
+
+     // mark modal open & shield background so dropdowns stay put.
+     // A click outside the pop-up cancels it.
      window.modalOpen = true;
      window.__teardownAddFolderShield?.();
      window.__teardownAddFolderShield = (() => {
           const cancelBubble = (e) => {
-               // let events inside the modal card pass; swallow outside
-               const card = host.querySelector('.modal-card');
-               if (!card || !card.contains(e.target)) {
+               // let events inside the pop-up pass; swallow outside
+               if (!card.contains(e.target)) {
                     e.stopPropagation();
                     e.preventDefault();
+                    if (e.type === 'click') close();
                }
           };
 
@@ -4231,13 +4257,6 @@ function openAddFolderModal() {
      input.value = '';
      setTimeout(() => input.focus(), 30);
 
-     // close helpers
-     const close = () => {
-          host.remove();
-          window.__teardownAddFolderShield?.();
-          window.modalOpen = false;
-     };
-
      // actions
      host.querySelector('#add-folder-cancel').onclick = close;
 
@@ -4256,18 +4275,6 @@ function openAddFolderModal() {
                close();
           }
      });
-
-     const closeBtn = host.querySelector('#add-folder-close');
-     if (closeBtn) closeBtn.addEventListener('click', close);
-
-     // clicking the translucent backdrop = cancel
-     const backdrop = host.querySelector('[data-role="backdrop"]');
-
-     if (backdrop) {
-          backdrop.addEventListener('click', close);
-     } else {
-          warn('[modal] missing backdrop [data-role="backdrop"]');
-     }
 }
 
 // --------------------
