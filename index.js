@@ -697,7 +697,20 @@ const gridEl = () => document.getElementById('bookmark-grid');
 // Find a tile by bookmark id (each tile needs data-bmid="<id>")
 const tileById = (id) => gridEl()?.querySelector(`[data-bmid="${CSS.escape(String(id))}"]`);
 
+// Re-lay the bookmark grid in a new order (after a drag to reorder), reusing the
+// cards already on screen. Holds the page's scroll position while it works.
 async function reflowGridFromOrder(folderId, orderOpt) {
+     const scrollHold = holdPageScroll();
+     try {
+          await reflowGridFromOrderInner(folderId, orderOpt);
+     } finally {
+          scrollHold.release();
+     }
+}
+
+// The work of reflowGridFromOrder. Cards move into a fragment one by one and the
+// loop can pause for bookmark lookups, so the grid is briefly empty (hence the hold).
+async function reflowGridFromOrderInner(folderId, orderOpt) {
      const key = `bookmarkUserOrder${folderId}`;
      let order = orderOpt;
 
@@ -1728,6 +1741,8 @@ function buildMultiDragGhost(count) {
 // Render folder view //////////////////////////////////////////////
 ////////////////////////////////////////////////////////////////////
 
+// Draw a folder's page: breadcrumb, sibling nav, bookmark grid and folder row.
+// Called on every folder change and after edits; same-folder redraws keep the scroll.
 async function renderFolderView(targetFolder, parentFolder = null) {
      // Resolve the folder we're actually rendering
      const folderId = String(targetFolder?.id);
