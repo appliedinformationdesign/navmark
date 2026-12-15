@@ -4,6 +4,7 @@
 
 import { setupMessageRouter } from './messageRouter.js';
 import { dlog } from './utils/logger.js';
+import { applyThemeSetting, followSystemTheme } from './utils/theme.js';
 import { renderSettingsForm, watchBackgroundChanges } from './settingsForm.js';
 
 dlog('✅ options.js loaded'); // prints in dev, silent in production
@@ -23,15 +24,14 @@ setupMessageRouter({
      },
      onThemeChange: (theme) => {
           dlog('🌓 Theme changed (received via router):', theme);
-          document.documentElement.setAttribute('data-theme', theme);
+          applyThemeSetting(theme);
      },
 });
 
 onReady(() => {
      // Apply the saved theme to this page
-     chrome.storage.sync.get('theme', ({ theme }) => {
-          document.documentElement.setAttribute('data-theme', theme || 'light');
-     });
+     chrome.storage.sync.get('theme', ({ theme }) => applyThemeSetting(theme || 'light'));
+     followSystemTheme();
 
      const mount = document.getElementById('settings-form');
      if (mount) renderSettingsForm(mount);

@@ -1,0 +1,151 @@
+/* Settings form controls (settingsForm.js), used by the Settings panel
+   and the full Settings page. Controls are sized to their content. */
+
+/* Segmented buttons: a row of choices, the pressed one filled in */
+.settings-form .seg {
+  display: inline-flex;
+  width: max-content;
+  max-width: 100%;
+  border: 1px solid var(--color-border-strong);
+  border-radius: 8px;
+  overflow: hidden;
+  background: var(--color-folder);
+}
+
+.settings-form .seg button {
+  border: 0;
+  margin: 0;
+  background: transparent;
+  color: var(--color-text);
+  padding: 5px 14px;
+  font-size: var(--fs-md);
+  cursor: pointer;
+}
+
+.settings-form .seg button + button {
+  border-left: 1px solid var(--color-border);
+}
+
+.settings-form .seg button[aria-pressed="true"] {
+  background: var(--color-text);
+  color: var(--color-bg-alt);
+  font-weight: 600;
+  cursor: default;
+}
+
+.settings-form .seg button:not([aria-pressed="true"]):hover {
+  background: var(--color-folder-hover);
+}
+
+.settings-form .seg button:focus-visible,
+.settings-form .stepper button:focus-visible,
+.settings-form .auto-chip:focus-visible {
+  outline: 2px solid var(--color-text);
+  outline-offset: -3px;
+}
+
+/* Controls that sit side by side on one line */
+.settings-form .ctl-line {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+/* Grid columns stepper: [− n +] */
+.settings-form .stepper {
+  display: inline-flex;
+  align-items: stretch;
+  border: 1px solid var(--color-border-strong);
+  border-radius: 8px;
+  overflow: hidden;
+  background: var(--color-folder);
+}
+
+.settings-form .stepper button {
+  width: 32px;
+  border: 0;
+  margin: 0;
+  background: transparent;
+  color: var(--color-text);
+  font-size: 18px;
+  line-height: 28px;
+  cursor: pointer;
+}
+
+.settings-form .stepper button:hover:not(:disabled) {
+  background: var(--color-folder-hover);
+}
+
+.settings-form .stepper button:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.settings-form .stepper output {
+  min-width: 44px;
+  padding: 0 4px;
+  text-align: center;
+  font-weight: 600;
+  line-height: 30px;
+  border-left: 1px solid var(--color-border);
+  border-right: 1px solid var(--color-border);
+}
+
+/* Auto button next to the stepper (shown only when a number is set) */
+.settings-form .auto-chip {
+  border: 1px solid var(--color-border);
+  border-radius: 999px;
+  padding: 3px 12px;
+  background: transparent;
+  color: var(--color-text);
+  cursor: pointer;
+}
+
+.settings-form .auto-chip:hover {
+  background: var(--color-folder-hover);
+}
+
+.settings-form .auto-chip[hidden] {
+  display: none;
+}
+
+/* Background color swatch */
+.settings-form #bg-color-picker {
+  width: 48px;
+  height: 32px;
+  cursor: pointer;
+}
+
+/* Short explanation under a control */
+.settings-form .setting-hint {
+  flex-basis: 100%;
+  color: var(--color-text-light);
+  font-size: 0.88em;
+}
+
+/* Start folder list: as wide as its text, never wider than the column */
+.settings-form select#default-folder-select {
+  width: auto;
+  max-width: 100%;
+  min-width: 0;
+  flex: 0 1 auto;
+  box-sizing: border-box;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  overflow: hidden;
+  cursor: pointer;
+}
+
+/* Full Settings page: labels sit left of controls, so line the hint up
+   under the controls (on narrow windows the rows stack instead). */
+@media (min-width: 641px) {
+  .options-container .settings-form .setting-hint {
+    margin-left: 270px;
+  }
+
+  /* Keep the start-folder list beside its label */
+  .options-container .settings-form select#default-folder-select {
+    max-width: 320px;
+  }
+}

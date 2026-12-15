@@ -12,6 +12,7 @@
 // in localStorage).
 
 import { dlog } from './utils/logger.js';
+import { applyThemeSetting } from './utils/theme.js';
 
 // ---------- keys and limits ----------
 const KEY_HIDE_CLOCK = 'hideClock';
@@ -37,95 +38,126 @@ function safeSendMessage(message) {
 }
 
 // ---------- markup ----------
-function gridColumnOptions() {
-     let html = '<option value="auto">Auto</option>';
-     for (let n = 1; n <= 19; n++) html += `<option value="${n}">${n}</option>`;
-     return html;
+
+// Choices for the button-group settings: [stored value, button text].
+const THEME_CHOICES = [
+     ['light', 'Light'],
+     ['dark', 'Dark'],
+     ['system', 'System'],
+];
+const SIZE_CHOICES = [
+     ['large', 'Large'],
+     ['medium', 'Medium'],
+     ['compact', 'Compact'],
+];
+const PLACEMENT_CHOICES = [
+     ['below', 'Below'],
+     ['grid', 'In grid'],
+     ['both', 'Both'],
+];
+
+// One-line explanation under the Folders buttons, per choice.
+const PLACEMENT_HINTS = {
+     below: 'Folders sit below your bookmarks, A to Z.',
+     grid: 'Folders mix in with your bookmarks, where you drag them.',
+     both: 'Folders show in the grid and again below, A to Z.',
+};
+
+const GRID_MAX_COLUMNS = 19;
+const GRID_FALLBACK_COLUMNS = 8; // where the stepper starts from Auto if the grid can't be measured
+
+// Markup for a row of buttons that act like radio buttons (one is pressed).
+// extra: optional markup placed under the buttons (e.g. a hint line).
+function segmentedHtml(id, label, choices, extra = '') {
+     const buttons = choices
+          .map(
+               ([value, text]) =>
+                    `<button type="button" data-value="${value}" aria-pressed="false">${text}</button>`
+          )
+          .join('');
+     return `
+  <div class="form-row">
+    <label id="${id}-label">${label}</label>
+    <div id="${id}" class="seg" role="group" aria-labelledby="${id}-label">${buttons}</div>${extra}
+  </div>`;
 }
 
 const FORM_HTML = `
 <div class="options-section settings-form">
+${segmentedHtml('theme-buttons', 'Theme', THEME_CHOICES)}
 
   <div class="form-row">
-    <label for="theme-selector">Set Light or Dark Color Theme:</label>
-    <select id="theme-selector" class="grow">
-      <option value="light">Light</option>
-      <option value="dark">Dark</option>
-    </select>
+    <label for="bg-color-picker">Background color</label>
+    <div class="ctl-line">
+      <input id="bg-color-picker" type="color" value="#e3f2fd">
+      <button id="reset-bg-color" type="button">Reset</button>
+    </div>
   </div>
 
   <div class="form-row">
-    <label for="bg-color-picker">Background Override Color:</label>
-    <input id="bg-color-picker" type="color" value="#e3f2fd"
-           style="width:48px; height:32px; vertical-align:middle; margin-right:4px;">
-    <button id="reset-bg-color" type="button">Reset</button>
+    <label>Background image (under 2 MB)</label>
+    <div class="ctl-line">
+      <input id="bg-image-input" type="file" accept="image/*" class="sr-only">
+      <button id="bg-image-toggle" class="imageToggleBtn" type="button">Select Background Image</button>
+      <span id="file-name-display" class="file-name" style="display:none;"></span>
+    </div>
   </div>
 
   <div class="form-row">
-    <label>Background Image (Under 2MB):</label>
-    <input id="bg-image-input" type="file" accept="image/*" class="sr-only">
-    <button id="bg-image-toggle" class="imageToggleBtn" type="button">Select Background Image</button>
-    <span id="file-name-display" class="file-name" style="display:none;"></span>
+    <label id="grid-columns-label">Grid columns</label>
+    <div class="ctl-line" role="group" aria-labelledby="grid-columns-label">
+      <div class="stepper">
+        <button type="button" id="grid-columns-down" aria-label="Fewer columns">&minus;</button>
+        <output id="grid-columns-value" aria-live="polite">Auto</output>
+        <button type="button" id="grid-columns-up" aria-label="More columns">+</button>
+      </div>
+      <button type="button" id="grid-columns-auto" class="auto-chip" hidden
+              title="Back to Auto: as many columns as fit the window">Auto</button>
+    </div>
   </div>
+${segmentedHtml('icon-size-buttons', 'Bookmark size', SIZE_CHOICES)}
 
-  <div class="form-row">
-    <label for="grid-columns-select">Grid Columns:</label>
-    <select id="grid-columns-select" class="grow">${gridColumnOptions()}</select>
-  </div>
-
-  <div class="form-row">
-    <label for="icon-size-select">Bookmark Size:</label>
-    <select id="icon-size-select" class="grow">
-      <option value="large">Large</option>
-      <option value="medium">Medium</option>
-      <option value="compact">Compact</option>
-    </select>
-  </div>
-
-  <div class="form-row">
-    <label for="folder-placement-select">Folders:</label>
-    <select id="folder-placement-select" class="grow">
-      <option value="below">Below the bookmarks, A to Z</option>
-      <option value="grid">In the bookmark grid, where you drag them</option>
-      <option value="both">Both</option>
-    </select>
-  </div>
+${segmentedHtml(
+     'folder-placement-buttons',
+     'Folders',
+     PLACEMENT_CHOICES,
+     '<div id="folder-placement-hint" class="setting-hint"></div>'
+)}
 
   <div class="form-row row-default-folder">
-    <label for="default-folder-select">Default Start Folder:</label>
-    <select id="default-folder-select" class="grow"
-            style="box-sizing:border-box; text-overflow:ellipsis; white-space:nowrap; overflow:hidden;">
+    <label for="default-folder-select">Default start folder</label>
+    <select id="default-folder-select">
       <option value="">(Choose on next use)</option>
     </select>
   </div>
 
   <div class="form-row checkbox">
     <label>
-      <input id="resume-last-folder-toggle" type="checkbox">Resume in last open folder (recommended). Overrides default start folder.
+      <input id="resume-last-folder-toggle" type="checkbox">Resume in the last open folder (recommended). Overrides the start folder.
     </label>
   </div>
 
   <div class="form-row checkbox">
     <label>
-      <input type="checkbox" id="opt-show-clock">Show Date/Time Clock - uncheck to hide.
+      <input type="checkbox" id="opt-show-clock">Show date and time clock
     </label>
   </div>
 
   <div class="form-row checkbox">
     <label>
-      <input type="checkbox" id="opt-show-folder-dots">Show neighbor-folder dots (dots and arrows to step between folders at the same level) - uncheck to hide.
+      <input type="checkbox" id="opt-show-folder-dots">Show neighbor-folder dots (step between folders at the same level)
     </label>
   </div>
 
   <div class="form-row checkbox">
     <label>
-      <input type="checkbox" id="opt-show-hoverhint">Show Bookmark Manager pop-up - uncheck to hide.
+      <input type="checkbox" id="opt-show-hoverhint">Show Bookmark Manager pop-up
     </label>
   </div>
 
   <div class="form-row checkbox">
     <label class="option-toggle">
-      <input type="checkbox" id="use-favicon-service">Show site icons (favicons from websites and Google’s favicon service). Uncheck to show locally generated letter icons only.
+      <input type="checkbox" id="use-favicon-service">Show site icons (from websites and Google’s favicon service). Off: letter icons only.
     </label>
   </div>
 
@@ -162,18 +194,45 @@ export function watchBackgroundChanges(onChange) {
 // ---------- form wiring ----------
 // Each setup function gets the form's root element and wires one setting.
 
-function setupThemeSelector(root) {
-     const sel = root.querySelector('#theme-selector');
-     const applyTheme = (t) => document.documentElement.setAttribute('data-theme', t || 'light');
+// Wire a row of segmented buttons to one stored setting.
+// Shows the saved choice as pressed; a click saves it and calls onChoose.
+function setupSegmented(root, { id, area, key, defaultValue, onChoose }) {
+     const group = root.querySelector('#' + id);
+     const buttons = [...group.querySelectorAll('button[data-value]')];
 
-     chrome.storage.sync.get('theme', ({ theme }) => {
-          sel.value = theme || 'light';
+     // Mark one button as pressed
+     const show = (value) => {
+          buttons.forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.value === value)));
+     };
+
+     chrome.storage[area].get({ [key]: defaultValue }, (res) => {
+          const value = buttons.some((b) => b.dataset.value === res[key]) ? res[key] : defaultValue;
+          show(value);
+          onChoose?.(value, { initial: true });
      });
 
-     sel.addEventListener('change', () => {
-          chrome.storage.sync.set({ theme: sel.value });
-          applyTheme(sel.value);
-          safeSendMessage({ type: 'themeChanged', theme: sel.value });
+     group.addEventListener('click', (e) => {
+          const btn = e.target.closest('button[data-value]');
+          if (!btn || btn.getAttribute('aria-pressed') === 'true') return;
+          const value = btn.dataset.value;
+          show(value);
+          chrome.storage[area].set({ [key]: value });
+          onChoose?.(value, { initial: false });
+     });
+}
+
+// Theme: Light / Dark / System. Applies to this page at once and tells other pages.
+function setupThemeButtons(root) {
+     setupSegmented(root, {
+          id: 'theme-buttons',
+          area: 'sync',
+          key: 'theme',
+          defaultValue: 'light',
+          onChoose: (theme, { initial }) => {
+               if (initial) return;
+               applyThemeSetting(theme);
+               safeSendMessage({ type: 'themeChanged', theme });
+          },
      });
 }
 
@@ -212,7 +271,9 @@ function showImageState(root) {
      const on = hasBgImage();
      btn.textContent = on ? 'Clear Image' : 'Select Background Image';
      btn.setAttribute('aria-pressed', on ? 'true' : 'false');
-     nameSpan.textContent = on ? localStorage.getItem('backgroundImageName') || '(custom image)' : '';
+     nameSpan.textContent = on
+          ? localStorage.getItem('backgroundImageName') || '(custom image)'
+          : '';
      nameSpan.style.display = on ? 'inline' : 'none';
 }
 
@@ -270,53 +331,125 @@ function setupBackgroundImage(root) {
      });
 }
 
-function setupGridSelect(root) {
-     const sel = root.querySelector('#grid-columns-select');
+// How many columns the grid shows right now (Auto mode), or a fallback
+// when there is no grid on this page (the full Settings page).
+function currentGridColumnCount() {
+     const grid = document.getElementById('bookmark-grid');
+     if (!grid) return GRID_FALLBACK_COLUMNS;
+     const tracks = getComputedStyle(grid)
+          .gridTemplateColumns.split(' ')
+          .filter((t) => parseFloat(t) > 0);
+     return Math.min(GRID_MAX_COLUMNS, Math.max(1, tracks.length || GRID_FALLBACK_COLUMNS));
+}
+
+// Grid columns stepper: [− n +]. Shows "Auto" in Auto mode; once a number is
+// chosen, an Auto button appears beside it to go back. Stored as 'auto' or '1'..'19'.
+function setupGridStepper(root) {
+     const out = root.querySelector('#grid-columns-value');
+     const down = root.querySelector('#grid-columns-down');
+     const up = root.querySelector('#grid-columns-up');
+     const autoBtn = root.querySelector('#grid-columns-auto');
+     let value = 'auto';
+
+     // Show a value; save it unless this is the first load
+     const set = (next, save = true) => {
+          value = next;
+          const isAuto = value === 'auto';
+          out.textContent = isAuto ? 'Auto' : value;
+          autoBtn.hidden = isAuto; // the stepper already says "Auto"
+          down.disabled = !isAuto && Number(value) <= 1;
+          up.disabled = !isAuto && Number(value) >= GRID_MAX_COLUMNS;
+          if (save) chrome.storage.sync.set({ gridColumns: value });
+     };
+
      chrome.storage.sync.get('gridColumns').then(({ gridColumns }) => {
-          sel.value = !gridColumns || gridColumns === 'auto-fit' ? 'auto' : gridColumns;
+          const n = parseInt(gridColumns, 10);
+          set(Number.isFinite(n) && n > 0 ? String(Math.min(n, GRID_MAX_COLUMNS)) : 'auto', false);
      });
-     sel.addEventListener('change', () => {
-          chrome.storage.sync.set({ gridColumns: sel.value });
+
+     // From Auto, the first step starts at the number of columns showing now
+     const step = (delta) => {
+          const from = value === 'auto' ? currentGridColumnCount() : Number(value);
+          const target = value === 'auto' ? from + (delta > 0 ? 1 : -1) : from + delta;
+          set(String(Math.min(GRID_MAX_COLUMNS, Math.max(1, target))));
+     };
+     down.addEventListener('click', () => step(-1));
+     up.addEventListener('click', () => step(1));
+     autoBtn.addEventListener('click', () => {
+          if (value !== 'auto') set('auto');
      });
 }
 
-function setupIconSizeSelect(root) {
-     const sel = root.querySelector('#icon-size-select');
-     chrome.storage.sync.get({ iconSize: 'large' }).then(({ iconSize }) => {
-          sel.value = iconSize;
-     });
-     sel.addEventListener('change', () => {
-          chrome.storage.sync.set({ iconSize: sel.value });
+// Bookmark size: Large / Medium / Compact.
+function setupIconSizeButtons(root) {
+     setupSegmented(root, {
+          id: 'icon-size-buttons',
+          area: 'sync',
+          key: 'iconSize',
+          defaultValue: 'large',
      });
 }
 
 // Where folder cards appear (gridFolders.js reads this and redraws the page).
-function setupFolderPlacementSelect(root) {
-     const sel = root.querySelector('#folder-placement-select');
-     chrome.storage.sync.get({ folderPlacement: 'below' }).then(({ folderPlacement }) => {
-          sel.value = folderPlacement;
+// The hint line under the buttons follows the choice.
+function setupFolderPlacementButtons(root) {
+     const hint = root.querySelector('#folder-placement-hint');
+     setupSegmented(root, {
+          id: 'folder-placement-buttons',
+          area: 'sync',
+          key: 'folderPlacement',
+          defaultValue: 'below',
+          onChoose: (value) => {
+               hint.textContent = PLACEMENT_HINTS[value] || '';
+          },
      });
-     sel.addEventListener('change', () => {
-          chrome.storage.sync.set({ folderPlacement: sel.value });
-     });
+}
+
+// Folder path for the start-folder list, shortened in the middle when long:
+// "Bookmarks bar › … › Recipes". Keeps the list about as wide as the panel.
+const PATH_SEPARATOR = ' › ';
+const PATH_MAX_CHARS = 48;
+function shortFolderLabel(parts) {
+     const full = parts.join(PATH_SEPARATOR);
+     if (full.length <= PATH_MAX_CHARS || parts.length < 2) return clipEnd(full, PATH_MAX_CHARS);
+     const first = parts[0];
+     const last = parts[parts.length - 1];
+     const head =
+          parts.length > 2 ? first + PATH_SEPARATOR + '…' + PATH_SEPARATOR : first + PATH_SEPARATOR;
+     return head + clipEnd(last, Math.max(12, PATH_MAX_CHARS - head.length));
+}
+
+// Cut text to max characters, ending with "…" when cut.
+function clipEnd(text, max) {
+     return text.length <= max ? text : text.slice(0, max - 1).trimEnd() + '…';
 }
 
 // Fill the Default Start Folder list. New users default to the Bookmarks bar.
 async function setupDefaultFolderSelect(root) {
      const sel = root.querySelector('#default-folder-select');
+     // Hovering the closed list shows the chosen folder's full path
+     const showFullPath = () => {
+          sel.title = sel.selectedOptions[0]?.title || '';
+     };
      sel.addEventListener('change', () => {
           chrome.storage.local.set({ defaultFolderId: sel.value });
+          showFullPath();
      });
 
      const [treeRoot] = await chrome.bookmarks.getTree();
      const folders = [];
      let bookmarksBarId = null;
 
+     // Walk the tree. The invisible root (no title) is listed as "Top level".
      (function collect(node, path) {
           if (node.url) return;
-          const newPath = [...path, node.title || ''];
-          const label = newPath.join(' / ');
-          folders.push({ id: node.id, label });
+          const isRoot = path.length === 0 && !node.title;
+          const newPath = isRoot ? [] : [...path, node.title || '(untitled)'];
+          folders.push({
+               id: node.id,
+               label: isRoot ? 'Top level (all bookmarks)' : shortFolderLabel(newPath),
+               full: isRoot ? 'Top level (all bookmarks)' : newPath.join(PATH_SEPARATOR),
+          });
 
           // Chrome: "Bookmarks bar" (id "1"); Firefox: "Bookmarks Toolbar" (id "toolbar_____")
           if (
@@ -337,6 +470,7 @@ async function setupDefaultFolderSelect(root) {
           const opt = document.createElement('option');
           opt.value = f.id;
           opt.textContent = f.label;
+          opt.title = f.full; // full path on hover
           sel.appendChild(opt);
      }
 
@@ -348,6 +482,7 @@ async function setupDefaultFolderSelect(root) {
           chrome.storage.local.set({ defaultFolderId: bookmarksBarId });
           dlog('💾 Initialized defaultFolderId to Bookmarks bar:', bookmarksBarId);
      }
+     showFullPath();
 }
 
 // A checkbox backed by one stored value.
@@ -373,12 +508,12 @@ export function renderSettingsForm(container) {
      container.innerHTML = FORM_HTML;
      const root = container;
 
-     setupThemeSelector(root);
+     setupThemeButtons(root);
      setupColorPicker(root);
      setupBackgroundImage(root);
-     setupGridSelect(root);
-     setupIconSizeSelect(root);
-     setupFolderPlacementSelect(root);
+     setupGridStepper(root);
+     setupIconSizeButtons(root);
+     setupFolderPlacementButtons(root);
      setupDefaultFolderSelect(root).catch((err) =>
           console.warn('[settings] could not load folders', err)
      );

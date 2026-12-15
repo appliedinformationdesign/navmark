@@ -66,12 +66,6 @@
   background: var(--color-folder);
 }
 
-.settings-panel-hint {
-  margin: 2px 0 8px;
-  color: var(--color-text-light);
-  font-size: 0.9em;
-}
-
 .settings-panel-body {
   flex: 1 1 auto;
   overflow-y: auto;
@@ -92,24 +86,11 @@
   min-width: 0;
 }
 
-.settings-panel .form-row .grow,
-.settings-panel .row-default-folder select#default-folder-select {
-  min-width: 0;
-  width: 100%;
-  flex: 0 0 auto;
-}
-
-/* Rows with a swatch or button: keep the controls side by side */
-.settings-panel .form-row:has(#bg-color-picker),
-.settings-panel .form-row:has(#bg-image-toggle) {
-  flex-direction: row;
-  flex-wrap: wrap;
-  align-items: center;
-}
-
-.settings-panel .form-row:has(#bg-color-picker) > label,
-.settings-panel .form-row:has(#bg-image-toggle) > label {
-  flex-basis: 100%;
+/* Controls keep their own width (see settings-form.css) */
+.settings-panel .form-row > .seg,
+.settings-panel .form-row > .ctl-line,
+.settings-panel .form-row > select {
+  align-self: flex-start;
 }
 
 .settings-panel .form-row.checkbox > label {
