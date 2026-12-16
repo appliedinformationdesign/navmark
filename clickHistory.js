@@ -11,6 +11,7 @@ import {
      formatPerMonth,
      formatWeekLabel,
      formatShortDate,
+     opensInLastDays,
      perMonthPendingTip,
      PER_MONTH_MIN_DAYS,
 } from './utils/usageStats.js';
@@ -19,15 +20,35 @@ const PANEL_ID = 'click-history-dropdown';
 
 // Sortable columns. Pick a column by clicking its name; pick the direction with
 // the ▼ (high to low) / ▲ (low to high) arrows under it. The choice is remembered.
+// `tip` is the hover explanation; `help: true` marks names with a dotted underline
+// so people know there's an explanation without it taking screen space.
 const COLUMNS = [
-     { key: 'opens', label: 'Opens', tip: 'Total opens since counting started' },
-     { key: 'perMonth', label: 'Per month', tip: 'Opens per month since saved (or since counting started)' },
-     { key: 'recent', label: 'Last 4 weeks', tip: 'Opens in the last 4 weeks' },
-     { key: 'lastOpened', label: 'Last opened', tip: 'High to low = most recently opened first' },
-     { key: 'busyWeek', label: 'Last busy week', tip: 'Latest week (Mon to Sun) with 2 or more opens' },
+     { key: 'opens', label: 'Opens', tip: 'Total times you opened this bookmark from Navmark since counting started.' },
+     {
+          key: 'perMonth',
+          label: 'Per month',
+          help: true,
+          tip: 'Opens divided by months since you saved the bookmark, or since counting started if later. Never less than 1 month, so a new bookmark is not overstated.',
+     },
+     { key: 'recent', label: 'Last', help: true, tip: 'Opens in the chosen period (counted by week).' },
+     { key: 'lastOpened', label: 'Last opened', tip: 'High to low = most recently opened first.' },
+     {
+          key: 'busyWeek',
+          label: 'Last busy week',
+          help: true,
+          tip: 'The most recent week (Monday to Sunday) in which you opened this bookmark 2 or more times. Single "just checking" opens don\'t count.',
+     },
+];
+// Periods for the "Last …" column (days).
+const PERIODS = [
+     { days: 28, label: '4 weeks' },
+     { days: 90, label: '90 days' },
+     { days: 180, label: '180 days' },
+     { days: 365, label: '1 year' },
 ];
 const SORT_KEY = 'clickHistorySort'; // chrome.storage.local
-const view = { sort: 'opens', dir: 'desc' }; // first-time default: Opens, high to low
+// First-time default: Opens, high to low, last 4 weeks.
+const view = { sort: 'opens', dir: 'desc', period: 28 };
 
 let panel = null;
 const selected = new Set(); // bookmark ids checked for deletion
@@ -73,7 +94,7 @@ function lastOpenedText(days) {
 function sortValue(r, col) {
      const s = r.s;
      if (col === 'perMonth') return s.perMonth ?? s.opens;
-     if (col === 'recent') return s.recent4w;
+     if (col === 'recent') return r.recent;
      if (col === 'lastOpened') return s.daysSinceLast == null ? -Infinity : -s.daysSinceLast;
      if (col === 'busyWeek') return s.lastBusyWeek ? Date.parse(s.lastBusyWeek) : -Infinity;
      return s.opens;
@@ -96,7 +117,8 @@ function sortRows(rows) {
 function rowsHtml(rows) {
      const max = Math.max(1, ...rows.map((r) => r.s.opens));
      return sortRows(rows)
-          .map(({ b, s }) => {
+          .map((r) => {
+               const { b, s } = r;
                const pm = formatPerMonth(s.perMonth);
                const zero = s.opens === 0 ? ' ch-dim' : '';
                const bar = s.opens ? `<span class="ch-bar" style="width:${Math.max(3, Math.round((s.opens / max) * 70))}px"></span>` : '';
@@ -107,7 +129,7 @@ function rowsHtml(rows) {
     <div class="ch-sub">${esc(hostOf(b.url))}${b.path ? ` · ${esc(b.path)}` : ''}</div></td>
   <td class="ch-num${zero}">${bar}${s.opens}</td>
   <td class="ch-num${zero}">${pm == null ? '<span class="ch-pending">–</span>' : pm}</td>
-  <td class="ch-num${s.recent4w ? '' : ' ch-dim'}">${s.recent4w}</td>
+  <td class="ch-num${r.recent ? '' : ' ch-dim'}">${r.recent}</td>
   <td class="ch-num${zero}">${lastOpenedText(s.daysSinceLast)}</td>
   <td class="ch-num${s.lastBusyWeek ? '' : ' ch-dim'}">${s.lastBusyWeek ? esc(formatWeekLabel(s.lastBusyWeek)) : '–'}</td>
 </tr>`;
@@ -139,9 +161,15 @@ export function closeClickHistory() {
 
 // Purpose: header cell HTML for a sortable column: name on top, ▼ ▲ arrows below.
 function headerCell(c, pendingTip) {
-     const tip = c.key === 'perMonth' && pendingTip ? pendingTip : c.tip;
-     return `<th class="ch-num ch-sortable" data-col="${c.key}" title="${esc(tip)}">
-  <button type="button" class="ch-colname">${c.label}</button>
+     const tip = c.key === 'perMonth' && pendingTip ? `${c.tip} ${pendingTip}` : c.tip;
+     const period =
+          c.key === 'recent'
+               ? ` <select class="ch-period" aria-label="Period">${PERIODS.map(
+                      (p) => `<option value="${p.days}"${p.days === view.period ? ' selected' : ''}>${p.label}</option>`
+                 ).join('')}</select>`
+               : '';
+     return `<th class="ch-num ch-sortable" data-col="${c.key}">
+  <span class="ch-colhead"><button type="button" class="ch-colname${c.help ? ' ch-help' : ''}" title="${esc(tip)}">${c.label}</button>${period}</span>
   <span class="ch-arrows">
     <button type="button" data-dir="desc" aria-label="${c.label}, high to low" title="High to low">▼</button>
     <button type="button" data-dir="asc" aria-label="${c.label}, low to high" title="Low to high">▲</button>
@@ -156,12 +184,13 @@ async function loadSort() {
           const v = got[SORT_KEY];
           if (v && COLUMNS.some((c) => c.key === v.sort)) view.sort = v.sort;
           if (v && (v.dir === 'asc' || v.dir === 'desc')) view.dir = v.dir;
+          if (v && PERIODS.some((p) => p.days === v.period)) view.period = v.period;
      } catch {}
 }
 
 // Purpose: remember the sort for next time.
 function saveSort() {
-     chrome.storage.local.set({ [SORT_KEY]: { sort: view.sort, dir: view.dir } }).catch(() => {});
+     chrome.storage.local.set({ [SORT_KEY]: { sort: view.sort, dir: view.dir, period: view.period } }).catch(() => {});
 }
 
 // Purpose: open (or close, if already open) the My Click History pop-up.
@@ -170,7 +199,12 @@ export async function openClickHistory() {
 
      const [bookmarks, usage] = await Promise.all([loadAllBookmarks(), getBookmarkUsage(), loadSort()]);
      const now = Date.now();
-     let rows = bookmarks.map((b) => ({ b, s: summarizeUsage(usage, b, now) }));
+     let rows = bookmarks.map((b) => ({ b, s: summarizeUsage(usage, b, now), recent: 0 }));
+     // Purpose: fill each row's "Last …" count for the chosen period.
+     const computeRecent = () => {
+          for (const r of rows) r.recent = opensInLastDays(usage, r.b.id, view.period, now);
+     };
+     computeRecent();
      const pmPending = now - usage.trackingSince < PER_MONTH_MIN_DAYS * 86400000;
      selected.clear();
 
@@ -189,8 +223,7 @@ export async function openClickHistory() {
     <button type="button" class="ch-close" aria-label="Close">×</button>
   </div>
   <div class="ch-controls">
-    <button type="button" class="ch-delete" disabled>Delete selected</button>
-    <span class="ch-selcount"></span>
+    <button type="button" class="nm-btn nm-btn-danger ch-delete" disabled title="Check the boxes next to bookmarks, then click here to delete them.">Delete selected</button>
     <button type="button" class="ch-clear" hidden>Clear selection</button>
   </div>
   <div class="ch-scroll">
@@ -203,7 +236,7 @@ export async function openClickHistory() {
       <tbody></tbody>
     </table>
   </div>
-  <div class="ch-foot">Click a column name to sort by it; ▼ ▲ set the direction. Click a title to open it (not counted). Check boxes to choose bookmarks to delete.</div>
+  <div class="ch-foot">Click a column name to sort by it; ▼ ▲ set the direction. Hover an underlined name to see how it's counted. Click a title to open it (not counted).</div>
 </div>`;
      document.body.appendChild(panel);
      document.documentElement.classList.add('dropdown-lock');
@@ -211,7 +244,6 @@ export async function openClickHistory() {
 
      const tbody = panel.querySelector('tbody');
      const delBtn = panel.querySelector('.ch-delete');
-     const selCount = panel.querySelector('.ch-selcount');
      const clearBtn = panel.querySelector('.ch-clear');
 
      // Purpose: update the Delete button and "n selected" text.
@@ -219,7 +251,6 @@ export async function openClickHistory() {
           const n = selected.size;
           delBtn.disabled = n === 0;
           delBtn.textContent = n ? `Delete ${n} selected` : 'Delete selected';
-          selCount.textContent = n ? '' : 'Check bookmarks below to delete them.';
           clearBtn.hidden = n === 0;
      };
 
@@ -240,11 +271,21 @@ export async function openClickHistory() {
 
      // Column name = choose that column (high to low); arrow = choose column + direction.
      panel.querySelector('thead').addEventListener('click', (e) => {
+          if (e.target.closest('.ch-period')) return; // the period list has its own handler
           const th = e.target.closest('th[data-col]');
           const btn = e.target.closest('button');
           if (!th || !btn) return;
           view.sort = th.dataset.col;
           view.dir = btn.dataset.dir || 'desc';
+          saveSort();
+          render();
+     });
+
+     // Changing the "Last …" period recounts that column (and sorts by it).
+     panel.querySelector('.ch-period').addEventListener('change', (e) => {
+          view.period = Number(e.target.value) || 28;
+          view.sort = 'recent';
+          computeRecent();
           saveSort();
           render();
      });

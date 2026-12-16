@@ -1,0 +1,53 @@
+/* buttons.css: shared "soft raised" button, the same look as Reset and
+   Select Background Image in Settings (gradient, hairline border, small
+   shadow, faint top highlight). Use class="nm-btn" in pop-ups;
+   add nm-btn-danger for destructive actions. */
+
+:root {
+  --nm-btn-top: #ffffff;
+  --nm-btn-bottom: #eeeef2;
+  --nm-btn-hover-top: #ffffff;
+  --nm-btn-hover-bottom: #e4e4ea;
+  --nm-btn-border: rgba(0, 0, 0, 0.24);
+  --nm-btn-shadow: 0 1px 2px rgba(0, 0, 0, 0.12), inset 0 1px 0 rgba(255, 255, 255, 0.9);
+  --nm-btn-pressed-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.18);
+}
+
+[data-theme="dark"] {
+  --nm-btn-top: #5b5b60;
+  --nm-btn-bottom: #46464a;
+  --nm-btn-hover-top: #66666c;
+  --nm-btn-hover-bottom: #505055;
+  --nm-btn-border: rgba(255, 255, 255, 0.2);
+  --nm-btn-shadow: 0 1px 2px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+  --nm-btn-pressed-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.5);
+}
+
+.nm-btn {
+  border: 1px solid var(--nm-btn-border);
+  border-radius: 8px;
+  background: linear-gradient(var(--nm-btn-top), var(--nm-btn-bottom));
+  box-shadow: var(--nm-btn-shadow);
+  color: var(--color-text, #222);
+  font: inherit;
+  font-size: var(--fs-sm, 14px);
+  font-weight: 600;
+  line-height: 1.2;
+  padding: 6px 14px;
+  cursor: pointer;
+}
+.nm-btn:hover:not(:disabled) { background: linear-gradient(var(--nm-btn-hover-top), var(--nm-btn-hover-bottom)); }
+.nm-btn:active:not(:disabled) { box-shadow: var(--nm-btn-pressed-shadow); transform: translateY(1px); }
+.nm-btn:focus-visible { outline: 2px solid #1976d2; outline-offset: 2px; }
+.nm-btn:disabled { opacity: .5; cursor: default; box-shadow: none; }
+
+/* Destructive: same shape and shadow, red gradient */
+.nm-btn-danger:not(:disabled) {
+  --nm-btn-top: #e0453d;
+  --nm-btn-bottom: #b3261e;
+  --nm-btn-hover-top: #d1372f;
+  --nm-btn-hover-bottom: #9c1f18;
+  --nm-btn-border: rgba(90, 0, 0, 0.6);
+  --nm-btn-shadow: 0 1px 2px rgba(0, 0, 0, 0.25), inset 0 1px 0 rgba(255, 255, 255, 0.25);
+  color: #fff;
+}

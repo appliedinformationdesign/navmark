@@ -41,17 +41,15 @@
 .ch-close:hover { background: rgba(127, 127, 127, .18); }
 
 .ch-controls { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; min-height: 34px; }
-.ch-delete {
-  border: 1px solid #b00020; border-radius: 8px; padding: 6px 14px;
-  background: #c62828; color: #fff; font: inherit; font-size: var(--fs-sm, 14px); font-weight: 700; cursor: pointer;
-}
-.ch-delete:hover:not(:disabled) { background: #a31515; }
-.ch-delete:disabled { background: transparent; color: inherit; border-color: var(--color-border, #b8c3d1); opacity: .5; cursor: default; font-weight: 600; }
-.ch-selcount { font-size: var(--fs-xs, 13px); opacity: .7; }
 .ch-clear { border: none; background: none; color: #1976d2; font: inherit; font-size: var(--fs-xs, 13px); cursor: pointer; padding: 0; }
 .ch-clear:hover { text-decoration: underline; }
 
-.ch-scroll { flex: 1 1 auto; min-height: 0; overflow: auto; border-top: 1px solid var(--color-border, #dde3ea); }
+.ch-scroll {
+  flex: 1 1 auto; min-height: 0; overflow: auto;
+  border-top: 1px solid var(--color-border, #dde3ea);
+  border-bottom: 1px solid var(--color-border, #dde3ea); /* same line as the top, sets off the footer */
+  padding-right: 12px; /* room between the last column and the scrollbar, like the left edge */
+}
 .ch-table { width: 100%; border-collapse: collapse; font-size: var(--fs-sm, 14px); }
 .ch-table th {
   position: sticky; top: 0; z-index: 1;
@@ -67,6 +65,17 @@
   padding: 0; cursor: pointer; white-space: nowrap;
 }
 .ch-colname:hover { text-decoration: underline; }
+.ch-colhead { display: inline-flex; align-items: baseline; gap: 4px; white-space: nowrap; }
+/* Names with an explanation on hover: dotted underline, help cursor */
+.ch-colname.ch-help { text-decoration: underline dotted; text-underline-offset: 3px; cursor: help; }
+.ch-colname.ch-help:hover { text-decoration: underline dotted; }
+/* "Last [4 weeks ▾]" period picker, looks like header text */
+.ch-period {
+  font: inherit; font-weight: 600; color: inherit; cursor: pointer;
+  background: transparent; border: 1px solid var(--color-border, #b8c3d1); border-radius: 6px;
+  padding: 0 2px; max-width: 92px;
+}
+.ch-period option { color: #222; background: #fff; }
 .ch-arrows { display: flex; justify-content: flex-end; gap: 2px; margin-top: 2px; }
 .ch-arrows button {
   border: 1px solid transparent; background: none; color: inherit; cursor: pointer;
@@ -96,4 +105,4 @@
 .ch-dim { opacity: .45; }
 .ch-pending { opacity: .5; cursor: help; }
 
-.ch-foot { font-size: 12px; opacity: .65; }
+.ch-foot { font-size: 12px; opacity: .65; padding-top: 2px; }
