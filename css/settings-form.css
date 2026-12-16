@@ -45,6 +45,7 @@
    folder list: one raised style. */
 .settings-form #reset-bg-color,
 .settings-form .imageToggleBtn,
+.settings-form #erase-click-history,
 .settings-form .auto-chip,
 .settings-form select#default-folder-select {
   border: 1px solid var(--sf-btn-border);
@@ -58,11 +59,13 @@
 }
 
 .settings-form #reset-bg-color,
-.settings-form .imageToggleBtn {
+.settings-form .imageToggleBtn,
+.settings-form #erase-click-history {
   padding: 0 14px;
 }
 
 .settings-form #reset-bg-color:hover,
+.settings-form #erase-click-history:hover,
 .settings-form .imageToggleBtn:hover,
 .settings-form .auto-chip:hover,
 .settings-form select#default-folder-select:hover {
@@ -70,6 +73,7 @@
 }
 
 .settings-form #reset-bg-color:active,
+.settings-form #erase-click-history:active,
 .settings-form .imageToggleBtn:active,
 .settings-form .auto-chip:active {
   background: var(--sf-btn-bottom);
@@ -148,6 +152,7 @@
 .settings-form .stepper button:focus-visible,
 .settings-form .auto-chip:focus-visible,
 .settings-form #reset-bg-color:focus-visible,
+.settings-form #erase-click-history:focus-visible,
 .settings-form .imageToggleBtn:focus-visible,
 .settings-form #bg-color-picker:focus-visible,
 .settings-form select#default-folder-select:focus-visible,

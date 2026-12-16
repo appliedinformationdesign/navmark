@@ -14,6 +14,14 @@
 import { dlog } from './utils/logger.js';
 import { applyThemeSetting } from './utils/theme.js';
 import {
+     getRecordingState,
+     setRecordingMode,
+     eraseAllUsage,
+     formatShortDate,
+     MODE_KEY,
+     PAUSE_KEY,
+} from './utils/usageStats.js';
+import {
      pickBookmarksBar,
      rememberRootFolders,
      rootFolderSuffix,
@@ -164,6 +172,18 @@ ${segmentedHtml(
       <input type="checkbox" id="use-favicon-service">Show site icons (from websites and Google’s favicon service). Off: letter icons only.
     </label>
   </div>
+
+${segmentedHtml(
+     'click-history-buttons',
+     'Click history',
+     [
+          ['on', 'On'],
+          ['paused', 'Pause 24 hours'],
+          ['off', 'Off'],
+     ],
+     `<div id="click-history-hint" class="setting-hint"></div>
+    <div class="ctl-line"><button id="erase-click-history" type="button">Erase all click history…</button></div>`
+)}
 
 </div>`;
 
@@ -502,6 +522,60 @@ function setupCheckbox(root, { id, area, key, defaultValue, invert = false, mess
      });
 }
 
+// Click history: On / Pause 24 hours / Off, plus "Erase all". Stored on this
+// computer only. A pause ends by itself; the hint says when.
+function setupClickHistoryControls(root) {
+     const group = root.querySelector('#click-history-buttons');
+     const hint = root.querySelector('#click-history-hint');
+     const buttons = [...group.querySelectorAll('button[data-value]')];
+
+     // Purpose: show the current state on the buttons and in the hint line.
+     const show = async () => {
+          const st = await getRecordingState();
+          buttons.forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.value === st.mode)));
+          const time = st.pausedUntil
+               ? new Date(st.pausedUntil).toLocaleString(undefined, { weekday: 'short', hour: 'numeric', minute: '2-digit' })
+               : '';
+          hint.textContent =
+               st.mode === 'off'
+                    ? 'Not counting opens. Existing history is kept until you erase it.'
+                    : st.mode === 'paused'
+                      ? `Paused until ${time}. Opens are not counted.`
+                      : 'Counts opens from Navmark, on this computer only.';
+     };
+     show();
+
+     group.addEventListener('click', async (e) => {
+          const btn = e.target.closest('button[data-value]');
+          if (!btn) return;
+          await setRecordingMode(btn.dataset.value); // Pause again restarts the 24 hours
+          show();
+     });
+
+     // Another page (or the pause running out) may change it.
+     chrome.storage.onChanged.addListener((changes, area) => {
+          if (area === 'local' && (changes[MODE_KEY] || changes[PAUSE_KEY])) show();
+     });
+
+     root.querySelector('#erase-click-history').addEventListener('click', async () => {
+          const ask = window.navmarkConfirm
+               ? window.navmarkConfirm({
+                      title: 'Erase all click history?',
+                      messageText:
+                           'This erases every open count and date Navmark has recorded on this computer. Your bookmarks are not touched. Counting starts again from today (unless click history is off).',
+                      showCannotBeUndone: true,
+                      okText: 'Erase all',
+                      okDanger: true,
+                      safeDefault: true,
+                 })
+               : Promise.resolve(confirm('Erase all click history? Your bookmarks are not touched. This cannot be undone.'));
+          if (!(await ask)) return;
+          await eraseAllUsage();
+          hint.textContent = `Click history erased (${formatShortDate(Date.now())}).`;
+          setTimeout(show, 4000);
+     });
+}
+
 // Build the form inside `container` and wire every control.
 export function renderSettingsForm(container) {
      container.innerHTML = FORM_HTML;
@@ -553,6 +627,8 @@ export function renderSettingsForm(container) {
           key: 'useFaviconService',
           defaultValue: true,
      });
+
+     setupClickHistoryControls(root);
 
      applyStoredBackground();
      return root;

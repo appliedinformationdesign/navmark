@@ -12,6 +12,9 @@ import {
      formatWeekLabel,
      formatShortDate,
      opensInLastDays,
+     getRecordingState,
+     eraseUsageFor,
+     eraseAllUsage,
      perMonthPendingTip,
      PER_MONTH_MIN_DAYS,
 } from './utils/usageStats.js';
@@ -195,9 +198,20 @@ function saveSort() {
 export async function openClickHistory() {
      if (panel) return closeClickHistory();
 
-     const [bookmarks, usage] = await Promise.all([loadAllBookmarks(), getBookmarkUsage(), loadSort()]);
+     const [bookmarks, firstUsage, , recState] = await Promise.all([
+          loadAllBookmarks(),
+          getBookmarkUsage(),
+          loadSort(),
+          getRecordingState(),
+     ]);
+     let usage = firstUsage;
      const now = Date.now();
-     let rows = bookmarks.map((b) => ({ b, s: summarizeUsage(usage, b, now), opened: 0 }));
+     let rows = [];
+     // Purpose: (re)build each row's numbers from the current usage data.
+     const buildRows = (list) => {
+          rows = list.map((b) => ({ b, s: summarizeUsage(usage, b, now), opened: 0 }));
+     };
+     buildRows(bookmarks);
      // Purpose: fill each row's Opened count for the chosen period (Ever = all opens).
      const computeRecent = () => {
           for (const r of rows)
@@ -223,7 +237,11 @@ export async function openClickHistory() {
   </div>
   <div class="ch-controls">
     <button type="button" class="nm-btn nm-btn-danger ch-delete" disabled title="Check the boxes next to bookmarks, then click here to delete them.">Delete selected</button>
+    <button type="button" class="nm-btn ch-erase-sel" disabled title="Erase the open counts of the checked bookmarks. The bookmarks stay.">Erase history of selected</button>
     <button type="button" class="ch-clear" hidden>Clear selection</button>
+    <span class="ch-spacer"></span>
+    <span class="ch-recstate"></span>
+    <button type="button" class="nm-btn ch-erase-all" title="Erase every open count and date recorded on this computer. Bookmarks are not touched.">Erase all history…</button>
   </div>
   <div class="ch-scroll">
     <table class="ch-table">
@@ -244,12 +262,21 @@ export async function openClickHistory() {
      const tbody = panel.querySelector('tbody');
      const delBtn = panel.querySelector('.ch-delete');
      const clearBtn = panel.querySelector('.ch-clear');
+     const eraseSelBtn = panel.querySelector('.ch-erase-sel');
+     const recStateEl = panel.querySelector('.ch-recstate');
+
+     // Paused or off: say so (Settings has the switch).
+     if (recState.mode === 'off') recStateEl.textContent = 'Click history is off (Settings)';
+     else if (recState.mode === 'paused')
+          recStateEl.textContent = `Paused until ${new Date(recState.pausedUntil).toLocaleString(undefined, { weekday: 'short', hour: 'numeric', minute: '2-digit' })}`;
 
      // Purpose: update the Delete button and "n selected" text.
      const updateSelectionUI = () => {
           const n = selected.size;
           delBtn.disabled = n === 0;
           delBtn.textContent = n ? `Delete ${n} selected` : 'Delete selected';
+          eraseSelBtn.disabled = n === 0;
+          eraseSelBtn.textContent = n ? `Erase history of ${n} selected` : 'Erase history of selected';
           clearBtn.hidden = n === 0;
      };
 
@@ -304,6 +331,54 @@ export async function openClickHistory() {
           if (e.target.closest('.ch-title') && tr.dataset.url) {
                chrome.tabs.create({ url: tr.dataset.url, active: false }); // not counted
           }
+     });
+
+     // Purpose: reload usage after an erase and redraw everything.
+     const reloadUsage = async () => {
+          usage = await getBookmarkUsage();
+          buildRows(rows.map((r) => r.b));
+          computeRecent();
+          render();
+     };
+
+     // Erase the counts of the checked bookmarks (the bookmarks themselves stay).
+     eraseSelBtn.addEventListener('click', async () => {
+          const ids = [...selected];
+          if (!ids.length) return;
+          const n = ids.length;
+          const ok = await (window.navmarkConfirm
+               ? window.navmarkConfirm({
+                      title: `Erase click history of ${n} bookmark${n === 1 ? '' : 's'}?`,
+                      messageText: `${n === 1 ? "Its" : "Their"} open counts and dates will be erased. The bookmark${n === 1 ? "" : "s"} will stay.`,
+                      showCannotBeUndone: true,
+                      okText: 'Erase',
+                      okDanger: true,
+                      safeDefault: true,
+                 })
+               : Promise.resolve(confirm(`Erase click history of ${n} bookmarks? This cannot be undone.`)));
+          if (!ok) return;
+          await eraseUsageFor(ids);
+          selected.clear();
+          await reloadUsage();
+     });
+
+     // Erase everything and restart counting from today.
+     panel.querySelector('.ch-erase-all').addEventListener('click', async () => {
+          const ok = await (window.navmarkConfirm
+               ? window.navmarkConfirm({
+                      title: 'Erase all click history?',
+                      messageText:
+                           'This erases every open count and date Navmark has recorded on this computer. Your bookmarks are not touched. Counting starts again from today (unless click history is off).',
+                      showCannotBeUndone: true,
+                      okText: 'Erase all',
+                      okDanger: true,
+                      safeDefault: true,
+                 })
+               : Promise.resolve(confirm('Erase all click history? This cannot be undone.')));
+          if (!ok) return;
+          await eraseAllUsage();
+          selected.clear();
+          await reloadUsage();
      });
 
      clearBtn.addEventListener('click', () => {

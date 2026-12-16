@@ -17,6 +17,13 @@
 
 const KEY = 'bookmarkUsage';
 
+// Privacy controls (chrome.storage.local, this computer only):
+//   clickHistoryMode: 'on' (default) | 'paused' | 'off'
+//   clickHistoryPausedUntil: ms; a pause ends on its own at this time
+export const MODE_KEY = 'clickHistoryMode';
+export const PAUSE_KEY = 'clickHistoryPausedUntil';
+export const PAUSE_MS = 24 * 60 * 60 * 1000;
+
 // Writes are chained so several quick opens (e.g. "open all marked") in one
 // page don't overwrite each other's read-modify-write.
 let writeChain = Promise.resolve();
@@ -53,10 +60,47 @@ export function weekKey(ms) {
      return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 }
 
+// Purpose: current recording state: { mode: 'on'|'paused'|'off', pausedUntil }.
+// An expired pause reads as 'on'.
+export async function getRecordingState(now = Date.now()) {
+     const got = await chrome.storage.local.get({ [MODE_KEY]: 'on', [PAUSE_KEY]: 0 });
+     const mode = got[MODE_KEY];
+     const until = Number(got[PAUSE_KEY]) || 0;
+     if (mode === 'off') return { mode: 'off', pausedUntil: 0 };
+     if (mode === 'paused' && until > now) return { mode: 'paused', pausedUntil: until };
+     return { mode: 'on', pausedUntil: 0 };
+}
+
+// Purpose: turn recording on, off, or pause it for 24 hours from now.
+export function setRecordingMode(mode) {
+     if (mode === 'paused') {
+          return chrome.storage.local.set({ [MODE_KEY]: 'paused', [PAUSE_KEY]: Date.now() + PAUSE_MS });
+     }
+     return chrome.storage.local.set({ [MODE_KEY]: mode === 'off' ? 'off' : 'on', [PAUSE_KEY]: 0 });
+}
+
+// Purpose: erase ALL click history and restart counting from now (cannot be undone).
+export function eraseAllUsage() {
+     return updateUsage((data) => {
+          data.items = {};
+          data.trackingSince = Date.now();
+     });
+}
+
+// Purpose: erase the click history of the given bookmarks only (bookmarks stay).
+export function eraseUsageFor(ids) {
+     const list = (Array.isArray(ids) ? ids : [ids]).map(String);
+     return updateUsage((data) => {
+          for (const id of list) delete data.items[id];
+     });
+}
+
 // Purpose: add one open to each given bookmark id (duplicates count once each time listed).
-export function recordBookmarkOpens(ids) {
+// Does nothing while recording is paused or off.
+export async function recordBookmarkOpens(ids) {
      const list = (Array.isArray(ids) ? ids : [ids]).filter((id) => id != null).map(String);
-     if (!list.length) return Promise.resolve();
+     if (!list.length) return;
+     if ((await getRecordingState()).mode !== 'on') return;
      const now = Date.now();
      return updateUsage((data) => {
           for (const id of list) {
