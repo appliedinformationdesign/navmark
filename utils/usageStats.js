@@ -114,3 +114,115 @@ export async function getBookmarkUsage() {
      const got = await chrome.storage.local.get(KEY);
      return normalize(got[KEY]);
 }
+
+// ----- reading the numbers (shared by the pop-ups and My Click History) -----
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+const MONTH_MS = 30.44 * DAY_MS;
+// Per-month rates stay hidden until counting has run this long (too noisy before).
+export const PER_MONTH_MIN_DAYS = 30;
+
+// Purpose: turn one bookmark's raw counts into the numbers people see.
+// `data` = getBookmarkUsage() result; `bookmark` needs id and dateAdded.
+export function summarizeUsage(data, bookmark, now = Date.now()) {
+     const it = data?.items?.[String(bookmark?.id)] || null;
+     const since = Number(data?.trackingSince) || now;
+     const opens = Number(it?.n) || 0;
+     const last = Number(it?.last) || 0;
+
+     // Per month: opens over the months since the later of "saved" and "counting started",
+     // never less than one month so a brand-new bookmark doesn't read as a huge rate.
+     const countingDays = (now - since) / DAY_MS;
+     let perMonth = null;
+     if (countingDays >= PER_MONTH_MIN_DAYS) {
+          const start = Math.max(since, Number(bookmark?.dateAdded) || 0);
+          perMonth = opens / Math.max(1, (now - start) / MONTH_MS);
+     }
+
+     // Weekly counts: last week with 2+ opens, and opens in the last 4 weeks (this week + 3 before).
+     const weeks = it?.w && typeof it.w === 'object' ? it.w : {};
+     let lastBusyWeek = null;
+     for (const [wk, c] of Object.entries(weeks)) {
+          if (Number(c) >= 2 && (!lastBusyWeek || wk > lastBusyWeek)) lastBusyWeek = wk;
+     }
+     const recentKeys = new Set([0, 1, 2, 3].map((i) => weekKey(now - i * 7 * DAY_MS)));
+     let recent4w = 0;
+     for (const [wk, c] of Object.entries(weeks)) if (recentKeys.has(wk)) recent4w += Number(c) || 0;
+
+     return {
+          opens,
+          perMonth,
+          daysSinceLast: last ? Math.floor((startOfDay(now) - startOfDay(last)) / DAY_MS) : null,
+          lastBusyWeek,
+          recent4w,
+          trackingSince: since,
+     };
+}
+
+// Purpose: opens in roughly the last `days` days, from the weekly counts
+// (a week counts if its Monday is within the period, so it's week-accurate).
+export function opensInLastDays(data, bookmarkId, days, now = Date.now()) {
+     const w = data?.items?.[String(bookmarkId)]?.w;
+     if (!w || typeof w !== 'object') return 0;
+     const firstWeek = weekKey(now - (days - 1) * DAY_MS);
+     let n = 0;
+     for (const [wk, c] of Object.entries(w)) if (wk >= firstWeek) n += Number(c) || 0;
+     return n;
+}
+
+// Purpose: local midnight for a time, so "days since" counts calendar days.
+function startOfDay(ms) {
+     const d = new Date(ms);
+     d.setHours(0, 0, 0, 0);
+     return d.getTime();
+}
+
+// Purpose: short date like "Dec 15, 2026" for messages and tooltips.
+export function formatShortDate(ms) {
+     return new Date(ms).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
+}
+
+// Purpose: "Dec 7" style label for a week key ('YYYY-MM-DD' Monday).
+export function formatWeekLabel(wk) {
+     if (!wk) return '';
+     const [y, m, d] = wk.split('-').map(Number);
+     const dt = new Date(y, m - 1, d);
+     const sameYear = dt.getFullYear() === new Date().getFullYear();
+     return dt.toLocaleDateString(undefined, sameYear ? { month: 'short', day: 'numeric' } : { month: 'short', day: 'numeric', year: 'numeric' });
+}
+
+// Purpose: per-month number as text ("6.1", "12", "0"); null = not enough counting yet.
+export function formatPerMonth(v) {
+     if (v == null) return null;
+     if (v === 0) return '0';
+     if (v >= 10) return String(Math.round(v));
+     const t = v.toFixed(1);
+     return t.endsWith('.0') ? t.slice(0, -2) : t; // "9" not "9.0"
+}
+
+// Purpose: tooltip that explains why per-month is still blank.
+export function perMonthPendingTip(trackingSince) {
+     return `Appears after ${PER_MONTH_MIN_DAYS} days of counting (started ${formatShortDate(trackingSince)}).`;
+}
+
+// Purpose: the three-number stats strip (Opens | Per month | Since last) as HTML.
+// Only numbers and fixed words go in, so no escaping is needed.
+export function usageStatsHtml(s) {
+     const pm = formatPerMonth(s.perMonth);
+     const pmCell = pm == null
+          ? `<b class="nm-usage__pending" title="${perMonthPendingTip(s.trackingSince)}">–</b>`
+          : `<b>${pm}</b>`;
+     let lastVal;
+     let lastLbl = 'days since last';
+     if (s.daysSinceLast == null) { lastVal = 'never'; lastLbl = 'opened'; }
+     else if (s.daysSinceLast === 0) { lastVal = 'today'; lastLbl = 'last opened'; }
+     else if (s.daysSinceLast === 1) { lastVal = '1'; lastLbl = 'day since last'; }
+     else lastVal = String(s.daysSinceLast);
+     const pmTitle = pm == null ? perMonthPendingTip(s.trackingSince) : 'Opens per month since saved (or since counting started)';
+     return `
+<div class="nm-usage" title="Opens from Navmark on this computer, counted since ${formatShortDate(s.trackingSince)}">
+  <div class="nm-usage__cell"><b>${s.opens}</b><span>${s.opens === 1 ? 'open' : 'opens'}</span></div>
+  <div class="nm-usage__cell" title="${pmTitle}">${pmCell}<span>a month</span></div>
+  <div class="nm-usage__cell"><b>${lastVal}</b><span>${lastLbl}</span></div>
+</div>`;
+}

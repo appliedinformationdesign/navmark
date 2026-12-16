@@ -5,7 +5,13 @@
 
 import { openPublicAIModal } from './aipublic.js';
 import { openSettingsPanel } from './settingsPanel.js';
-import { recordBookmarkOpens } from './utils/usageStats.js';
+import { openClickHistory, closeClickHistory } from './clickHistory.js';
+import {
+     recordBookmarkOpens,
+     getBookmarkUsage,
+     summarizeUsage,
+     usageStatsHtml,
+} from './utils/usageStats.js';
 import { applyThemeSetting, followSystemTheme } from './utils/theme.js';
 import {
      findBookmarksBarId,
@@ -1605,6 +1611,7 @@ function mapChromeTreeToFolderTree(chromeNode) {
                title: bookmarkNode.title,
                url: bookmarkNode.url,
                index: bookmarkNode.index,
+               dateAdded: bookmarkNode.dateAdded, // used by the per-month open rate
           }));
 
      const folderCount = folders.length;
@@ -2691,7 +2698,25 @@ function shortTitle(title, url = '', max = 200) {
      return t;
 }
 
-// Build and show the bookmark hover pop-up: title, URL, Bookmark Manager button,
+// ----- open counts for the pop-ups (kept in memory so pop-ups render instantly) -----
+let usageCache = null;
+
+// Purpose: load the open counts once and keep them fresh when any page records an open.
+function initUsageCache() {
+     getBookmarkUsage().then((d) => (usageCache = d)).catch(() => {});
+     chrome.storage.onChanged.addListener((changes, area) => {
+          if (area === 'local' && changes.bookmarkUsage) usageCache = changes.bookmarkUsage.newValue || null;
+     });
+}
+initUsageCache();
+
+// Purpose: the Opens | Per month | Since last strip for one bookmark ('' until counts load).
+function usageStripFor(b) {
+     if (!usageCache || !b) return '';
+     return usageStatsHtml(summarizeUsage(usageCache, b));
+}
+
+// Build and show the bookmark hover pop-up: title, URL, open counts, Bookmark Manager button,
 // one line of usage tips, and a button to hide the pop-up for good.
 function buildPreview(b, anchorEl) {
      if (hideHovercard) return; //notice user pref for hide
@@ -2711,6 +2736,8 @@ function buildPreview(b, anchorEl) {
 <div class="bm-hovercard__title">${titleLine}</div>
 
 <div class="bm-hovercard__url">${urlLine}</div>
+
+${usageStripFor(b)}
 
 <div class="bm-hovercard__cta" role="button" tabindex="0">
   Open in Bookmark Manager   
@@ -4826,6 +4853,7 @@ async function wireCreateMode(modal, { title = '', url = '', suggestedFolderId }
 //--Two inner HTML packages for Manage Bookmarks versus Create Bookmark
 //------------------------------------------------------
 
+// Builds the Bookmark Manager (manage pop-up) body for one bookmark, ending with its open counts.
 function renderManageHtml(b) {
      return `
   <div class="bookmark-modal-body">
@@ -4874,6 +4902,11 @@ function renderManageHtml(b) {
           Move Selected Bookmark
         </button>
       </div>
+    </div>
+
+    <div class="bm-field bm-usage-field">
+      <div class="bm-label">Your use of this bookmark</div>
+      ${usageStripFor(b)}
     </div>
   </div>`;
 }
@@ -9384,7 +9417,7 @@ async function initSearchEnginesUI() {
 // BEGIN HELP MENU (⚙ Settings ▾ -> Settings / Discover / How-To)
 //----------------------------------------------------------------
 // Builds the top-right ⚙ Settings ▾ dropdown (ids still say 'help') and wires its items.
-// Order: Settings first (most used), then Discover, then How-To.
+// Order: Settings first (most used), then Discover, My Click History, then How-To.
 function initHelpMenuUI() {
      const btn = document.getElementById('help-button');
      const menu = document.getElementById('help-menu');
@@ -9393,6 +9426,7 @@ function initHelpMenuUI() {
      const ITEMS = [
           { key: 'settings', label: 'Settings' },
           { key: 'discover', label: 'Discover', proOnly: true },
+          { key: 'history', label: 'My Click History' },
           { key: 'howto', label: 'How-To' },
      ];
 
@@ -9467,6 +9501,9 @@ function initHelpMenuUI() {
                     await openInCurrentTab('howto.html');
                } else if (action === 'settings') {
                     openSettingsPanel();
+               } else if (action === 'history') {
+                    updateDropdownAnchorVars?.(); // same frame/position as Discover
+                    await openClickHistory();
                } else if (action === 'discover') {
                     if (!currentFolderId) {
                          showToast('Open a folder first to use Discover.');
@@ -10914,6 +10951,7 @@ window.navmarkAlert = navmarkAlert;
 //------------------------------------------------------
 //-- General multi close modal bookmarks or folder or tabs
 //------------------------------------------------------
+// Shows the shared Navmark confirm dialog; resolves true for OK, false for Cancel/Esc/backdrop.
 export function navmarkConfirm({
      title = 'Confirm',
      messageHtml = '',
@@ -10924,6 +10962,7 @@ export function navmarkConfirm({
      okDanger = false,
      showCannotBeUndone = false,
      hideCancel = false, // ✅ important
+     safeDefault = false, // true: Cancel gets focus and Enter does NOT confirm (for permanent deletes)
 } = {}) {
      const modal = document.getElementById('nm-confirm-modal');
      const titleEl = document.getElementById('nm-confirm-title');
@@ -10966,7 +11005,7 @@ export function navmarkConfirm({
      cancelBtn.style.display = hideCancel ? 'none' : '';
 
      modal.style.display = 'flex';
-     okBtn.focus();
+     (safeDefault ? cancelBtn : okBtn).focus();
 
      return new Promise((resolve) => {
           let done = false;
@@ -10992,7 +11031,7 @@ export function navmarkConfirm({
 
           const onKeyDown = (e) => {
                if (e.key === 'Escape') cleanup(false);
-               if (e.key === 'Enter') cleanup(true);
+               if (e.key === 'Enter' && !safeDefault) cleanup(true);
           };
 
           okBtn.addEventListener('click', onOk, { once: true });
