@@ -132,9 +132,7 @@ ${segmentedHtml(
 
   <div class="form-row row-default-folder">
     <label for="default-folder-select">Default start folder</label>
-    <select id="default-folder-select">
-      <option value="">(Choose on next use)</option>
-    </select>
+    <select id="default-folder-select"></select>
   </div>
 
   <div class="form-row checkbox">
@@ -465,7 +463,7 @@ async function setupDefaultFolderSelect(root) {
           node.children?.forEach((child) => collect(child, newPath));
      })(treeRoot, []);
 
-     sel.innerHTML = '<option value="">(Choose on next use)</option>';
+     sel.innerHTML = '';
      for (const f of folders) {
           const opt = document.createElement('option');
           opt.value = f.id;
@@ -474,8 +472,9 @@ async function setupDefaultFolderSelect(root) {
           sel.appendChild(opt);
      }
 
+     // Show the saved folder. If none is saved, or it was deleted, use the Bookmarks bar.
      const { defaultFolderId } = await chrome.storage.local.get('defaultFolderId');
-     if (defaultFolderId) {
+     if (defaultFolderId && folders.some((f) => f.id === defaultFolderId)) {
           sel.value = defaultFolderId;
      } else if (bookmarksBarId) {
           sel.value = bookmarksBarId;
