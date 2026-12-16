@@ -72,7 +72,11 @@
   flex: 1 1 auto;
   overflow-y: auto;
   overscroll-behavior: contain;
-  padding-right: 4px;
+  /* 6px of room on each side so focus rings (drawn 2px outside a control)
+     aren't clipped by the scroll area; the negative margin keeps the
+     controls lined up with the header and footer. */
+  padding: 0 10px 0 6px;
+  margin: 0 -6px;
 }
 
 /* The shared form is laid out for the wide Settings page.
