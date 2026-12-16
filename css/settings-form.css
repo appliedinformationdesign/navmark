@@ -92,6 +92,21 @@
     linear-gradient(var(--sf-btn-hover-top), var(--sf-btn-hover-bottom));
 }
 
+/* Start folder list's open pop-up: follow the page theme, so dark mode
+   gets a dark list instead of white text on the browser's white list. */
+.settings-form select#default-folder-select {
+  color-scheme: light;
+}
+
+[data-theme="dark"] .settings-form select#default-folder-select {
+  color-scheme: dark;
+}
+
+.settings-form select#default-folder-select option {
+  background-color: var(--color-bg-alt);
+  color: var(--color-text);
+}
+
 /* Segmented buttons: a sunken track with the chosen button raised in it */
 .settings-form .seg {
   display: inline-flex;
