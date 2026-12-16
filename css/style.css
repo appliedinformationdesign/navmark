@@ -7165,3 +7165,10 @@ body.dark .keycap {
   opacity: 0.85;
   margin-top: 4px;
 }
+
+/* Dark theme scrollbars: a dark track with a lighter grey grabber, instead of
+   the browser's bright default. scrollbar-color is inherited, so this one rule
+   covers the page, dropdowns, pop-ups and text boxes (Chrome 121+, Firefox). */
+html[data-theme="dark"] {
+  scrollbar-color: #8b8b92 #26262a;
+}
