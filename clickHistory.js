@@ -142,7 +142,7 @@ function summaryText(rows, since) {
      const total = rows.length;
      const used = rows.filter((r) => r.s.opens > 0).length;
      // The 30-day per-month wait is explained in the Per month tooltip, not here.
-     return `Opens from Navmark on this computer since ${formatShortDate(since)}. ${used} of ${total} bookmarks opened so far.`;
+     return `Bookmark use from Navmark on this computer: ${used} of ${total} bookmarks opened since ${formatShortDate(since)}.`;
 }
 
 // Purpose: close the pop-up and undo the page scroll lock.
