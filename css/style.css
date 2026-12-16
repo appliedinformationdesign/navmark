@@ -1926,6 +1926,15 @@ border-radius:8px;
   font-size: var(--fs-sm);
 }
 
+/* Settings menu button (gear + word): same smaller text as the search-engine chooser */
+#help-button {
+  font-size: var(--fs-xs);
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+#help-button .help-gear { flex: 0 0 auto; }
+
 #help-button:hover{
   background: var(--icon-selected-color);
 }

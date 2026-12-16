@@ -2722,7 +2722,7 @@ function buildPreview(b, anchorEl) {
 </div>
 
 <div class="bm-hovercard__dismiss" role="button" tabindex="0">
-  Hide pop-up (undo in Help → Settings)
+  Hide pop-up (undo in Settings)
 </div>
 
 `;
@@ -9381,9 +9381,9 @@ async function initSearchEnginesUI() {
 //----------------------------------------------------------------
 
 //----------------------------------------------------------------
-// BEGIN HELP MENU (Help ▾ -> Settings / Discover / How-To)
+// BEGIN HELP MENU (⚙ Settings ▾ -> Settings / Discover / How-To)
 //----------------------------------------------------------------
-// Builds the Help ▾ dropdown and wires its items.
+// Builds the top-right ⚙ Settings ▾ dropdown (ids still say 'help') and wires its items.
 // Order: Settings first (most used), then Discover, then How-To.
 function initHelpMenuUI() {
      const btn = document.getElementById('help-button');
