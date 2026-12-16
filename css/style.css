@@ -5773,7 +5773,6 @@ body.is-trial #trial-banner { display:block; }
       place-items: center;
       min-height: 220px;           /* roomy but not huge */
       margin: 16px 0 4px;
-      opacity: 0.9;
     }
 
 
@@ -5781,7 +5780,6 @@ body.is-trial #trial-banner { display:block; }
   width: 450px;
   display: grid;
   place-items: center;
-  border-radius: 12px;
   background: transparent;
   margin-bottom:25px;
 }
@@ -5790,12 +5788,23 @@ body.is-trial #trial-banner { display:block; }
   width: 100%;
   height: auto;
   display: block;
-  border-radius: 8px;
   user-select: none;
+  -webkit-user-drag: none;
 }
-      
-/* optional: reduce brightness in dark mode */
-.theme-dark #root-branding { opacity: 0.8; }
+
+/* Logo has a light-theme and a dark-theme copy; show only the matching one
+   (root branding plus the Settings and How-To headers) */
+:root[data-theme="dark"] .brand-for-light,
+:root:not([data-theme="dark"]) .brand-for-dark { display: none !important; }
+
+/* Small globe in the top-level "Navmark" breadcrumb */
+.breadcrumb-orb {
+  width: 1.1em;
+  height: 1.1em;
+  margin-right: 0.4em;
+  flex: none;
+  pointer-events: none;
+}
 
 /*debug and delete - speeds render currently*/
 .no-transitions * {

@@ -521,15 +521,15 @@ let __lastResults = []; // for instant show on focus
 
 const BRANDING_ID = 'root-branding';
 
-const DEFAULT_BRANDING_IMG_URL = chrome.runtime.getURL('icons/BrandingPlate600x200.png');
-
-// Remote image can change anytime on appliedinformationdesign.com server:
-const REMOTE_BRANDING_IMG_URL =
-     'https://appliedinformationdesign.com/static/navmark/BrandingPlate600x200.png';
+// Logo for the empty top-level folder. Two bundled copies (light and dark text);
+// CSS shows the one that matches the current theme, so switching themes needs no redraw.
+const BRANDING_IMG_LIGHT_URL = chrome.runtime.getURL('icons/BrandingPlate-light.png');
+const BRANDING_IMG_DARK_URL = chrome.runtime.getURL('icons/BrandingPlate-dark.png');
 
 // Click target is hard-coded; changing it requires an extension update:
 const BRANDING_LINK = '';
 
+// Insert the Navmark logo at the top of the bookmark section (top-level folder only).
 function showRootBranding() {
      const section = document.getElementById('bookmark-section');
      if (!section) return;
@@ -543,31 +543,30 @@ function showRootBranding() {
      const frame = document.createElement('div');
      frame.className = 'brand-frame';
 
-     const img = document.createElement('img');
-     // Firefox new-tab pages restrict external image loading; use the local copy directly
-     img.src = globalThis.NAVMARK_IS_FIREFOX ? DEFAULT_BRANDING_IMG_URL : REMOTE_BRANDING_IMG_URL;
-     img.alt = 'Navmark logo';
-     img.decoding = 'async';
-     img.loading = 'lazy';
+     // One image per theme; CSS hides the other
+     const imgs = [
+          [BRANDING_IMG_LIGHT_URL, 'brand-for-light'],
+          [BRANDING_IMG_DARK_URL, 'brand-for-dark'],
+     ].map(([src, cls]) => {
+          const img = document.createElement('img');
+          img.src = src;
+          img.alt = 'Navmark';
+          img.className = cls;
+          img.decoding = 'async';
+          return img;
+     });
 
-     // Fallback if remote fails (Chrome only path)
-     img.onerror = () => {
-          if (img.src !== DEFAULT_BRANDING_IMG_URL) {
-               img.src = DEFAULT_BRANDING_IMG_URL;
-          }
-     };
-
+     let holder = frame;
      if (BRANDING_LINK) {
           const a = document.createElement('a');
           a.href = BRANDING_LINK;
           a.target = '_blank';
           a.rel = 'noopener noreferrer';
           a.ariaLabel = 'Learn more';
-          a.appendChild(img);
           frame.appendChild(a);
-     } else {
-          frame.appendChild(img);
+          holder = a;
      }
+     imgs.forEach((img) => holder.appendChild(img));
 
      wrapper.appendChild(frame);
      section.insertBefore(wrapper, section.firstChild);
@@ -3497,7 +3496,16 @@ async function renderBreadcrumb(folder, bookmarksTree) {
           }
 
           const link = document.createElement('span');
-          link.textContent = ancestorFolder === bookmarksTree ? 'Navmark' : folderDisplayTitle(ancestorFolder.title);
+          if (ancestorFolder === bookmarksTree) {
+               // Top-level crumb: small Navmark globe before the name
+               const orb = document.createElement('img');
+               orb.src = 'icons/navmark-orb.svg';
+               orb.alt = '';
+               orb.className = 'breadcrumb-orb';
+               link.append(orb, 'Navmark');
+          } else {
+               link.textContent = folderDisplayTitle(ancestorFolder.title);
+          }
           link.className = 'breadcrumb-link';
           link.dataset.folderId = ancestorFolder.id;
 
