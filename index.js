@@ -2737,8 +2737,6 @@ function buildPreview(b, anchorEl) {
 
 <div class="bm-hovercard__url">${urlLine}</div>
 
-${usageStripFor(b)}
-
 <div class="bm-hovercard__cta" role="button" tabindex="0">
   Open in Bookmark Manager   
 </div>
@@ -2752,6 +2750,7 @@ ${usageStripFor(b)}
   Hide pop-up (undo in Settings)
 </div>
 
+${usageStripFor(b)}
 `;
 
      document.body.appendChild(el);
@@ -4763,6 +4762,13 @@ async function wireManageMode(modal, b) {
 
      await wireMoveControls({ modal, bookmark: b });
      attachModalActions(modal, b);
+
+     // "My Click History": close this manager and open the all-bookmarks usage pop-up.
+     modal.querySelector('#bookmark-click-history')?.addEventListener('click', async () => {
+          closeBookmarkManagerModalFor(modal);
+          updateDropdownAnchorVars?.();
+          await openClickHistory();
+     });
 }
 
 // wire wiring "Create New Bookmark" - Create wiring
@@ -4905,7 +4911,10 @@ function renderManageHtml(b) {
     </div>
 
     <div class="bm-field bm-usage-field">
-      <div class="bm-label">Your use of this bookmark</div>
+      <div class="bm-usage-head">
+        <div class="bm-label">Your use of this bookmark</div>
+        <button type="button" id="bookmark-click-history" class="nm-btn" title="See every bookmark's opens, sorted">My Click History</button>
+      </div>
       ${usageStripFor(b)}
     </div>
   </div>`;
