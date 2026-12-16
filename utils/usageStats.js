@@ -5,10 +5,15 @@
 //
 // Stored shape, one key:
 //   bookmarkUsage = {
-//     version: 1,
+//     version: 2,
 //     trackingSince: <ms>,              // when counting started on this computer
-//     items: { [bookmarkId]: { n: <opens>, last: <ms of last open> } }
+//     items: { [bookmarkId]: {
+//       n: <opens>, last: <ms of last open>,
+//       w: { 'YYYY-MM-DD' (Monday of a week, local time): <opens that week> }
+//     } }
 //   }
+// Weekly counts (added v2) feed "last busy week" (2+ opens in one week) and
+// "opens in the last 4 weeks". Only weeks with opens are stored.
 
 const KEY = 'bookmarkUsage';
 
@@ -33,10 +38,19 @@ function updateUsage(mutate) {
 function normalize(raw) {
      const data = raw && typeof raw === 'object' ? raw : {};
      return {
-          version: 1,
+          version: 2,
           trackingSince: Number(data.trackingSince) || Date.now(),
           items: data.items && typeof data.items === 'object' ? data.items : {},
      };
+}
+
+// Purpose: key for the week containing a time: the Monday's local date, 'YYYY-MM-DD'.
+export function weekKey(ms) {
+     const d = new Date(ms);
+     d.setHours(0, 0, 0, 0);
+     d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); // back to Monday
+     const pad = (x) => String(x).padStart(2, '0');
+     return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 }
 
 // Purpose: add one open to each given bookmark id (duplicates count once each time listed).
@@ -47,6 +61,13 @@ export function recordBookmarkOpens(ids) {
      return updateUsage((data) => {
           for (const id of list) {
                const it = data.items[id] || { n: 0, last: 0 };
+               // v1 records had no weekly counts: file earlier opens under the week of the last one.
+               if (!it.w || typeof it.w !== 'object') {
+                    it.w = {};
+                    if (Number(it.n) > 0 && it.last) it.w[weekKey(it.last)] = Number(it.n);
+               }
+               const wk = weekKey(now);
+               it.w[wk] = (Number(it.w[wk]) || 0) + 1;
                it.n = (Number(it.n) || 0) + 1;
                it.last = now;
                data.items[id] = it;
