@@ -88,7 +88,7 @@ function stopAnimations() {
  * @param {(keepId:string)=>void}      d.closeOtherDropdowns one-dropdown-at-a-time rule
  * @param {Function}                   d.ensureDropdownHeader shared header + X + body
  * @param {(img:HTMLImageElement, b:{id,title,url})=>void} d.setBookmarkIcon
- * @param {(title:string)=>string}     d.displayTitle        root folder display names
+ * @param {(title:string, id?:string)=>string} d.displayTitle root folder display names (id adds account/device label)
  */
 export function initFolderList(d) {
      deps = d;
@@ -132,7 +132,7 @@ async function openFolderList(card, folder) {
      openFolderId = String(folder.id);
      card.classList.add('folder-list-open');
 
-     deps.ensureDropdownHeader(panel, deps.displayTitle(folder.title || 'Folder'), () =>
+     deps.ensureDropdownHeader(panel, deps.displayTitle(folder.title || 'Folder', folder.id), () =>
           closeFolderList()
      );
      // This list has no search box, so Tab doesn't apply: show only the keys that do.
@@ -188,7 +188,7 @@ async function openFolderList(card, folder) {
      for (const f of folders) {
           body.appendChild(makeRow({
                kind: 'folder',
-               label: deps.displayTitle(f.title || 'Untitled'),
+               label: deps.displayTitle(f.title || 'Untitled', f.id),
                tooltip: 'Go to this folder',
                onActivate: () => go(f.id),
           }));

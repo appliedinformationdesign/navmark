@@ -93,9 +93,26 @@
   flex: 1 1 auto;
   min-height: 0;
   display: flex;
+  flex-direction: column;       /* name, then the optional origin line */
   align-items: center;
   justify-content: center;
 }
+/* "Not synced" under the device copy of a duplicated top-level folder's name
+   (Chrome signed in without Sync keeps two Bookmarks Bars; see utils/bookmarkRoots.js) */
+.grid-folder .gf-origin {
+  font-size: 10px;
+  line-height: 1.2;
+  opacity: 0.75;
+  max-width: 100%;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.grid-folder .gf-origin:empty { display: none; }
+/* Medium has no room for name + origin + counts: counts go (they're in the tooltip) */
+:root[data-icon-size="medium"] .grid-folder.has-origin .gf-count { display: none; }
+/* Compact: smaller origin line */
+:root[data-icon-size="compact"] .grid-folder .gf-origin { font-size: 9px; }
 .grid-folder .folder-title {
   margin: 0;
   font-size: var(--title-fs);

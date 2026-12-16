@@ -13,6 +13,12 @@
 
 import { dlog } from './utils/logger.js';
 import { applyThemeSetting } from './utils/theme.js';
+import {
+     pickBookmarksBar,
+     rememberRootFolders,
+     rootFolderSuffix,
+     isHiddenRootFolder,
+} from './utils/bookmarkRoots.js';
 
 // ---------- keys and limits ----------
 const KEY_HIDE_CLOCK = 'hideClock';
@@ -438,32 +444,26 @@ async function setupDefaultFolderSelect(root) {
 
      const [treeRoot] = await chrome.bookmarks.getTree();
      const folders = [];
-     let bookmarksBarId = null;
+     // Bookmarks Bar by folder type (Chrome can have a Google-account and a this-device copy)
+     const bookmarksBarId = pickBookmarksBar(treeRoot)?.id || null;
+     rememberRootFolders(treeRoot);
 
      // Walk the tree. The invisible root (no title) is listed as "Top level".
      (function collect(node, path) {
           if (node.url) return;
+          if (path.length === 0 && isHiddenRootFolder(node.id)) return; // empty this-computer-only twin
           const isRoot = path.length === 0 && !node.title;
-          const newPath = isRoot ? [] : [...path, node.title || '(untitled)'];
+          // The this-computer-only copy of a duplicated top folder gets "(not synced)"
+          const name = (node.title || '(untitled)') + (path.length === 0 ? rootFolderSuffix(node.id) : '');
+          const newPath = isRoot ? [] : [...path, name];
           folders.push({
                id: node.id,
                label: isRoot ? 'Top level (all bookmarks)' : shortFolderLabel(newPath),
                full: isRoot ? 'Top level (all bookmarks)' : newPath.join(PATH_SEPARATOR),
           });
 
-          // Chrome: "Bookmarks bar" (id "1"); Firefox: "Bookmarks Toolbar" (id "toolbar_____")
-          if (
-               !bookmarksBarId &&
-               (node.title === 'Bookmarks bar' ||
-                    node.title === 'Bookmarks Toolbar' ||
-                    node.id === 'toolbar_____')
-          ) {
-               bookmarksBarId = node.id;
-          }
           node.children?.forEach((child) => collect(child, newPath));
      })(treeRoot, []);
-
-     if (!bookmarksBarId && treeRoot.children?.[0]) bookmarksBarId = treeRoot.children[0].id;
 
      sel.innerHTML = '<option value="">(Choose on next use)</option>';
      for (const f of folders) {

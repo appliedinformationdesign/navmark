@@ -7,6 +7,14 @@ import { openPublicAIModal } from './aipublic.js';
 import { openSettingsPanel } from './settingsPanel.js';
 import { recordBookmarkOpens } from './utils/usageStats.js';
 import { applyThemeSetting, followSystemTheme } from './utils/theme.js';
+import {
+     findBookmarksBarId,
+     pickBookmarksBar,
+     rememberRootFolders,
+     rootFolderSuffix,
+     rootFolderOrigin,
+     isHiddenRootFolder,
+} from './utils/bookmarkRoots.js';
 import { applyStoredBackground, watchBackgroundChanges } from './settingsForm.js';
 import {
      initFolderList,
@@ -1108,6 +1116,7 @@ if (typeof window.browser !== 'undefined' && typeof window.chrome === 'undefined
 
 //begin tab save material
 //Build a folders-only tree from Chrome's tree
+// Folders-only copy of the tree for the tab-save picker; skips the untitled root.
 function filterFoldersOnly(nodes) {
      const out = [];
      for (const n of nodes) {
@@ -1116,7 +1125,7 @@ function filterFoldersOnly(nodes) {
                const children = n.children ? filterFoldersOnly(n.children) : [];
 
                const hasTitle = !!n.title;
-               const isBookmarksBar = n.id === '1';
+               const isBookmarksBar = n.folderType === 'bookmarks-bar' || n.id === '1';
 
                if (!hasTitle && !isBookmarksBar) {
                     // This is the unnamed top/root folder: don't show it,
@@ -1126,7 +1135,7 @@ function filterFoldersOnly(nodes) {
                     // Normal folder (or Bookmarks Bar)
                     out.push({
                          id: String(n.id),
-                         title: n.title || (isBookmarksBar ? 'Bookmarks Bar' : 'Folder'),
+                         title: folderDisplayTitle(n.title || (isBookmarksBar ? 'Bookmarks Bar' : 'Folder'), n.id),
                          children,
                     });
                }
@@ -1572,7 +1581,17 @@ function applyProUI() {
 // ✅ IMPORTED HELPERS FROM bookmarkUtils.js
 // --------------------
 
+// Convert a chrome.bookmarks node into Navmark's folder tree. When given the
+// invisible root, also refreshes the duplicate top-level folder labels.
 function mapChromeTreeToFolderTree(chromeNode) {
+     if (chromeNode && !chromeNode.parentId) {
+          // Root: refresh duplicate labels and drop empty this-computer-only twins
+          rememberRootFolders(chromeNode);
+          chromeNode = {
+               ...chromeNode,
+               children: (chromeNode.children || []).filter((c) => !isHiddenRootFolder(c.id)),
+          };
+     }
      // console.log('mapping chrome tree to folder tree in mapChromeTreetoFolderTree');
 
      const folders = (chromeNode.children || [])
@@ -2969,8 +2988,12 @@ let addFolderCardModal = null;
 const FOLDER_DISPLAY_NAMES = {
      'Bookmarks bar': 'Bookmarks Bar',
 };
-function folderDisplayTitle(title) {
-     return FOLDER_DISPLAY_NAMES[title] ?? title;
+// Name to show for a folder. Pass the id so the this-computer-only copy of a
+// duplicated top folder gets "(not synced)" (see utils/bookmarkRoots.js).
+function folderDisplayTitle(title, id) {
+     const base = FOLDER_DISPLAY_NAMES[title] ?? title;
+     const suffix = id == null ? '' : rootFolderSuffix(id);
+     return suffix ? `${base || 'Bookmarks'}${suffix}` : base;
 }
 
 // Folder quick list (folderList.js) gets the page helpers it needs from here.
@@ -3026,7 +3049,10 @@ function renderFolderCard(folder) {
      card.dataset.folderId = folder.id;
      card.setAttribute('draggable', isTopLevelFolder ? 'false' : 'true');
 
-     const name = folderDisplayTitle(folder.title) || 'Untitled';
+     // Full name (with any "(not synced)" label) for the tooltip; the card shows
+     // the plain name with "Not synced" on its own small line.
+     const name = folderDisplayTitle(folder.title, folder.id) || 'Untitled';
+     const origin = rootFolderOrigin(folder.id);
      const nb = folder.bookmarkCount || 0;
      const nf = folder.folderCount || 0;
      const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
@@ -3037,14 +3063,17 @@ function renderFolderCard(folder) {
         <div class="gf-body">
             <button type="button" class="edit-pencil" title="Rename Folder">✎</button>
             <button type="button" class="folder-delete-btn" title="Delete Folder">✕</button>
-            <div class="folder-title-wrapper"><span class="folder-title"></span></div>
+            <div class="folder-title-wrapper"><span class="folder-title"></span><span class="gf-origin"></span></div>
             <div class="gf-count">
                 <div class="gf-count-bookmarks"></div>
                 <div class="gf-count-folders"></div>
             </div>
         </div>`;
      if (isTopLevelFolder) card.querySelectorAll('.edit-pencil, .folder-delete-btn').forEach((b) => b.remove());
-     card.querySelector('.folder-title').textContent = name;
+     card.querySelector('.folder-title').textContent = origin ? folderDisplayTitle(folder.title) : name;
+     const originEl = card.querySelector('.gf-origin');
+     originEl.textContent = origin;
+     card.classList.toggle('has-origin', !!origin);
      // Line 1 is always bookmarks, line 2 always folders; a zero leaves its line
      // blank, except that a completely empty folder says "Empty" on line 1.
      card.querySelector('.gf-count-bookmarks').textContent =
@@ -3507,7 +3536,7 @@ async function renderBreadcrumb(folder, bookmarksTree) {
                orb.className = 'breadcrumb-orb';
                link.append(orb, 'Navmark');
           } else {
-               link.textContent = folderDisplayTitle(ancestorFolder.title);
+               link.textContent = folderDisplayTitle(ancestorFolder.title, ancestorFolder.id);
           }
           link.className = 'breadcrumb-link';
           link.dataset.folderId = ancestorFolder.id;
@@ -4124,6 +4153,7 @@ function makeClearableInput(opts) {
 // --------------------
 //on start get the chrome.bookmarks tree and initialize bookmarksTree
 
+// First render: open the last folder, the default start folder, or the Bookmarks Bar.
 async function initialFolderRender() {
      const { defaultFolderId, resumeLastFolder, lastOpenFolderId } = await chrome.storage.local.get(
           {
@@ -4133,7 +4163,8 @@ async function initialFolderRender() {
           }
      );
 
-     const browserDefault = globalThis.NAVMARK_IS_FIREFOX ? 'toolbar_____' : '1';
+     // No saved choice yet: start in the Bookmarks Bar (picked by folder type, not id or name)
+     const browserDefault = await findBookmarksBarId();
      const startId = resumeLastFolder
           ? lastOpenFolderId || defaultFolderId || browserDefault
           : defaultFolderId || browserDefault;
@@ -5641,6 +5672,7 @@ function cleanMarkedBookmarksForCurrentFolder() {
 }
 
 //utility function to populate indented folder tree
+// Fill a <select> with every folder, indented by depth (duplicated top folders labeled).
 function populateFolderDropdown(dropdownEl) {
      if (!dropdownEl) return Promise.resolve([]);
 
@@ -5655,23 +5687,24 @@ function populateFolderDropdown(dropdownEl) {
           dropdownEl.appendChild(placeholder);
 
           const folders = [];
+          rememberRootFolders(tree[0]);
 
           function walk(node, prefix = '') {
                // folder nodes have children and no url
                if (node.children && node.url === undefined) {
-                    const label = prefix + (node.title || 'Untitled');
+                    const label = prefix + folderDisplayTitle(node.title || 'Untitled', node.id);
                     folders.push({ id: node.id, title: label });
                     node.children.forEach((child) => walk(child, prefix + '— '));
                }
           }
 
           // include root itself + its children (Chrome root title is usually empty)
-          (tree[0].children || []).forEach((child) => walk(child, ''));
+          (tree[0].children || []).filter((c) => !isHiddenRootFolder(c.id)).forEach((child) => walk(child, ''));
 
           for (const folder of folders) {
                const opt = document.createElement('option');
                opt.value = folder.id;
-               opt.textContent = folderDisplayTitle(folder.title);
+               opt.textContent = folder.title; // already a display label (see walk)
                dropdownEl.appendChild(opt);
           }
 
@@ -5703,16 +5736,19 @@ function naturalCompare(a, b) {
  */
 function collectFoldersTreeAlpha(rootNode) {
      const out = [];
+     rememberRootFolders(rootNode);
 
      function walk(folderNode, depth) {
           // Build a display label (indentation optional)
-          const title =
+          const title = folderDisplayTitle(
                folderNode.title ||
-               (folderNode.id === '0'
-                    ? 'Bookmarks'
-                    : folderNode.id === '1'
-                      ? 'Bookmarks Bar'
-                      : 'Untitled');
+                    (folderNode.id === '0'
+                         ? 'Bookmarks'
+                         : folderNode.folderType === 'bookmarks-bar'
+                           ? 'Bookmarks Bar'
+                           : 'Untitled'),
+               folderNode.id
+          );
 
           const indent = depth > 0 ? '— '.repeat(depth) : '';
           out.push({ id: folderNode.id, label: indent + title });
@@ -5729,7 +5765,7 @@ function collectFoldersTreeAlpha(rootNode) {
 
      // Decide what your "top" is:
      // chrome.bookmarks.getTree()[0] is a synthetic root; its children include bar/other/mobile.
-     const topFolders = (rootNode.children || []).filter(isFolderNode);
+     const topFolders = (rootNode.children || []).filter((n) => isFolderNode(n) && !isHiddenRootFolder(n.id));
      topFolders.sort((a, b) => naturalCompare(a.title || '', b.title || ''));
 
      for (const f of topFolders) walk(f, 0);
@@ -6777,28 +6813,11 @@ function tabsRemove(tabIds) {
 }
 
 // ---- Find Bookmarks Bar folder id safely ----------------------
+// Saved Tabs lives in the Bookmarks Bar; with two bars, the same one Navmark starts in.
 async function getBookmarksBarIdPrefer1() {
      const tree = await bmGetTree();
-     const root = tree?.[0];
-     const kids = root?.children || [];
-
-     // Chrome: bookmarks bar is id "1", title "Bookmarks bar"
-     const bar1 = kids.find((n) => String(n.id) === '1');
-     if (bar1) return String(bar1.id);
-
-     // Firefox: bookmarks toolbar is id "toolbar_____", title "Bookmarks Toolbar"
-     const ffToolbar = kids.find((n) => !n.url && (
-          String(n.id) === 'toolbar_____' ||
-          (n.title || '').toLowerCase().includes('toolbar')
-     ));
-     if (ffToolbar) return String(ffToolbar.id);
-
-     // Otherwise: pick the first child that looks like a folder.
-     const firstFolder = kids.find((n) => !n.url);
-     if (firstFolder) return String(firstFolder.id);
-
-     // Absolute fallback: root itself (rare; but avoid crashing)
-     return String(root?.id || '1');
+     const bar = pickBookmarksBar(tree?.[0]);
+     return String(bar?.id || tree?.[0]?.id || '1');
 }
 
 // ---- Ensure Saved Tabs root folder exists ----------------------
@@ -9513,6 +9532,7 @@ async function ensureCurrentFolderInitialized() {
      }
 }
 
+// Start folder id: last open folder (if resuming), saved default, else the Bookmarks Bar.
 async function getDefaultFolderIdFromStorage() {
      const { defaultFolderId, resumeLastFolder, lastOpenFolderId } = await chrome.storage.local.get(
           {
@@ -9522,8 +9542,8 @@ async function getDefaultFolderIdFromStorage() {
           }
      );
 
-     // Chrome Bookmarks Bar = '1'; Firefox Bookmarks Toolbar = 'toolbar_____'
-     const browserDefault = globalThis.NAVMARK_IS_FIREFOX ? 'toolbar_____' : '1';
+     // Bookmarks Bar by folder type (Chrome can have two; see utils/bookmarkRoots.js)
+     const browserDefault = await findBookmarksBarId();
      return resumeLastFolder ? lastOpenFolderId || defaultFolderId || browserDefault : defaultFolderId || browserDefault;
 }
 
@@ -10129,6 +10149,7 @@ async function findFolders() {
            </span>`;
      }
 
+     // Draw the Folders dropdown rows (duplicated top folders get account/device labels).
      function renderFolder(results) {
           // 🔹 Clear only the scrolling/body area; leave header intact
           folderBody.innerHTML = '';
@@ -10152,7 +10173,7 @@ async function findFolders() {
                row.innerHTML = `
                <span class="folder-search-title">
                     <span class="folder-indent"></span>
-                    ${indent(f.depth)} &nbsp; ${f.title}
+                    ${indent(f.depth)} &nbsp; ${folderDisplayTitle(f.title, f.id)}
                </span>
 
                <span class="folder-search-stats">
@@ -10633,9 +10654,10 @@ chrome.commands.onCommand.addListener((cmd) => {
 });
 
 // helpers
+// Folder for quick bookmarks: the saved default start folder, else the Bookmarks Bar.
 async function getDefaultFolderId() {
      const { defaultFolderId } = await chrome.storage.local.get('defaultFolderId');
-     return defaultFolderId || '1'; // Bookmarks Bar on most profiles; replace with chosen default
+     return defaultFolderId || (await findBookmarksBarId());
 }
 
 async function quickBookmark(title, url) {

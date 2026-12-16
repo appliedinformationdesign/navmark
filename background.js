@@ -1,5 +1,6 @@
 // background.js — Chrome MV3 service worker (module)
 import { ensureUsageTrackingStarted, forgetBookmarkUsage } from './utils/usageStats.js';
+import { findBookmarksBarId } from './utils/bookmarkRoots.js';
 //log('Navmark background service worker loaded');
 
 // ---------------------------------------------------------
@@ -117,30 +118,20 @@ const DEFAULTS = {
      startFolderLabel: 'Bookmarks Bar',
 };
 
+// Find the Bookmarks Bar for the start-folder defaults (by folder type, never by name or id).
 async function resolveBookmarksBar() {
+     const startFolderId = await findBookmarksBarId();
+     let startFolderLabel = 'Bookmarks Bar';
      try {
-          const tree = await chrome.bookmarks.getTree();
-          const root = tree?.[0];
-
-          // Chrome’s usual children: id "1" (Bookmarks Bar), "2" (Other), "3" (Mobile)
-          const bar =
-               root?.children?.find((n) => n.id === '1') ||
-               root?.children?.find((n) => /bookmarks?\s*bar/i.test(n.title || '')) ||
-               null;
-
-          if (bar) {
-               return {
-                    startFolderId: bar.id,
-                    startFolderLabel: bar.title || 'Bookmarks Bar',
-               };
-          }
-     } catch (e) {
-          console.warn('[defaults] resolveBookmarksBar failed:', e);
+          const [node] = await chrome.bookmarks.get(startFolderId);
+          if (node?.title) startFolderLabel = node.title;
+     } catch {
+          /* keep the default label */
      }
-     // Fallback (works on Chrome; harmless elsewhere)
-     return { startFolderId: '1', startFolderLabel: 'Bookmarks Bar' };
+     return { startFolderId, startFolderLabel };
 }
 
+// On first install, seed default settings (start folder = Bookmarks Bar); on update, backfill missing keys.
 chrome.runtime.onInstalled.addListener(async ({ reason }) => {
      log('🛠️ onInstalled:', reason);
 
@@ -152,6 +143,12 @@ chrome.runtime.onInstalled.addListener(async ({ reason }) => {
                installTimestamp: Date.now(),
           };
           await chrome.storage.sync.set(seed);
+          // The new-tab page reads the start folder from storage.local, so seed it there too
+          // (only if empty, in case a restored profile already has a choice).
+          const { defaultFolderId } = await chrome.storage.local.get('defaultFolderId');
+          if (!defaultFolderId) {
+               await chrome.storage.local.set({ defaultFolderId: resolved.startFolderId });
+          }
           log('[install] seeded defaults:', seed);
      } else if (reason === 'update') {
           // Backfill only missing keys (don’t overwrite user choices)
@@ -448,10 +445,10 @@ async function openOrFocusDashboard() {
      }
 }
 
+// Folder for quick bookmarks: the user's default start folder, else the Bookmarks Bar.
 async function getDefaultFolderId() {
      const { defaultFolderId } = await chrome.storage.local.get('defaultFolderId');
-     // Fallback to "Bookmarks Bar" or whatever you prefer:
-     return defaultFolderId || '1';
+     return defaultFolderId || (await findBookmarksBarId());
 }
 
 async function quickBookmark(title, url) {
