@@ -7111,3 +7111,48 @@ body.dark .keycap {
 
 
 }
+
+
+/* How-To page: collapsible detail sections (click a heading to open) */
+.howto-intro {
+  color: var(--color-text-light);
+  margin-bottom: 0.2em;
+}
+.howto-details > summary {
+  cursor: pointer;
+  list-style: none;
+  display: flex;
+  align-items: center;
+  gap: 0.5em;
+}
+.howto-details > summary::-webkit-details-marker { display: none; }
+.howto-details > summary::before {
+  content: '▸';
+  font-size: 0.9em;
+  color: var(--color-text-light);
+  transition: transform 120ms ease;
+}
+.howto-details[open] > summary::before { transform: rotate(90deg); }
+.howto-details > summary > h2,
+.howto-details > summary > h3 {
+  display: inline;
+  margin: 0.45em 0;
+}
+.howto-details > summary:hover > h2,
+.howto-details > summary:hover > h3 { text-decoration: underline; }
+@media (prefers-reduced-motion: reduce) {
+  .howto-details > summary::before { transition: none; }
+}
+
+/* Footer on How-To and Settings: version, copyright, GPL notice, source link */
+.app-footer {
+  margin-top: 24px;
+  text-align: center;
+}
+.app-footer .app-version,
+.app-footer .app-license {
+  font-size: 0.8rem;
+  color: var(--color-text-light);
+  opacity: 0.85;
+  margin-top: 4px;
+}
