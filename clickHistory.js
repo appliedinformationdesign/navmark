@@ -1,8 +1,9 @@
 // clickHistory.js
-// "My Click History": a pop-up (same frame and size as Discover) listing every
-// bookmark with its Navmark open counts, sortable three ways, high-to-low or
-// low-to-high. Opened from the Settings ▾ menu. Reads the data recorded by
-// utils/usageStats.js; never changes bookmarks.
+// "My Click History": a pop-up (same frame as Discover) listing every bookmark
+// with its Navmark open counts. Sort by any number column from its header
+// (▼ high to low, ▲ low to high; remembered). Check bookmarks and "Delete
+// selected" removes them permanently after a confirmation.
+// Opened from the Settings ▾ menu. Data comes from utils/usageStats.js.
 
 import {
      getBookmarkUsage,
@@ -16,16 +17,20 @@ import {
 
 const PANEL_ID = 'click-history-dropdown';
 
-const SORTS = [
-     { key: 'opens', label: 'Most opened', tip: 'All-time favorites: total opens since counting started' },
-     { key: 'perMonth', label: 'Most per month', tip: 'Steady favorites: opens per month since saved' },
-     { key: 'recent', label: 'Active now', tip: 'Opens in the last 4 weeks' },
+// Sortable columns. Pick a column by clicking its name; pick the direction with
+// the ▼ (high to low) / ▲ (low to high) arrows under it. The choice is remembered.
+const COLUMNS = [
+     { key: 'opens', label: 'Opens', tip: 'Total opens since counting started' },
+     { key: 'perMonth', label: 'Per month', tip: 'Opens per month since saved (or since counting started)' },
+     { key: 'recent', label: 'Last 4 weeks', tip: 'Opens in the last 4 weeks' },
+     { key: 'lastOpened', label: 'Last opened', tip: 'High to low = most recently opened first' },
+     { key: 'busyWeek', label: 'Last busy week', tip: 'Latest week (Mon to Sun) with 2 or more opens' },
 ];
-
-// Remembered while the page is open, so reopening keeps your last view.
-const view = { sort: 'opens', dir: 'desc' };
+const SORT_KEY = 'clickHistorySort'; // chrome.storage.local
+const view = { sort: 'opens', dir: 'desc' }; // first-time default: Opens, high to low
 
 let panel = null;
+const selected = new Set(); // bookmark ids checked for deletion
 let onDocMouseDown = null;
 let onKeyDown = null;
 
@@ -64,14 +69,23 @@ function lastOpenedText(days) {
      return days === 1 ? '1 day ago' : `${days} days ago`;
 }
 
-// Purpose: sort rows by the chosen view; ties fall back to opens, then title.
+// Purpose: the number a row is sorted by for a column (never-used rows sort lowest).
+function sortValue(r, col) {
+     const s = r.s;
+     if (col === 'perMonth') return s.perMonth ?? s.opens;
+     if (col === 'recent') return s.recent4w;
+     if (col === 'lastOpened') return s.daysSinceLast == null ? -Infinity : -s.daysSinceLast;
+     if (col === 'busyWeek') return s.lastBusyWeek ? Date.parse(s.lastBusyWeek) : -Infinity;
+     return s.opens;
+}
+
+// Purpose: sort rows by the chosen column and direction; ties fall back to opens, then title.
 function sortRows(rows) {
-     const pick = (r) =>
-          view.sort === 'perMonth' ? (r.s.perMonth ?? r.s.opens) : view.sort === 'recent' ? r.s.recent4w : r.s.opens;
      const sign = view.dir === 'desc' ? -1 : 1;
      return rows.slice().sort((a, b) => {
-          const d = pick(a) - pick(b);
-          if (d) return d * sign;
+          const va = sortValue(a, view.sort);
+          const vb = sortValue(b, view.sort);
+          if (va !== vb) return (va < vb ? -1 : 1) * sign;
           const o = a.s.opens - b.s.opens;
           if (o) return o * sign;
           return (a.b.title || '').localeCompare(b.b.title || '');
@@ -87,7 +101,8 @@ function rowsHtml(rows) {
                const zero = s.opens === 0 ? ' ch-dim' : '';
                const bar = s.opens ? `<span class="ch-bar" style="width:${Math.max(3, Math.round((s.opens / max) * 70))}px"></span>` : '';
                return `
-<tr data-url="${esc(b.url)}">
+<tr data-url="${esc(b.url)}" data-id="${esc(b.id)}"${selected.has(String(b.id)) ? ' class="ch-selected"' : ''}>
+  <td class="ch-check"><input type="checkbox" aria-label="Select ${esc(b.title || hostOf(b.url))}"${selected.has(String(b.id)) ? ' checked' : ''}></td>
   <td class="ch-name"><a class="ch-title" title="${esc(b.title || b.url)}\n${esc(b.url)}">${esc(b.title || hostOf(b.url))}</a>
     <div class="ch-sub">${esc(hostOf(b.url))}${b.path ? ` · ${esc(b.path)}` : ''}</div></td>
   <td class="ch-num${zero}">${bar}${s.opens}</td>
@@ -115,20 +130,49 @@ export function closeClickHistory() {
      if (!panel) return;
      panel.remove();
      panel = null;
+     selected.clear();
      document.removeEventListener('mousedown', onDocMouseDown, true);
      document.removeEventListener('keydown', onKeyDown, true);
      document.documentElement.classList.remove('dropdown-lock');
      document.body.classList.remove('dropdown-lock');
 }
 
+// Purpose: header cell HTML for a sortable column: name on top, ▼ ▲ arrows below.
+function headerCell(c, pendingTip) {
+     const tip = c.key === 'perMonth' && pendingTip ? pendingTip : c.tip;
+     return `<th class="ch-num ch-sortable" data-col="${c.key}" title="${esc(tip)}">
+  <button type="button" class="ch-colname">${c.label}</button>
+  <span class="ch-arrows">
+    <button type="button" data-dir="desc" aria-label="${c.label}, high to low" title="High to low">▼</button>
+    <button type="button" data-dir="asc" aria-label="${c.label}, low to high" title="Low to high">▲</button>
+  </span>
+</th>`;
+}
+
+// Purpose: load the remembered sort (column + direction), if any.
+async function loadSort() {
+     try {
+          const got = await chrome.storage.local.get(SORT_KEY);
+          const v = got[SORT_KEY];
+          if (v && COLUMNS.some((c) => c.key === v.sort)) view.sort = v.sort;
+          if (v && (v.dir === 'asc' || v.dir === 'desc')) view.dir = v.dir;
+     } catch {}
+}
+
+// Purpose: remember the sort for next time.
+function saveSort() {
+     chrome.storage.local.set({ [SORT_KEY]: { sort: view.sort, dir: view.dir } }).catch(() => {});
+}
+
 // Purpose: open (or close, if already open) the My Click History pop-up.
 export async function openClickHistory() {
      if (panel) return closeClickHistory();
 
-     const [bookmarks, usage] = await Promise.all([loadAllBookmarks(), getBookmarkUsage()]);
+     const [bookmarks, usage] = await Promise.all([loadAllBookmarks(), getBookmarkUsage(), loadSort()]);
      const now = Date.now();
-     const rows = bookmarks.map((b) => ({ b, s: summarizeUsage(usage, b, now) }));
+     let rows = bookmarks.map((b) => ({ b, s: summarizeUsage(usage, b, now) }));
      const pmPending = now - usage.trackingSince < PER_MONTH_MIN_DAYS * 86400000;
+     selected.clear();
 
      panel = document.createElement('div');
      panel.id = PANEL_ID;
@@ -140,88 +184,141 @@ export async function openClickHistory() {
   <div class="ch-head">
     <div>
       <div class="ch-h1">My Click History</div>
-      <div class="ch-summary">${esc(summaryText(rows, usage.trackingSince))}</div>
+      <div class="ch-summary"></div>
     </div>
     <button type="button" class="ch-close" aria-label="Close">×</button>
   </div>
   <div class="ch-controls">
-    <div class="ch-seg" data-group="sort">
-      ${SORTS.map((s) => `<button type="button" data-v="${s.key}" title="${esc(s.tip)}">${s.label}</button>`).join('')}
-    </div>
-    <div class="ch-seg" data-group="dir">
-      <button type="button" data-v="desc">High to low</button>
-      <button type="button" data-v="asc">Low to high</button>
-    </div>
+    <button type="button" class="ch-delete" disabled>Delete selected</button>
+    <span class="ch-selcount"></span>
+    <button type="button" class="ch-clear" hidden>Clear selection</button>
   </div>
   <div class="ch-scroll">
     <table class="ch-table">
       <thead><tr>
-        <th>Bookmark</th>
-        <th class="ch-num" data-col="opens">Opens</th>
-        <th class="ch-num" data-col="perMonth"${pmPending ? ` title="${esc(perMonthPendingTip(usage.trackingSince))}"` : ''}>Per month</th>
-        <th class="ch-num" data-col="recent" title="Opens in the last 4 weeks">Last 4 weeks</th>
-        <th class="ch-num">Last opened</th>
-        <th class="ch-num" title="Most recent week (Mon to Sun) with 2 or more opens">Last busy week</th>
+        <th class="ch-check"></th>
+        <th class="ch-name-h">Bookmark</th>
+        ${COLUMNS.map((c) => headerCell(c, pmPending ? perMonthPendingTip(usage.trackingSince) : '')).join('')}
       </tr></thead>
       <tbody></tbody>
     </table>
   </div>
-  <div class="ch-foot">Click a title to open it. Opening from this list is not counted, so checking a bookmark doesn't change its numbers.</div>
+  <div class="ch-foot">Click a column name to sort by it; ▼ ▲ set the direction. Click a title to open it (not counted). Check boxes to choose bookmarks to delete.</div>
 </div>`;
      document.body.appendChild(panel);
      document.documentElement.classList.add('dropdown-lock');
      document.body.classList.add('dropdown-lock');
 
      const tbody = panel.querySelector('tbody');
+     const delBtn = panel.querySelector('.ch-delete');
+     const selCount = panel.querySelector('.ch-selcount');
+     const clearBtn = panel.querySelector('.ch-clear');
 
-     // Purpose: redraw rows and highlight the active sort buttons and column.
+     // Purpose: update the Delete button and "n selected" text.
+     const updateSelectionUI = () => {
+          const n = selected.size;
+          delBtn.disabled = n === 0;
+          delBtn.textContent = n ? `Delete ${n} selected` : 'Delete selected';
+          selCount.textContent = n ? '' : 'Check bookmarks below to delete them.';
+          clearBtn.hidden = n === 0;
+     };
+
+     // Purpose: redraw summary, rows, and the highlighted column/arrow.
      const render = () => {
+          panel.querySelector('.ch-summary').textContent = summaryText(rows, usage.trackingSince);
           tbody.innerHTML = rowsHtml(rows);
-          panel.querySelectorAll('.ch-seg button').forEach((btn) => {
-               const group = btn.parentElement.dataset.group;
-               btn.classList.toggle('on', btn.dataset.v === (group === 'sort' ? view.sort : view.dir));
-          });
           panel.querySelectorAll('th[data-col]').forEach((th) => {
-               th.classList.toggle('ch-sorted', th.dataset.col === view.sort);
-               th.dataset.arrow = th.dataset.col === view.sort ? (view.dir === 'desc' ? ' ▾' : ' ▴') : '';
+               const on = th.dataset.col === view.sort;
+               th.classList.toggle('ch-sorted', on);
+               th.querySelectorAll('.ch-arrows button').forEach((b) =>
+                    b.classList.toggle('on', on && b.dataset.dir === view.dir)
+               );
           });
+          updateSelectionUI();
      };
      render();
 
-     panel.querySelectorAll('.ch-seg').forEach((seg) =>
-          seg.addEventListener('click', (e) => {
-               const btn = e.target.closest('button');
-               if (!btn) return;
-               if (seg.dataset.group === 'sort') view.sort = btn.dataset.v;
-               else view.dir = btn.dataset.v;
-               render();
-          })
-     );
+     // Column name = choose that column (high to low); arrow = choose column + direction.
+     panel.querySelector('thead').addEventListener('click', (e) => {
+          const th = e.target.closest('th[data-col]');
+          const btn = e.target.closest('button');
+          if (!th || !btn) return;
+          view.sort = th.dataset.col;
+          view.dir = btn.dataset.dir || 'desc';
+          saveSort();
+          render();
+     });
 
-     // Clicking a sortable column header picks that sort (click again to flip direction).
-     panel.querySelectorAll('th[data-col]').forEach((th) =>
-          th.addEventListener('click', () => {
-               if (view.sort === th.dataset.col) view.dir = view.dir === 'desc' ? 'asc' : 'desc';
-               else view.sort = th.dataset.col;
-               render();
-          })
-     );
-
+     // Row checkboxes and title clicks.
      tbody.addEventListener('click', (e) => {
-          const a = e.target.closest('.ch-title');
-          if (!a) return;
-          const url = a.closest('tr')?.dataset.url;
-          if (url) chrome.tabs.create({ url, active: false }); // not counted (see footer)
+          const tr = e.target.closest('tr');
+          if (!tr) return;
+          if (e.target.matches('input[type="checkbox"]')) {
+               const id = tr.dataset.id;
+               if (e.target.checked) selected.add(id);
+               else selected.delete(id);
+               tr.classList.toggle('ch-selected', e.target.checked);
+               updateSelectionUI();
+               return;
+          }
+          if (e.target.closest('.ch-title') && tr.dataset.url) {
+               chrome.tabs.create({ url: tr.dataset.url, active: false }); // not counted
+          }
+     });
+
+     clearBtn.addEventListener('click', () => {
+          selected.clear();
+          render();
+     });
+
+     // Delete: one severe confirmation, then permanent removal from the browser's bookmarks.
+     delBtn.addEventListener('click', async () => {
+          const ids = [...selected];
+          if (!ids.length) return;
+          const n = ids.length;
+          const ok = await (window.navmarkConfirm
+               ? window.navmarkConfirm({
+                      title: `Delete ${n} bookmark${n === 1 ? '' : 's'}?`,
+                      messageText: `Are you sure? You are about to permanently delete ${n} bookmark${n === 1 ? '' : 's'}.`,
+                      showCannotBeUndone: true,
+                      okText: `Delete ${n}`,
+                      cancelText: 'Cancel',
+                      okDanger: true,
+                      safeDefault: true,
+                 })
+               : Promise.resolve(confirm(`Permanently delete ${n} bookmarks? This cannot be undone.`)));
+          if (!ok) return;
+
+          const failed = [];
+          for (const id of ids) {
+               try {
+                    await chrome.bookmarks.remove(id);
+               } catch (err) {
+                    failed.push(id);
+                    console.warn('[click history] delete failed', id, err);
+               }
+          }
+          const gone = new Set(ids.filter((id) => !failed.includes(id)));
+          rows = rows.filter((r) => !gone.has(String(r.b.id)));
+          selected.clear();
+          failed.forEach((id) => selected.add(id));
+          render();
+          if (failed.length) alert(`${failed.length} bookmark(s) could not be deleted and are still selected.`);
      });
 
      panel.querySelector('.ch-close').addEventListener('click', closeClickHistory);
      panel.addEventListener('mousedown', (e) => e.stopPropagation());
 
+     // Outside click closes, except clicks in the confirm dialog shown above the pop-up.
      onDocMouseDown = (e) => {
-          if (panel && !panel.contains(e.target)) closeClickHistory();
+          if (!panel || panel.contains(e.target)) return;
+          if (e.target.closest?.('#nm-confirm-modal')) return;
+          closeClickHistory();
      };
      onKeyDown = (e) => {
-          if (e.key === 'Escape') closeClickHistory();
+          if (e.key !== 'Escape') return;
+          const confirmOpen = document.getElementById('nm-confirm-modal')?.style.display === 'flex';
+          if (!confirmOpen) closeClickHistory();
      };
      document.addEventListener('mousedown', onDocMouseDown, true);
      document.addEventListener('keydown', onKeyDown, true);

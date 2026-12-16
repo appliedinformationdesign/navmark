@@ -10951,6 +10951,7 @@ window.navmarkAlert = navmarkAlert;
 //------------------------------------------------------
 //-- General multi close modal bookmarks or folder or tabs
 //------------------------------------------------------
+// Shows the shared Navmark confirm dialog; resolves true for OK, false for Cancel/Esc/backdrop.
 export function navmarkConfirm({
      title = 'Confirm',
      messageHtml = '',
@@ -10961,6 +10962,7 @@ export function navmarkConfirm({
      okDanger = false,
      showCannotBeUndone = false,
      hideCancel = false, // ✅ important
+     safeDefault = false, // true: Cancel gets focus and Enter does NOT confirm (for permanent deletes)
 } = {}) {
      const modal = document.getElementById('nm-confirm-modal');
      const titleEl = document.getElementById('nm-confirm-title');
@@ -11003,7 +11005,7 @@ export function navmarkConfirm({
      cancelBtn.style.display = hideCancel ? 'none' : '';
 
      modal.style.display = 'flex';
-     okBtn.focus();
+     (safeDefault ? cancelBtn : okBtn).focus();
 
      return new Promise((resolve) => {
           let done = false;
@@ -11029,7 +11031,7 @@ export function navmarkConfirm({
 
           const onKeyDown = (e) => {
                if (e.key === 'Escape') cleanup(false);
-               if (e.key === 'Enter') cleanup(true);
+               if (e.key === 'Enter' && !safeDefault) cleanup(true);
           };
 
           okBtn.addEventListener('click', onOk, { once: true });
