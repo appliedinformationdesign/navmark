@@ -222,7 +222,7 @@ export function usageStatsHtml(s) {
      return `
 <div class="nm-usage" title="Opens from Navmark on this computer, counted since ${formatShortDate(s.trackingSince)}">
   <div class="nm-usage__cell"><b>${s.opens}</b><span>${s.opens === 1 ? 'open' : 'opens'}</span></div>
-  <div class="nm-usage__cell" title="${pmTitle}">${pmCell}<span>a month</span></div>
+  <div class="nm-usage__cell" title="${pmTitle}">${pmCell}<span>per month</span></div>
   <div class="nm-usage__cell"><b>${lastVal}</b><span>${lastLbl}</span></div>
 </div>`;
 }

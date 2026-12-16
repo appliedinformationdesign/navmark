@@ -1,5 +1,5 @@
-/* usage-stats.css: the Opens | Per month | Since last strip shown in the
-   bookmark hover pop-up and at the bottom of the Bookmark Manager pop-up. */
+/* usage-stats.css: the Opens | per month | Since last strip shown at the
+   bottom of the bookmark hover pop-up and of the Bookmark Manager pop-up. */
 
 .nm-usage {
   display: grid;
@@ -32,9 +32,24 @@
   cursor: help;
 }
 
+/* In the hover pop-up the strip sits at the very bottom, under Hide pop-up */
+.bm-hovercard .nm-usage {
+  margin: 10px 0 0;
+}
+
+/* Bookmark Manager: label on the left, My Click History button on the right */
+.bm-usage-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.bm-usage-head .bm-label { margin: 0; }
+.bm-usage-head .nm-btn { padding: 4px 12px; font-size: var(--fs-xs, 13px); }
+
 /* In the Bookmark Manager pop-up the strip sits under its own label */
 .bm-usage-field .nm-usage {
-  margin: 4px 0 0;
+  margin: 8px 0 0;
   border-top: none;
   padding-top: 0;
 }
