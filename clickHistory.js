@@ -15,6 +15,7 @@ import {
      getRecordingState,
      eraseUsageFor,
      eraseAllUsage,
+     setRecordingMode,
      perMonthPendingTip,
      PER_MONTH_MIN_DAYS,
 } from './utils/usageStats.js';
@@ -236,12 +237,13 @@ export async function openClickHistory() {
     <button type="button" class="ch-close" aria-label="Close">×</button>
   </div>
   <div class="ch-controls">
-    <button type="button" class="nm-btn nm-btn-danger ch-delete" disabled title="Check the boxes next to bookmarks, then click here to delete them.">Delete selected</button>
-    <button type="button" class="nm-btn ch-erase-sel" disabled title="Erase the open counts of the checked bookmarks. The bookmarks stay.">Erase history of selected</button>
+    <button type="button" class="nm-btn nm-btn-danger ch-delete" disabled title="Deletes the selected bookmarks and their click counts.">Delete selected bookmarks</button>
+    <button type="button" class="nm-btn ch-erase-sel" disabled title="Erase the click counts and click dates of the selected bookmarks. The bookmarks stay.">Erase history of selected</button>
     <button type="button" class="ch-clear" hidden>Clear selection</button>
     <span class="ch-spacer"></span>
     <span class="ch-recstate"></span>
-    <button type="button" class="nm-btn ch-erase-all" title="Erase every open count and date recorded on this computer. Bookmarks are not touched.">Erase all history…</button>
+    <button type="button" class="nm-btn ch-turn-on" hidden title="Start counting your clicks on bookmarks in Navmark (this computer only).">Turn on</button>
+    <button type="button" class="nm-btn ch-erase-all" title="Erase every click count and click date recorded on this computer. Bookmarks are not touched.">Erase all history…</button>
   </div>
   <div class="ch-scroll">
     <table class="ch-table">
@@ -266,7 +268,11 @@ export async function openClickHistory() {
      const recStateEl = panel.querySelector('.ch-recstate');
 
      // Paused or off: say so (Settings has the switch).
-     if (recState.mode === 'off') recStateEl.textContent = 'Click history is off (Settings)';
+     const turnOnBtn = panel.querySelector('.ch-turn-on');
+     if (recState.mode === 'off') {
+          recStateEl.textContent = 'Click history is off.';
+          turnOnBtn.hidden = false;
+     }
      else if (recState.mode === 'paused')
           recStateEl.textContent = `Paused until ${new Date(recState.pausedUntil).toLocaleString(undefined, { weekday: 'short', hour: 'numeric', minute: '2-digit' })}`;
 
@@ -274,7 +280,8 @@ export async function openClickHistory() {
      const updateSelectionUI = () => {
           const n = selected.size;
           delBtn.disabled = n === 0;
-          delBtn.textContent = n ? `Delete ${n} selected` : 'Delete selected';
+          delBtn.textContent = n ? `Delete ${n} selected bookmark${n === 1 ? '' : 's'}` : 'Delete selected bookmarks';
+          delBtn.title = n === 1 ? 'Deletes the selected bookmark and its click count.' : 'Deletes the selected bookmarks and their click counts.';
           eraseSelBtn.disabled = n === 0;
           eraseSelBtn.textContent = n ? `Erase history of ${n} selected` : 'Erase history of selected';
           clearBtn.hidden = n === 0;
@@ -341,6 +348,14 @@ export async function openClickHistory() {
           render();
      };
 
+     // Turn on: start counting from here (shown only while click history is off).
+     turnOnBtn.addEventListener('click', async () => {
+          await setRecordingMode('on');
+          turnOnBtn.hidden = true;
+          recStateEl.textContent = '';
+          await reloadUsage();
+     });
+
      // Erase the counts of the checked bookmarks (the bookmarks themselves stay).
      eraseSelBtn.addEventListener('click', async () => {
           const ids = [...selected];
@@ -349,7 +364,7 @@ export async function openClickHistory() {
           const ok = await (window.navmarkConfirm
                ? window.navmarkConfirm({
                       title: `Erase click history of ${n} bookmark${n === 1 ? '' : 's'}?`,
-                      messageText: `${n === 1 ? "Its" : "Their"} open counts and dates will be erased. The bookmark${n === 1 ? "" : "s"} will stay.`,
+                      messageText: `${n === 1 ? "Its" : "Their"} click counts and click dates will be erased. The bookmark${n === 1 ? "" : "s"} will stay.`,
                       showCannotBeUndone: true,
                       okText: 'Erase',
                       okDanger: true,
@@ -368,7 +383,7 @@ export async function openClickHistory() {
                ? window.navmarkConfirm({
                       title: 'Erase all click history?',
                       messageText:
-                           'This erases every open count and date Navmark has recorded on this computer. Your bookmarks are not touched. Counting starts again from today (unless click history is off).',
+                           'This erases every click count and click date Navmark has recorded on this computer. Your bookmarks are not touched. Counting starts again from today (unless click history is off).',
                       showCannotBeUndone: true,
                       okText: 'Erase all',
                       okDanger: true,
@@ -394,7 +409,7 @@ export async function openClickHistory() {
           const ok = await (window.navmarkConfirm
                ? window.navmarkConfirm({
                       title: `Delete ${n} bookmark${n === 1 ? '' : 's'}?`,
-                      messageText: `Are you sure? You are about to permanently delete ${n} bookmark${n === 1 ? '' : 's'}.`,
+                      messageText: `Are you sure? You are about to permanently delete ${n} bookmark${n === 1 ? '' : 's'} and ${n === 1 ? 'its click count' : 'their click counts'}.`,
                       showCannotBeUndone: true,
                       okText: `Delete ${n}`,
                       cancelText: 'Cancel',

@@ -538,10 +538,10 @@ function setupClickHistoryControls(root) {
                : '';
           hint.textContent =
                st.mode === 'off'
-                    ? 'Not counting opens. Existing history is kept until you erase it.'
+                    ? 'Off. Clicks are not counted. Any history already recorded is kept until you erase it.'
                     : st.mode === 'paused'
-                      ? `Paused until ${time}. Opens are not counted.`
-                      : 'Counts opens from Navmark, on this computer only.';
+                      ? `Paused until ${time}. Clicks are not counted.`
+                      : 'Counts clicks from Navmark, this computer only.';
      };
      show();
 
@@ -562,7 +562,7 @@ function setupClickHistoryControls(root) {
                ? window.navmarkConfirm({
                       title: 'Erase all click history?',
                       messageText:
-                           'This erases every open count and date Navmark has recorded on this computer. Your bookmarks are not touched. Counting starts again from today (unless click history is off).',
+                           'This erases every click count and click date Navmark has recorded on this computer. Your bookmarks are not touched. Counting starts again from today (unless click history is off).',
                       showCannotBeUndone: true,
                       okText: 'Erase all',
                       okDanger: true,

@@ -54,3 +54,6 @@
   border-top: none;
   padding-top: 0;
 }
+
+/* Bookmark Manager note shown while click history is off */
+.bm-usage-off { font-size: 13px; color: var(--color-text); opacity: .75; }

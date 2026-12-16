@@ -63,7 +63,7 @@ export function weekKey(ms) {
 // Purpose: current recording state: { mode: 'on'|'paused'|'off', pausedUntil }.
 // An expired pause reads as 'on'.
 export async function getRecordingState(now = Date.now()) {
-     const got = await chrome.storage.local.get({ [MODE_KEY]: 'on', [PAUSE_KEY]: 0 });
+     const got = await chrome.storage.local.get({ [MODE_KEY]: 'off', [PAUSE_KEY]: 0 }); // off until the user turns it on
      const mode = got[MODE_KEY];
      const until = Number(got[PAUSE_KEY]) || 0;
      if (mode === 'off') return { mode: 'off', pausedUntil: 0 };
@@ -71,12 +71,20 @@ export async function getRecordingState(now = Date.now()) {
      return { mode: 'on', pausedUntil: 0 };
 }
 
-// Purpose: turn recording on, off, or pause it for 24 hours from now.
+// Purpose: turn recording on, off, or pause it for 24 hours from now (turning on with no data restarts the "since" date).
 export function setRecordingMode(mode) {
      if (mode === 'paused') {
           return chrome.storage.local.set({ [MODE_KEY]: 'paused', [PAUSE_KEY]: Date.now() + PAUSE_MS });
      }
-     return chrome.storage.local.set({ [MODE_KEY]: mode === 'off' ? 'off' : 'on', [PAUSE_KEY]: 0 });
+     const on = mode !== 'off';
+     const saved = chrome.storage.local.set({ [MODE_KEY]: on ? 'on' : 'off', [PAUSE_KEY]: 0 });
+     if (!on) return saved;
+     // Nothing recorded yet: "since" starts now, not at install time.
+     return saved.then(() =>
+          updateUsage((data) => {
+               if (!Object.keys(data.items).length) data.trackingSince = Date.now();
+          })
+     );
 }
 
 // Purpose: erase ALL click history and restart counting from now (cannot be undone).

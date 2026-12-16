@@ -11,6 +11,8 @@ import {
      getBookmarkUsage,
      summarizeUsage,
      usageStatsHtml,
+     getRecordingState,
+     MODE_KEY,
 } from './utils/usageStats.js';
 import { applyThemeSetting, followSystemTheme } from './utils/theme.js';
 import {
@@ -2700,19 +2702,23 @@ function shortTitle(title, url = '', max = 200) {
 
 // ----- open counts for the pop-ups (kept in memory so pop-ups render instantly) -----
 let usageCache = null;
+let usageOff = true; // click history is off until the user turns it on
 
-// Purpose: load the open counts once and keep them fresh when any page records an open.
+// Purpose: load the open counts and on/off state once and keep them fresh when they change.
 function initUsageCache() {
      getBookmarkUsage().then((d) => (usageCache = d)).catch(() => {});
+     getRecordingState().then((st) => (usageOff = st.mode === 'off')).catch(() => {});
      chrome.storage.onChanged.addListener((changes, area) => {
-          if (area === 'local' && changes.bookmarkUsage) usageCache = changes.bookmarkUsage.newValue || null;
+          if (area !== 'local') return;
+          if (changes.bookmarkUsage) usageCache = changes.bookmarkUsage.newValue || null;
+          if (changes[MODE_KEY]) usageOff = changes[MODE_KEY].newValue === 'off' || !changes[MODE_KEY].newValue;
      });
 }
 initUsageCache();
 
-// Purpose: the Opens | Per month | Since last strip for one bookmark ('' until counts load).
+// Purpose: the Opens | Per month | Since last strip for one bookmark ('' until counts load or while off).
 function usageStripFor(b) {
-     if (!usageCache || !b) return '';
+     if (!usageCache || !b || usageOff) return ''; // hidden while click history is off
      return usageStatsHtml(summarizeUsage(usageCache, b));
 }
 
@@ -4915,7 +4921,7 @@ function renderManageHtml(b) {
         <div class="bm-label">Your use of this bookmark</div>
         <button type="button" id="bookmark-click-history" class="nm-btn" title="See every bookmark's opens, sorted">My Click History</button>
       </div>
-      ${usageStripFor(b)}
+      ${usageStripFor(b) || (usageOff ? '<div class="bm-usage-off">Click history is off. Turn it on in Settings or My Click History.</div>' : '')}
     </div>
   </div>`;
 }
