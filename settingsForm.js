@@ -13,7 +13,12 @@
 
 import { dlog } from './utils/logger.js';
 import { applyThemeSetting } from './utils/theme.js';
-import { pickBookmarksBar, rememberRootFolders, rootFolderSuffix } from './utils/bookmarkRoots.js';
+import {
+     pickBookmarksBar,
+     rememberRootFolders,
+     rootFolderSuffix,
+     isHiddenRootFolder,
+} from './utils/bookmarkRoots.js';
 
 // ---------- keys and limits ----------
 const KEY_HIDE_CLOCK = 'hideClock';
@@ -446,8 +451,9 @@ async function setupDefaultFolderSelect(root) {
      // Walk the tree. The invisible root (no title) is listed as "Top level".
      (function collect(node, path) {
           if (node.url) return;
+          if (path.length === 0 && isHiddenRootFolder(node.id)) return; // empty this-computer-only twin
           const isRoot = path.length === 0 && !node.title;
-          // Duplicated top folders get "(Google account)" / "(this device)" added
+          // The this-computer-only copy of a duplicated top folder gets "(not synced)"
           const name = (node.title || '(untitled)') + (path.length === 0 ? rootFolderSuffix(node.id) : '');
           const newPath = isRoot ? [] : [...path, name];
           folders.push({

@@ -13,6 +13,7 @@ import {
      rememberRootFolders,
      rootFolderSuffix,
      rootFolderOrigin,
+     isHiddenRootFolder,
 } from './utils/bookmarkRoots.js';
 import { applyStoredBackground, watchBackgroundChanges } from './settingsForm.js';
 import {
@@ -1583,7 +1584,14 @@ function applyProUI() {
 // Convert a chrome.bookmarks node into Navmark's folder tree. When given the
 // invisible root, also refreshes the duplicate top-level folder labels.
 function mapChromeTreeToFolderTree(chromeNode) {
-     if (chromeNode && !chromeNode.parentId) rememberRootFolders(chromeNode);
+     if (chromeNode && !chromeNode.parentId) {
+          // Root: refresh duplicate labels and drop empty this-computer-only twins
+          rememberRootFolders(chromeNode);
+          chromeNode = {
+               ...chromeNode,
+               children: (chromeNode.children || []).filter((c) => !isHiddenRootFolder(c.id)),
+          };
+     }
      // console.log('mapping chrome tree to folder tree in mapChromeTreetoFolderTree');
 
      const folders = (chromeNode.children || [])
@@ -2980,8 +2988,8 @@ let addFolderCardModal = null;
 const FOLDER_DISPLAY_NAMES = {
      'Bookmarks bar': 'Bookmarks Bar',
 };
-// Name to show for a folder. Pass the id so duplicated top-level folders get
-// "(Google account)" / "(this device)" added (see utils/bookmarkRoots.js).
+// Name to show for a folder. Pass the id so the this-computer-only copy of a
+// duplicated top folder gets "(not synced)" (see utils/bookmarkRoots.js).
 function folderDisplayTitle(title, id) {
      const base = FOLDER_DISPLAY_NAMES[title] ?? title;
      const suffix = id == null ? '' : rootFolderSuffix(id);
@@ -3041,8 +3049,8 @@ function renderFolderCard(folder) {
      card.dataset.folderId = folder.id;
      card.setAttribute('draggable', isTopLevelFolder ? 'false' : 'true');
 
-     // Full name (with any "(Google account)" label) for the tooltip; the card shows
-     // the plain name with the account/device origin on its own small line.
+     // Full name (with any "(not synced)" label) for the tooltip; the card shows
+     // the plain name with "Not synced" on its own small line.
      const name = folderDisplayTitle(folder.title, folder.id) || 'Untitled';
      const origin = rootFolderOrigin(folder.id);
      const nb = folder.bookmarkCount || 0;
@@ -3065,7 +3073,6 @@ function renderFolderCard(folder) {
      card.querySelector('.folder-title').textContent = origin ? folderDisplayTitle(folder.title) : name;
      const originEl = card.querySelector('.gf-origin');
      originEl.textContent = origin;
-     originEl.dataset.short = origin.startsWith('Google') ? 'Account' : 'Device'; // Compact size
      card.classList.toggle('has-origin', !!origin);
      // Line 1 is always bookmarks, line 2 always folders; a zero leaves its line
      // blank, except that a completely empty folder says "Empty" on line 1.
@@ -5692,7 +5699,7 @@ function populateFolderDropdown(dropdownEl) {
           }
 
           // include root itself + its children (Chrome root title is usually empty)
-          (tree[0].children || []).forEach((child) => walk(child, ''));
+          (tree[0].children || []).filter((c) => !isHiddenRootFolder(c.id)).forEach((child) => walk(child, ''));
 
           for (const folder of folders) {
                const opt = document.createElement('option');
@@ -5758,7 +5765,7 @@ function collectFoldersTreeAlpha(rootNode) {
 
      // Decide what your "top" is:
      // chrome.bookmarks.getTree()[0] is a synthetic root; its children include bar/other/mobile.
-     const topFolders = (rootNode.children || []).filter(isFolderNode);
+     const topFolders = (rootNode.children || []).filter((n) => isFolderNode(n) && !isHiddenRootFolder(n.id));
      topFolders.sort((a, b) => naturalCompare(a.title || '', b.title || ''));
 
      for (const f of topFolders) walk(f, 0);

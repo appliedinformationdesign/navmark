@@ -7,12 +7,14 @@
 // account. Chrome marks each with `folderType` and `syncing` (Chrome 134+).
 // See https://developer.chrome.com/blog/bookmarks-sync-changes
 
-// Labels added to a duplicated top-level folder's name.
-const ACCOUNT_SUFFIX = ' (Google account)';
-const DEVICE_SUFFIX = ' (this device)';
+// Label added to the this-computer-only copy of a duplicated top-level folder.
+// The Google-account copy (the one that follows the user) keeps its plain name.
+const DEVICE_SUFFIX = ' (not synced)';
 
-// id -> suffix for top-level folders that have a twin; refreshed by rememberRootFolders().
+// id -> suffix for device copies that have an account twin; refreshed by rememberRootFolders().
 let rootSuffixById = new Map();
+// ids of empty device copies that have an account twin: hidden as clutter.
+let hiddenRootIds = new Set();
 
 // Get the invisible root node of the bookmarks tree.
 async function getRootNode() {
@@ -56,7 +58,8 @@ export async function findBookmarksBarId() {
      return globalThis.NAVMARK_IS_FIREFOX ? 'toolbar_____' : '1';
 }
 
-// Work out which top-level folders have a twin of the same type and remember their labels.
+// Work out which top-level folders have a twin of the same type: label the device copy,
+// hide it if empty.
 // Call with the tree's root node whenever the tree is re-read.
 export function rememberRootFolders(rootNode) {
      const kids = (rootNode?.children || []).filter((n) => !n.url && n.folderType);
@@ -64,12 +67,20 @@ export function rememberRootFolders(rootNode) {
      for (const n of kids) countByType[n.folderType] = (countByType[n.folderType] || 0) + 1;
 
      const next = new Map();
+     const hidden = new Set();
      for (const n of kids) {
-          if (n.folderType === 'managed' || countByType[n.folderType] < 2) continue;
-          next.set(String(n.id), n.syncing ? ACCOUNT_SUFFIX : DEVICE_SUFFIX);
+          if (n.folderType === 'managed' || n.syncing || countByType[n.folderType] < 2) continue;
+          if (n.children && n.children.length === 0) hidden.add(String(n.id));
+          else next.set(String(n.id), DEVICE_SUFFIX);
      }
      rootSuffixById = next;
+     hiddenRootIds = hidden;
      return next;
+}
+
+// True for an empty this-computer-only top folder that has a Google-account twin (not shown).
+export function isHiddenRootFolder(id) {
+     return hiddenRootIds.has(String(id));
 }
 
 // Suffix for a duplicated top-level folder ('' for every other folder).
@@ -77,10 +88,7 @@ export function rootFolderSuffix(id) {
      return rootSuffixById.get(String(id)) || '';
 }
 
-// Short origin line for folder cards: "Google account" / "This device" ('' if not duplicated).
+// Short origin line for folder cards: "Not synced" ('' for every other folder).
 export function rootFolderOrigin(id) {
-     const suffix = rootFolderSuffix(id);
-     if (!suffix) return '';
-     const words = suffix.trim().slice(1, -1); // drop the parentheses
-     return words.charAt(0).toUpperCase() + words.slice(1);
+     return rootFolderSuffix(id) ? 'Not synced' : '';
 }

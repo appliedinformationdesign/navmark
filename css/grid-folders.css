@@ -97,7 +97,7 @@
   align-items: center;
   justify-content: center;
 }
-/* "Google account" / "This device" under a duplicated top-level folder's name
+/* "Not synced" under the device copy of a duplicated top-level folder's name
    (Chrome signed in without Sync keeps two Bookmarks Bars; see utils/bookmarkRoots.js) */
 .grid-folder .gf-origin {
   font-size: 10px;
@@ -111,9 +111,8 @@
 .grid-folder .gf-origin:empty { display: none; }
 /* Medium has no room for name + origin + counts: counts go (they're in the tooltip) */
 :root[data-icon-size="medium"] .grid-folder.has-origin .gf-count { display: none; }
-/* Compact: one short word ("Account" / "Device") */
-:root[data-icon-size="compact"] .grid-folder .gf-origin { font-size: 0; }
-:root[data-icon-size="compact"] .grid-folder .gf-origin::after { content: attr(data-short); font-size: 9px; }
+/* Compact: smaller origin line */
+:root[data-icon-size="compact"] .grid-folder .gf-origin { font-size: 9px; }
 .grid-folder .folder-title {
   margin: 0;
   font-size: var(--title-fs);
