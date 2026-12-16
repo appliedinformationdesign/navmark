@@ -65,7 +65,7 @@ const PLACEMENT_CHOICES = [
 // One-line explanation under the Folders buttons, per choice.
 const PLACEMENT_HINTS = {
      below: 'Folders sit below your bookmarks, A to Z.',
-     grid: 'Folders mix in with your bookmarks, where you drag them.',
+     grid: 'Folders mix and move with bookmarks in grid.',
      both: 'Folders show in the grid and again below, A to Z.',
 };
 

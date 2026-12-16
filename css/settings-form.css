@@ -274,10 +274,15 @@
 }
 
 /* Short explanation under a control */
+/* Hint under the Folders buttons: always one line, so rows below never jump
+   when the choice (and so the hint text) changes. */
 .settings-form .setting-hint {
   flex-basis: 100%;
   color: var(--color-text-light);
   font-size: 0.88em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 /* Start folder list: as wide as its text, never wider than the column */
