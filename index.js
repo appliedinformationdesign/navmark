@@ -6179,6 +6179,7 @@ async function findBookmarks() {
           __bmIndexDirty = true; // new tree → rebuild index
      }
 
+     // Flat search index of every bookmark with its folder path (rebuilt when bookmarks change).
      async function buildBookmarkIndex() {
           if (__bmIndexDirty || !window.bookmarksTree) {
                await ensureBookmarksTree();
@@ -6214,7 +6215,9 @@ async function findBookmarks() {
                          });
                     }
                }
-               if (folder.folders) for (const f of folder.folders) walk(f, [...path, f.title]);
+               // Display names, so the not-synced copy of a duplicated top folder says so
+               if (folder.folders)
+                    for (const f of folder.folders) walk(f, [...path, folderDisplayTitle(f.title, f.id)]);
           })(window.bookmarksTree);
 
           __bmIndex = out;
