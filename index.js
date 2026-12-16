@@ -9351,17 +9351,19 @@ async function initSearchEnginesUI() {
 //----------------------------------------------------------------
 
 //----------------------------------------------------------------
-// BEGIN HELP MENU (Help ▾ -> How-To / Settings)
+// BEGIN HELP MENU (Help ▾ -> Settings / Discover / How-To)
 //----------------------------------------------------------------
+// Builds the Help ▾ dropdown and wires its items.
+// Order: Settings first (most used), then Discover, then How-To.
 function initHelpMenuUI() {
      const btn = document.getElementById('help-button');
      const menu = document.getElementById('help-menu');
      if (!btn || !menu) return;
 
      const ITEMS = [
-          { key: 'howto', label: 'How-To' },
           { key: 'settings', label: 'Settings' },
           { key: 'discover', label: 'Discover', proOnly: true },
+          { key: 'howto', label: 'How-To' },
      ];
 
      const renderMenu = () => {
