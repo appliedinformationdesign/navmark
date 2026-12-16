@@ -49,6 +49,7 @@
 
 /* In the Bookmark Manager pop-up the strip sits under its own label */
 .bm-usage-field .nm-usage {
+  color: var(--color-text); /* readable in dark theme (the modal body text color is dark) */
   margin: 8px 0 0;
   border-top: none;
   padding-top: 0;
