@@ -184,7 +184,9 @@ export function formatWeekLabel(wk) {
 export function formatPerMonth(v) {
      if (v == null) return null;
      if (v === 0) return '0';
-     return v >= 10 ? String(Math.round(v)) : v.toFixed(1);
+     if (v >= 10) return String(Math.round(v));
+     const t = v.toFixed(1);
+     return t.endsWith('.0') ? t.slice(0, -2) : t; // "9" not "9.0"
 }
 
 // Purpose: tooltip that explains why per-month is still blank.
