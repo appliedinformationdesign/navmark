@@ -5,7 +5,12 @@
 
 import { openPublicAIModal } from './aipublic.js';
 import { openSettingsPanel } from './settingsPanel.js';
-import { recordBookmarkOpens } from './utils/usageStats.js';
+import {
+     recordBookmarkOpens,
+     getBookmarkUsage,
+     summarizeUsage,
+     usageStatsHtml,
+} from './utils/usageStats.js';
 import { applyThemeSetting, followSystemTheme } from './utils/theme.js';
 import {
      findBookmarksBarId,
@@ -1605,6 +1610,7 @@ function mapChromeTreeToFolderTree(chromeNode) {
                title: bookmarkNode.title,
                url: bookmarkNode.url,
                index: bookmarkNode.index,
+               dateAdded: bookmarkNode.dateAdded, // used by the per-month open rate
           }));
 
      const folderCount = folders.length;
@@ -2691,7 +2697,25 @@ function shortTitle(title, url = '', max = 200) {
      return t;
 }
 
-// Build and show the bookmark hover pop-up: title, URL, Bookmark Manager button,
+// ----- open counts for the pop-ups (kept in memory so pop-ups render instantly) -----
+let usageCache = null;
+
+// Purpose: load the open counts once and keep them fresh when any page records an open.
+function initUsageCache() {
+     getBookmarkUsage().then((d) => (usageCache = d)).catch(() => {});
+     chrome.storage.onChanged.addListener((changes, area) => {
+          if (area === 'local' && changes.bookmarkUsage) usageCache = changes.bookmarkUsage.newValue || null;
+     });
+}
+initUsageCache();
+
+// Purpose: the Opens | Per month | Since last strip for one bookmark ('' until counts load).
+function usageStripFor(b) {
+     if (!usageCache || !b) return '';
+     return usageStatsHtml(summarizeUsage(usageCache, b));
+}
+
+// Build and show the bookmark hover pop-up: title, URL, open counts, Bookmark Manager button,
 // one line of usage tips, and a button to hide the pop-up for good.
 function buildPreview(b, anchorEl) {
      if (hideHovercard) return; //notice user pref for hide
@@ -2711,6 +2735,8 @@ function buildPreview(b, anchorEl) {
 <div class="bm-hovercard__title">${titleLine}</div>
 
 <div class="bm-hovercard__url">${urlLine}</div>
+
+${usageStripFor(b)}
 
 <div class="bm-hovercard__cta" role="button" tabindex="0">
   Open in Bookmark Manager   
@@ -4826,6 +4852,7 @@ async function wireCreateMode(modal, { title = '', url = '', suggestedFolderId }
 //--Two inner HTML packages for Manage Bookmarks versus Create Bookmark
 //------------------------------------------------------
 
+// Builds the Bookmark Manager (manage pop-up) body for one bookmark, ending with its open counts.
 function renderManageHtml(b) {
      return `
   <div class="bookmark-modal-body">
@@ -4874,6 +4901,11 @@ function renderManageHtml(b) {
           Move Selected Bookmark
         </button>
       </div>
+    </div>
+
+    <div class="bm-field bm-usage-field">
+      <div class="bm-label">Your use of this bookmark</div>
+      ${usageStripFor(b)}
     </div>
   </div>`;
 }
