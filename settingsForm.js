@@ -13,6 +13,7 @@
 
 import { dlog } from './utils/logger.js';
 import { applyThemeSetting } from './utils/theme.js';
+import { pickBookmarksBar, rememberRootFolders, rootFolderSuffix } from './utils/bookmarkRoots.js';
 
 // ---------- keys and limits ----------
 const KEY_HIDE_CLOCK = 'hideClock';
@@ -438,32 +439,25 @@ async function setupDefaultFolderSelect(root) {
 
      const [treeRoot] = await chrome.bookmarks.getTree();
      const folders = [];
-     let bookmarksBarId = null;
+     // Bookmarks Bar by folder type (Chrome can have a Google-account and a this-device copy)
+     const bookmarksBarId = pickBookmarksBar(treeRoot)?.id || null;
+     rememberRootFolders(treeRoot);
 
      // Walk the tree. The invisible root (no title) is listed as "Top level".
      (function collect(node, path) {
           if (node.url) return;
           const isRoot = path.length === 0 && !node.title;
-          const newPath = isRoot ? [] : [...path, node.title || '(untitled)'];
+          // Duplicated top folders get "(Google account)" / "(this device)" added
+          const name = (node.title || '(untitled)') + (path.length === 0 ? rootFolderSuffix(node.id) : '');
+          const newPath = isRoot ? [] : [...path, name];
           folders.push({
                id: node.id,
                label: isRoot ? 'Top level (all bookmarks)' : shortFolderLabel(newPath),
                full: isRoot ? 'Top level (all bookmarks)' : newPath.join(PATH_SEPARATOR),
           });
 
-          // Chrome: "Bookmarks bar" (id "1"); Firefox: "Bookmarks Toolbar" (id "toolbar_____")
-          if (
-               !bookmarksBarId &&
-               (node.title === 'Bookmarks bar' ||
-                    node.title === 'Bookmarks Toolbar' ||
-                    node.id === 'toolbar_____')
-          ) {
-               bookmarksBarId = node.id;
-          }
           node.children?.forEach((child) => collect(child, newPath));
      })(treeRoot, []);
-
-     if (!bookmarksBarId && treeRoot.children?.[0]) bookmarksBarId = treeRoot.children[0].id;
 
      sel.innerHTML = '<option value="">(Choose on next use)</option>';
      for (const f of folders) {
