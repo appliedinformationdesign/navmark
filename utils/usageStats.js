@@ -159,6 +159,17 @@ export function summarizeUsage(data, bookmark, now = Date.now()) {
      };
 }
 
+// Purpose: opens in roughly the last `days` days, from the weekly counts
+// (a week counts if its Monday is within the period, so it's week-accurate).
+export function opensInLastDays(data, bookmarkId, days, now = Date.now()) {
+     const w = data?.items?.[String(bookmarkId)]?.w;
+     if (!w || typeof w !== 'object') return 0;
+     const firstWeek = weekKey(now - (days - 1) * DAY_MS);
+     let n = 0;
+     for (const [wk, c] of Object.entries(w)) if (wk >= firstWeek) n += Number(c) || 0;
+     return n;
+}
+
 // Purpose: local midnight for a time, so "days since" counts calendar days.
 function startOfDay(ms) {
      const d = new Date(ms);
@@ -184,7 +195,9 @@ export function formatWeekLabel(wk) {
 export function formatPerMonth(v) {
      if (v == null) return null;
      if (v === 0) return '0';
-     return v >= 10 ? String(Math.round(v)) : v.toFixed(1);
+     if (v >= 10) return String(Math.round(v));
+     const t = v.toFixed(1);
+     return t.endsWith('.0') ? t.slice(0, -2) : t; // "9" not "9.0"
 }
 
 // Purpose: tooltip that explains why per-month is still blank.

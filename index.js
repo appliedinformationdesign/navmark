@@ -5,6 +5,7 @@
 
 import { openPublicAIModal } from './aipublic.js';
 import { openSettingsPanel } from './settingsPanel.js';
+import { openClickHistory, closeClickHistory } from './clickHistory.js';
 import {
      recordBookmarkOpens,
      getBookmarkUsage,
@@ -9416,7 +9417,7 @@ async function initSearchEnginesUI() {
 // BEGIN HELP MENU (⚙ Settings ▾ -> Settings / Discover / How-To)
 //----------------------------------------------------------------
 // Builds the top-right ⚙ Settings ▾ dropdown (ids still say 'help') and wires its items.
-// Order: Settings first (most used), then Discover, then How-To.
+// Order: Settings first (most used), then Discover, My Click History, then How-To.
 function initHelpMenuUI() {
      const btn = document.getElementById('help-button');
      const menu = document.getElementById('help-menu');
@@ -9425,6 +9426,7 @@ function initHelpMenuUI() {
      const ITEMS = [
           { key: 'settings', label: 'Settings' },
           { key: 'discover', label: 'Discover', proOnly: true },
+          { key: 'history', label: 'My Click History' },
           { key: 'howto', label: 'How-To' },
      ];
 
@@ -9499,6 +9501,9 @@ function initHelpMenuUI() {
                     await openInCurrentTab('howto.html');
                } else if (action === 'settings') {
                     openSettingsPanel();
+               } else if (action === 'history') {
+                    updateDropdownAnchorVars?.(); // same frame/position as Discover
+                    await openClickHistory();
                } else if (action === 'discover') {
                     if (!currentFolderId) {
                          showToast('Open a folder first to use Discover.');
@@ -10946,6 +10951,7 @@ window.navmarkAlert = navmarkAlert;
 //------------------------------------------------------
 //-- General multi close modal bookmarks or folder or tabs
 //------------------------------------------------------
+// Shows the shared Navmark confirm dialog; resolves true for OK, false for Cancel/Esc/backdrop.
 export function navmarkConfirm({
      title = 'Confirm',
      messageHtml = '',
@@ -10956,6 +10962,7 @@ export function navmarkConfirm({
      okDanger = false,
      showCannotBeUndone = false,
      hideCancel = false, // ✅ important
+     safeDefault = false, // true: Cancel gets focus and Enter does NOT confirm (for permanent deletes)
 } = {}) {
      const modal = document.getElementById('nm-confirm-modal');
      const titleEl = document.getElementById('nm-confirm-title');
@@ -10998,7 +11005,7 @@ export function navmarkConfirm({
      cancelBtn.style.display = hideCancel ? 'none' : '';
 
      modal.style.display = 'flex';
-     okBtn.focus();
+     (safeDefault ? cancelBtn : okBtn).focus();
 
      return new Promise((resolve) => {
           let done = false;
@@ -11024,7 +11031,7 @@ export function navmarkConfirm({
 
           const onKeyDown = (e) => {
                if (e.key === 'Escape') cleanup(false);
-               if (e.key === 'Enter') cleanup(true);
+               if (e.key === 'Enter' && !safeDefault) cleanup(true);
           };
 
           okBtn.addEventListener('click', onOk, { once: true });
