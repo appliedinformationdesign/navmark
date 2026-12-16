@@ -83,7 +83,7 @@ function stopAnimations() {
 
 /**
  * @param {Object} d
- * @param {(url:string)=>Promise<void>} d.openUrl            open a bookmark (new tab)
+ * @param {(url:string, id?:string)=>Promise<void>} d.openUrl  open a bookmark (new tab); id lets index.js count the open
  * @param {(folderId:string)=>void}    d.goToFolder          show a folder's page
  * @param {(keepId:string)=>void}      d.closeOtherDropdowns one-dropdown-at-a-time rule
  * @param {Function}                   d.ensureDropdownHeader shared header + X + body
@@ -179,9 +179,9 @@ async function openFolderList(card, folder) {
                bookmark: b,
                onActivate: () => {
                     closeFolderList();
-                    deps.openUrl(b.url);
+                    deps.openUrl(b.url, b.id);
                },
-               onMiddle: () => deps.openUrl(b.url),
+               onMiddle: () => deps.openUrl(b.url, b.id),
           }));
      }
 

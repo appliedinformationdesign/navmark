@@ -1,4 +1,5 @@
 // background.js — Chrome MV3 service worker (module)
+import { ensureUsageTrackingStarted, forgetBookmarkUsage } from './utils/usageStats.js';
 //log('Navmark background service worker loaded');
 
 // ---------------------------------------------------------
@@ -12,6 +13,10 @@ const BG_DEV = false; // flip true in dev builds only
 const log = (...a) => BG_DEV && log(...a);
 const debug = (...a) => BG_DEV && console.debug(...a);
 const warn  = (...a) => BG_DEV && console.warn(...a);
+
+// Record the day Navmark started counting bookmark opens on this computer
+// (the unused-bookmarks review needs to know how much history it has).
+ensureUsageTrackingStarted();
 
 
 // ---------------------------------------------------------
@@ -201,7 +206,9 @@ chrome.bookmarks.onCreated.addListener(async (id, node) => {
      });
 });
 
+// Purpose: tell open Navmark pages a bookmark was removed, and drop its open counts.
 chrome.bookmarks.onRemoved.addListener((id, removeInfo) => {
+     forgetBookmarkUsage(removeInfo?.node, id);
      safeSend({
           type: 'bookmarkChanged',
           action: 'removed',

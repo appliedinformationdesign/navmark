@@ -5,6 +5,7 @@
 
 import { openPublicAIModal } from './aipublic.js';
 import { openSettingsPanel } from './settingsPanel.js';
+import { recordBookmarkOpens } from './utils/usageStats.js';
 import { applyThemeSetting, followSystemTheme } from './utils/theme.js';
 import { applyStoredBackground, watchBackgroundChanges } from './settingsForm.js';
 import {
@@ -1142,8 +1143,9 @@ function isRestrictedInternalUrl(u) {
      return /^(chrome|chrome-devtools|edge|brave|opera):\/\//i.test(u);
 }
 
-// wherever we open a bookmark:
-async function openBookmarkUrl(u) {
+// Opens a bookmark in a new tab (internal chrome:// pages get copied instead).
+// Pass the bookmark id so the open is counted for the unused-bookmarks review.
+async function openBookmarkUrl(u, bookmarkId) {
      if (isRestrictedInternalUrl(u)) {
           try {
                await navigator.clipboard.writeText(u);
@@ -1162,6 +1164,7 @@ async function openBookmarkUrl(u) {
      }
 
      // Normal case
+     if (bookmarkId != null) recordBookmarkOpens(bookmarkId);
      try {
           await chrome.tabs.create({ url: u });
      } catch (e) {
@@ -2313,12 +2316,12 @@ function bindMarkToggle(card, b) {
      }
 }
 
-//modified to also handle chrome internal urls with stop message
+// Clicking a grid bookmark card opens it in a new tab (and counts the open).
 function bindOpenOnClick(card, b) {
      card.addEventListener('click', (e) => {
           e.preventDefault();
           e.stopPropagation();
-          if (b.url) openBookmarkUrl(b.url);
+          if (b.url) openBookmarkUrl(b.url, b.id);
      });
 }
 
@@ -4931,9 +4934,11 @@ function closeBookmarkManagerModalFor(modalEl) {
 }
 
 //Bookmark Manager actions bookmark manager eventListener bookmark manager addEventListener
+// Wires the buttons of the per-bookmark manage modal (open, edit, delete...).
 function attachModalActions(modal, b) {
      //SINGLE OPEN
      modal.querySelector('#bookmark-open')?.addEventListener('click', () => {
+          recordBookmarkOpens(b.id);
           window.open(b.url, '_blank', 'noopener,noreferrer');
           closeBookmarkManagerModalFor(modal);
      });
@@ -5453,6 +5458,7 @@ function normalizeUrlForBookmark(rawUrl, { allowInsecure = false } = {}) {
      return { ok: false, reason: 'invalid' };
 }
 
+// Opens every marked bookmark in the current folder, each in its own tab (and counts them).
 async function openAllSelectedBookmarks() {
      
      const { markedBookmarks } = await chrome.storage.local.get(['markedBookmarks']);
@@ -5468,6 +5474,7 @@ async function openAllSelectedBookmarks() {
           return;
      }
 
+     recordBookmarkOpens(markedInFolder.filter((b) => b.url).map((b) => b.id));
      markedInFolder.forEach((bookmark) => {
           if (bookmark.url) {
                chrome.tabs.create({ url: bookmark.url });
@@ -6413,7 +6420,10 @@ async function findBookmarks() {
                ).forEach((clickEl) => {
                     clickEl.addEventListener('mousedown', (e) => {
                          e.preventDefault();
-                         if (b.url) window.open(b.url, '_blank', 'noopener,noreferrer');
+                         if (b.url) {
+                              recordBookmarkOpens(b.id);
+                              window.open(b.url, '_blank', 'noopener,noreferrer');
+                         }
                     });
                });
 
@@ -6583,6 +6593,7 @@ async function findBookmarks() {
 
                const row = bookmarkResults[bookmarkDropdownSelected];
                if (row && row.url) {
+                    recordBookmarkOpens(row.id);
                     chrome.tabs.create({ url: row.url });
                }
 
