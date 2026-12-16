@@ -1,47 +1,148 @@
 /* Settings form controls (settingsForm.js), used by the Settings panel
    and the full Settings page. Controls are sized to their content. */
 
-/* Segmented buttons: a row of choices, the pressed one filled in */
+/* Shared look for the "soft" controls below: a light top-to-bottom
+   gradient, a hairline border, a small drop shadow and a faint top
+   highlight, so buttons read as gently raised rather than flat.
+   Dark theme values follow right after. */
+.settings-form {
+  --sf-btn-top: #ffffff;
+  --sf-btn-bottom: #eeeef2;
+  --sf-btn-hover-top: #ffffff;
+  --sf-btn-hover-bottom: #e4e4ea;
+  --sf-btn-border: rgba(0, 0, 0, 0.24);
+  --sf-btn-shadow: 0 1px 2px rgba(0, 0, 0, 0.12), inset 0 1px 0 rgba(255, 255, 255, 0.9);
+  --sf-btn-pressed-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.18);
+  --sf-track: rgba(0, 0, 0, 0.06);
+  --sf-track-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.1);
+  --sf-on-top: #45454b;
+  --sf-on-bottom: #17171a;
+  --sf-on-text: #ffffff;
+  --sf-on-shadow: 0 1px 3px rgba(0, 0, 0, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.18);
+  --sf-check: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3.5 8.5l3 3 6-7' fill='none' stroke='%23fff' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  --sf-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5l5 5 5-5' fill='none' stroke='%23333' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+}
+
+[data-theme="dark"] .settings-form {
+  --sf-btn-top: #5b5b60;
+  --sf-btn-bottom: #46464a;
+  --sf-btn-hover-top: #66666c;
+  --sf-btn-hover-bottom: #505055;
+  --sf-btn-border: rgba(255, 255, 255, 0.2);
+  --sf-btn-shadow: 0 1px 2px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+  --sf-btn-pressed-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.5);
+  --sf-track: rgba(0, 0, 0, 0.28);
+  --sf-track-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.45);
+  --sf-on-top: #ffffff;
+  --sf-on-bottom: #d9d9de;
+  --sf-on-text: #111111;
+  --sf-on-shadow: 0 1px 3px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.8);
+  --sf-check: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3.5 8.5l3 3 6-7' fill='none' stroke='%23111' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  --sf-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5l5 5 5-5' fill='none' stroke='%23eee' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+}
+
+/* Plain buttons (Reset, Select Background Image, Auto) and the start
+   folder list: one raised style. */
+.settings-form #reset-bg-color,
+.settings-form .imageToggleBtn,
+.settings-form .auto-chip,
+.settings-form select#default-folder-select {
+  border: 1px solid var(--sf-btn-border);
+  border-radius: 8px;
+  background: linear-gradient(var(--sf-btn-top), var(--sf-btn-bottom));
+  box-shadow: var(--sf-btn-shadow);
+  color: var(--color-text);
+  font-size: 1em;
+  line-height: 1.2;
+  cursor: pointer;
+}
+
+.settings-form #reset-bg-color,
+.settings-form .imageToggleBtn {
+  padding: 0 14px;
+}
+
+.settings-form #reset-bg-color:hover,
+.settings-form .imageToggleBtn:hover,
+.settings-form .auto-chip:hover,
+.settings-form select#default-folder-select:hover {
+  background: linear-gradient(var(--sf-btn-hover-top), var(--sf-btn-hover-bottom));
+}
+
+.settings-form #reset-bg-color:active,
+.settings-form .imageToggleBtn:active,
+.settings-form .auto-chip:active {
+  background: var(--sf-btn-bottom);
+  box-shadow: var(--sf-btn-pressed-shadow);
+}
+
+/* Start folder list: draw our own arrow so it matches the buttons */
+.settings-form select#default-folder-select {
+  appearance: none;
+  -webkit-appearance: none;
+  padding: 5px 30px 5px 10px;
+  background:
+    var(--sf-chevron) no-repeat right 10px center / 11px 7px,
+    linear-gradient(var(--sf-btn-top), var(--sf-btn-bottom));
+}
+
+.settings-form select#default-folder-select:hover {
+  background:
+    var(--sf-chevron) no-repeat right 10px center / 11px 7px,
+    linear-gradient(var(--sf-btn-hover-top), var(--sf-btn-hover-bottom));
+}
+
+/* Segmented buttons: a sunken track with the chosen button raised in it */
 .settings-form .seg {
   display: inline-flex;
+  gap: 2px;
   width: max-content;
   max-width: 100%;
-  border: 1px solid var(--color-border-strong);
-  border-radius: 8px;
-  overflow: hidden;
-  background: var(--color-folder);
+  padding: 3px;
+  border-radius: 10px;
+  background: var(--sf-track);
+  box-shadow: var(--sf-track-shadow);
 }
 
 .settings-form .seg button {
   border: 0;
   margin: 0;
+  border-radius: 7px;
   background: transparent;
   color: var(--color-text);
-  padding: 5px 14px;
-  font-size: var(--fs-md);
+  padding: 4px 14px;
+  font-size: 1em;
   cursor: pointer;
-}
-
-.settings-form .seg button + button {
-  border-left: 1px solid var(--color-border);
+  transition: background 120ms ease-out, box-shadow 120ms ease-out;
 }
 
 .settings-form .seg button[aria-pressed="true"] {
-  background: var(--color-text);
-  color: var(--color-bg-alt);
+  background: linear-gradient(var(--sf-on-top), var(--sf-on-bottom));
+  color: var(--sf-on-text);
+  box-shadow: var(--sf-on-shadow);
   font-weight: 600;
   cursor: default;
 }
 
 .settings-form .seg button:not([aria-pressed="true"]):hover {
-  background: var(--color-folder-hover);
+  background: linear-gradient(var(--sf-btn-top), var(--sf-btn-bottom));
+  box-shadow: var(--sf-btn-shadow);
 }
 
 .settings-form .seg button:focus-visible,
 .settings-form .stepper button:focus-visible,
-.settings-form .auto-chip:focus-visible {
+.settings-form .auto-chip:focus-visible,
+.settings-form #reset-bg-color:focus-visible,
+.settings-form .imageToggleBtn:focus-visible,
+.settings-form #bg-color-picker:focus-visible,
+.settings-form select#default-folder-select:focus-visible,
+.settings-form input[type="checkbox"]:focus-visible {
   outline: 2px solid var(--color-text);
-  outline-offset: -3px;
+  outline-offset: 2px;
+}
+
+.settings-form .seg button:focus-visible {
+  outline-offset: -2px;
 }
 
 /* Controls that sit side by side on one line */
@@ -52,14 +153,15 @@
   gap: 10px;
 }
 
-/* Grid columns stepper: [− n +] */
+/* Grid columns stepper: [− n +], one raised pill */
 .settings-form .stepper {
   display: inline-flex;
   align-items: stretch;
-  border: 1px solid var(--color-border-strong);
-  border-radius: 8px;
+  border: 1px solid var(--sf-btn-border);
+  border-radius: 10px;
   overflow: hidden;
-  background: var(--color-folder);
+  background: linear-gradient(var(--sf-btn-top), var(--sf-btn-bottom));
+  box-shadow: var(--sf-btn-shadow);
 }
 
 .settings-form .stepper button {
@@ -68,13 +170,17 @@
   margin: 0;
   background: transparent;
   color: var(--color-text);
-  font-size: 18px;
+  font-size: 1.15em;
   line-height: 28px;
   cursor: pointer;
 }
 
 .settings-form .stepper button:hover:not(:disabled) {
-  background: var(--color-folder-hover);
+  background: linear-gradient(var(--sf-btn-hover-top), var(--sf-btn-hover-bottom));
+}
+
+.settings-form .stepper button:active:not(:disabled) {
+  box-shadow: var(--sf-btn-pressed-shadow);
 }
 
 .settings-form .stepper button:disabled {
@@ -82,39 +188,89 @@
   cursor: default;
 }
 
+/* The number sits in a slightly sunken well between the buttons */
 .settings-form .stepper output {
   min-width: 44px;
   padding: 0 4px;
   text-align: center;
   font-weight: 600;
   line-height: 30px;
-  border-left: 1px solid var(--color-border);
-  border-right: 1px solid var(--color-border);
+  background: var(--sf-track);
+  box-shadow: var(--sf-track-shadow);
 }
 
 /* Auto button next to the stepper (shown only when a number is set) */
 .settings-form .auto-chip {
-  border: 1px solid var(--color-border);
   border-radius: 999px;
-  padding: 3px 12px;
-  background: transparent;
-  color: var(--color-text);
-  cursor: pointer;
-}
-
-.settings-form .auto-chip:hover {
-  background: var(--color-folder-hover);
+  padding: 0 12px;
 }
 
 .settings-form .auto-chip[hidden] {
   display: none;
 }
 
-/* Background color swatch */
+/* Background color swatch: a rounded raised frame around the color */
 .settings-form #bg-color-picker {
+  -webkit-appearance: none;
+  appearance: none;
   width: 48px;
   height: 32px;
+  padding: 3px;
+  border: 1px solid var(--sf-btn-border);
+  border-radius: 8px;
+  background: linear-gradient(var(--sf-btn-top), var(--sf-btn-bottom));
+  box-shadow: var(--sf-btn-shadow);
   cursor: pointer;
+}
+
+.settings-form #bg-color-picker::-webkit-color-swatch-wrapper {
+  padding: 0;
+}
+
+.settings-form #bg-color-picker::-webkit-color-swatch {
+  border: 0;
+  border-radius: 5px;
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.18);
+}
+
+.settings-form #bg-color-picker::-moz-color-swatch {
+  border: 0;
+  border-radius: 5px;
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.18);
+}
+
+/* Checkboxes: rounded squares that fill in with a check mark */
+.settings-form input[type="checkbox"] {
+  -webkit-appearance: none;
+  appearance: none;
+  flex: 0 0 auto;
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  border: 1px solid var(--sf-btn-border);
+  border-radius: 5px;
+  background: linear-gradient(var(--sf-btn-top), var(--sf-btn-bottom));
+  box-shadow: var(--sf-btn-shadow);
+  cursor: pointer;
+  transition: background 120ms ease-out;
+}
+
+.settings-form input[type="checkbox"]:hover {
+  background: linear-gradient(var(--sf-btn-hover-top), var(--sf-btn-hover-bottom));
+}
+
+.settings-form input[type="checkbox"]:checked {
+  border-color: transparent;
+  background: var(--sf-check) no-repeat center / 14px 14px,
+    linear-gradient(var(--sf-on-top), var(--sf-on-bottom));
+  box-shadow: var(--sf-on-shadow);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .settings-form .seg button,
+  .settings-form input[type="checkbox"] {
+    transition: none;
+  }
 }
 
 /* Short explanation under a control */

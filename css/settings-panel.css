@@ -7,18 +7,18 @@
   top: 0;
   right: 0;
   bottom: 0;
-  width: 360px;
+  width: 380px; /* 360 + the 10px extra padding on each side */
   max-width: 100vw;
   z-index: 16000; /* above dropdowns, below modals and toasts */
   display: flex;
   flex-direction: column;
   box-sizing: border-box;
-  padding: 14px 18px 12px;
+  padding: 14px 28px 12px;
   background: var(--color-bg-alt);
   color: var(--color-text);
   border-left: 1px solid var(--color-border);
   box-shadow: -6px 0 24px var(--color-shadow);
-  font-size: var(--fs-md);
+  font-size: var(--fs-sm); /* 14px: a step below the page text */
   transform: translateX(100%);
   transition: transform 180ms ease-out;
 }
@@ -45,7 +45,9 @@
 
 .settings-panel-header h2 {
   margin: 0;
-  font-size: 1.3em;
+  /* Same size and weight as the current folder name in the breadcrumb bar */
+  font-size: var(--fs-md);
+  font-weight: 600;
   color: var(--color-text);
 }
 
@@ -78,8 +80,14 @@
 .settings-panel .form-row {
   flex-direction: column;
   align-items: stretch;
-  gap: 4px;
-  margin: 12px 0;
+  gap: 5px;
+  margin: 8px 0;
+  font-size: inherit; /* style.css sets 16px on .form-row; the panel is a step smaller */
+}
+
+/* Tidy inline buttons, matching the smaller text (style.css uses 32px) */
+.settings-panel .form-row button {
+  height: 30px;
 }
 
 .settings-panel .form-row > label {
@@ -89,18 +97,20 @@
 /* Controls keep their own width (see settings-form.css) */
 .settings-panel .form-row > .seg,
 .settings-panel .form-row > .ctl-line,
-.settings-panel .form-row > select {
-  align-self: flex-start;
+.settings-panel .form-row > select,
+.settings-panel .row-default-folder select#default-folder-select {
+  align-self: flex-start; /* the second line beats style.css, which centered it */
 }
 
 .settings-panel .form-row.checkbox > label {
   align-items: flex-start;
+  gap: 9px;
   font-weight: 400;
+  line-height: 1.35;
 }
 
 .settings-panel .form-row.checkbox input[type="checkbox"] {
-  margin-top: 3px;
-  flex: 0 0 auto;
+  margin-top: 0;
 }
 
 .settings-panel-footer {
