@@ -9,7 +9,7 @@ export const AI_ENGINES = [
      {
           id: 'chatgpt',
           name: 'ChatGPT',
-          charLimit: 1500, // last confirmed Aug 2025; retest pending (Dec 2026)
+          charLimit: 4000, // Miles tested 4,000 whole, Dec 17 2026
           needsSignIn: false,
           hint: 'Works without an account. Runs the prompt right away.',
           // Builds the ChatGPT link (current domain, user's default model).
@@ -20,7 +20,7 @@ export const AI_ENGINES = [
      {
           id: 'perplexity',
           name: 'Perplexity',
-          charLimit: 1900, // last confirmed Aug 2025; retest pending (Dec 2026)
+          charLimit: 4000, // Miles tested 4,000 whole, Dec 17 2026
           needsSignIn: true, // Dec 2026: signed-out users get "Sign up and repeat your request"
           hint: 'Sign in to Perplexity first (free account). Runs the prompt right away.',
           // Builds the Perplexity search link that runs the prompt on open.
@@ -31,7 +31,7 @@ export const AI_ENGINES = [
      {
           id: 'claude',
           name: 'Claude',
-          charLimit: 4000, // no limit observed on the web (Nov 2026); not yet tested by us
+          charLimit: 4000, // Miles tested 4,000 whole, Dec 17 2026
           needsSignIn: true,
           hint: 'Sign in to Claude first (free account). Fills in the prompt; press Send there.',
           // Builds the Claude new-chat link; Claude pre-fills and waits for Send.

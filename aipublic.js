@@ -222,15 +222,15 @@ export async function openPublicAIModal({ currentFolderId, folderTitle, mountId 
           <div class="dv-meter" aria-hidden="true"><div class="dv-meter-fill"></div></div>
           <span id="ai-len" class="dv-count" aria-live="polite"></span>
           <button type="button" id="ai-fit" class="nm-btn dv-fit" hidden title="Leave out bookmarks from the end of the list until the text fits">Fit to limit</button>
+          <button type="button" id="ai-copy" class="nm-btn" title="Copy this prompt, at any length, and paste it yourself into any AI chat you like">Copy/paste prompt</button>
         </div>
         <div id="ai-status" class="dv-status" aria-live="polite"></div>
 
         <div class="dv-foot">
           <span class="dv-note"></span>
           <div class="dv-actions">
-            <button type="button" id="ai-copy" class="nm-btn" title="Copy the whole text (any length) to paste into any AI chat">Copy prompt</button>
-            <button type="button" id="ai-cancel" class="nm-btn">Cancel</button>
             <button type="button" id="ai-submit" class="nm-btn nm-btn-primary"></button>
+            <button type="button" id="ai-cancel" class="nm-btn">Cancel</button>
           </div>
         </div>
       </div>`;
@@ -293,7 +293,10 @@ export async function openPublicAIModal({ currentFolderId, folderTitle, mountId 
                setStatus('This folder has no bookmarks directly in it. Pick another folder.', 'warn');
           } else if (over && statusEl.dataset.kind !== 'info') {
                const hint = state.mode === 'full' ? 'switch to URLs only, ' : '';
-               setStatus(`Too long for ${engine.name}: ${hint}press Fit to limit, or delete some lines.`, 'warn');
+               setStatus(
+                    `Too long for ${engine.name}: ${hint}press Fit to limit, delete some lines, or use Copy/paste prompt to paste it into any AI chat.`,
+                    'warn'
+               );
           } else if (!over && statusEl.dataset.kind === 'warn') {
                setStatus('');
           }
@@ -407,7 +410,7 @@ export async function openPublicAIModal({ currentFolderId, folderTitle, mountId 
      $('#ai-copy').addEventListener('click', async () => {
           try {
                await navigator.clipboard.writeText(textEl.value);
-               setStatus('Copied. Paste it into any AI chat (no length limit there).', 'info');
+               setStatus('Copied. Open any AI chat and paste it there (Ctrl+V).', 'info');
           } catch {
                textEl.select();
                setStatus('Copy failed. The text is selected: press Ctrl+C.', 'warn');
