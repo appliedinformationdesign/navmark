@@ -1,4 +1,13 @@
 // background.js — Chrome MV3 service worker (module)
+import { ensureUsageTrackingStarted, forgetBookmarkUsage } from './utils/usageStats.js';
+import { findBookmarksBarId } from './utils/bookmarkRoots.js';
+import {
+     ENGINE_STORAGE_KEY,
+     DEFAULT_ENGINE_KEY,
+     migrateEngineOnUpdate,
+     loadEngineKey,
+     runWebSearch,
+} from './utils/searchEngines.js';
 //log('Navmark background service worker loaded');
 
 // ---------------------------------------------------------
@@ -12,6 +21,10 @@ const BG_DEV = false; // flip true in dev builds only
 const log = (...a) => BG_DEV && log(...a);
 const debug = (...a) => BG_DEV && console.debug(...a);
 const warn  = (...a) => BG_DEV && console.warn(...a);
+
+// Record the day Navmark started counting bookmark opens on this computer
+// (the unused-bookmarks review needs to know how much history it has).
+ensureUsageTrackingStarted();
 
 
 // ---------------------------------------------------------
@@ -104,35 +117,29 @@ const DEFAULTS = {
      bgOverrideColor: '#d5c9ffff', // light blue, not currently used
      resumeInLastFolder: true,
      gridColumns: 'auto',
+     iconSize: 'large',
+     folderPlacement: 'below', // folders below the grid (today's layout); see gridFolders.js
      hideClock: true,
+     hideFolderDots: false, // neighbor-folder dots shown by default
      startFolderId: '1', // safe fallback; real value resolved below
      startFolderLabel: 'Bookmarks Bar',
 };
 
+// Find the Bookmarks Bar for the start-folder defaults (by folder type, never by name or id).
 async function resolveBookmarksBar() {
+     const startFolderId = await findBookmarksBarId();
+     let startFolderLabel = 'Bookmarks Bar';
      try {
-          const tree = await chrome.bookmarks.getTree();
-          const root = tree?.[0];
-
-          // Chrome’s usual children: id "1" (Bookmarks Bar), "2" (Other), "3" (Mobile)
-          const bar =
-               root?.children?.find((n) => n.id === '1') ||
-               root?.children?.find((n) => /bookmarks?\s*bar/i.test(n.title || '')) ||
-               null;
-
-          if (bar) {
-               return {
-                    startFolderId: bar.id,
-                    startFolderLabel: bar.title || 'Bookmarks Bar',
-               };
-          }
-     } catch (e) {
-          console.warn('[defaults] resolveBookmarksBar failed:', e);
+          const [node] = await chrome.bookmarks.get(startFolderId);
+          if (node?.title) startFolderLabel = node.title;
+     } catch {
+          /* keep the default label */
      }
-     // Fallback (works on Chrome; harmless elsewhere)
-     return { startFolderId: '1', startFolderLabel: 'Bookmarks Bar' };
+     return { startFolderId, startFolderLabel };
 }
 
+// On first install, seed default settings (start folder = Bookmarks Bar, DuckDuckGo search);
+// on update, backfill missing keys and keep the user's search engine.
 chrome.runtime.onInstalled.addListener(async ({ reason }) => {
      log('🛠️ onInstalled:', reason);
 
@@ -144,8 +151,18 @@ chrome.runtime.onInstalled.addListener(async ({ reason }) => {
                installTimestamp: Date.now(),
           };
           await chrome.storage.sync.set(seed);
+          // The new-tab page reads the start folder from storage.local, so seed it there too
+          // (only if empty, in case a restored profile already has a choice).
+          const { defaultFolderId } = await chrome.storage.local.get('defaultFolderId');
+          if (!defaultFolderId) {
+               await chrome.storage.local.set({ defaultFolderId: resolved.startFolderId });
+          }
+          // New installs start on the new default web search engine (DuckDuckGo).
+          await chrome.storage.local.set({ [ENGINE_STORAGE_KEY]: DEFAULT_ENGINE_KEY });
           log('[install] seeded defaults:', seed);
      } else if (reason === 'update') {
+          // Keep existing users on their engine (Google if never chosen); Yahoo -> DuckDuckGo.
+          await migrateEngineOnUpdate();
           // Backfill only missing keys (don’t overwrite user choices)
           const current = await chrome.storage.sync.get(null);
           const patch = {};
@@ -198,7 +215,9 @@ chrome.bookmarks.onCreated.addListener(async (id, node) => {
      });
 });
 
+// Purpose: tell open Navmark pages a bookmark was removed, and drop its open counts.
 chrome.bookmarks.onRemoved.addListener((id, removeInfo) => {
+     forgetBookmarkUsage(removeInfo?.node, id);
      safeSend({
           type: 'bookmarkChanged',
           action: 'removed',
@@ -365,6 +384,7 @@ chrome.runtime.onInstalled.addListener(() => {
      });
 });
 
+// Handles Navmark's right-click menu items (open dashboard, save page/link, search selection).
 chrome.contextMenus.onClicked.addListener(async (info, tab) => {
      //log('[Navmark] context menu clicked:', info, tab);
 
@@ -393,12 +413,8 @@ chrome.contextMenus.onClicked.addListener(async (info, tab) => {
 
      if (info.menuItemId === 'search-selection' && info.selectionText) {
          //log('[Navmark] search-selection chosen, text:', info.selectionText);
-          const { 'web.selectedEngine': engine = 'google' } = await chrome.storage.local.get(
-               'web.selectedEngine'
-          );
-
-          const url = engineResultsUrl(engine, info.selectionText);
-          return chrome.tabs.create({ url });
+          const engine = await loadEngineKey();
+          return runWebSearch(engine, info.selectionText);
      }
 });
 
@@ -438,10 +454,10 @@ async function openOrFocusDashboard() {
      }
 }
 
+// Folder for quick bookmarks: the user's default start folder, else the Bookmarks Bar.
 async function getDefaultFolderId() {
      const { defaultFolderId } = await chrome.storage.local.get('defaultFolderId');
-     // Fallback to "Bookmarks Bar" or whatever you prefer:
-     return defaultFolderId || '1';
+     return defaultFolderId || (await findBookmarksBarId());
 }
 
 async function quickBookmark(title, url) {
@@ -463,17 +479,3 @@ async function quickBookmark(title, url) {
      }
 }
 
-// TEMP stub of engineResultsUrl using your DEFAULT_ENGINES list:
-function engineResultsUrl(engineKey, query) {
-     const DEFAULT_ENGINES = [
-          { key: 'google', label: 'Google', url: 'https://www.google.com/search?q={q}' },
-          { key: 'bing', label: 'Bing', url: 'https://www.bing.com/search?q={q}' },
-          { key: 'ddg', label: 'DuckDuckGo', url: 'https://duckduckgo.com/?q={q}' },
-          { key: 'yahoo', label: 'Yahoo', url: 'https://search.yahoo.com/search?p={q}' },
-          { key: 'brave', label: 'Brave', url: 'https://search.brave.com/search?q={q}' },
-     ];
-
-     const engine = DEFAULT_ENGINES.find((e) => e.key === engineKey) || DEFAULT_ENGINES[0];
-
-     return engine.url.replace('{q}', encodeURIComponent(query));
-}

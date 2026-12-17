@@ -1,0 +1,196 @@
+/*
+ * icon-sizes.css
+ * Bookmark size setting: Large (default, today's look), Medium, Compact.
+ * Load AFTER card-overrides.css in index.html.
+ *
+ * How it works: every size-dependent value is a CSS variable. index.js puts
+ * data-icon-size="medium" or "compact" on <html>; Large uses the :root values.
+ * The grid column math in applyGridColumns() reads --card-track, so the grid
+ * reflows with the cards. To tune a size, change only the variables below.
+ */
+
+:root {
+  /* bookmark cards */
+  --card-w: 100px;
+  --card-h: 120px;
+  --card-pad: 6px 6px 8px 6px;
+  --card-margin: 6px;
+  --card-track: 120px;        /* grid column width (card + margins + slack) */
+  --grid-gap: 8px;
+  --fav-size: 48px;
+  --fav-gap: 6px;             /* space under the favicon */
+  --title-fs: var(--fs-xxs);  /* 12px */
+  --title-lines: 3;
+}
+
+:root[data-icon-size="medium"] {
+  --card-w: 84px;
+  --card-h: 100px;
+  --card-pad: 6px 5px 6px 5px;
+  --card-margin: 5px;
+  --card-track: 98px;
+  --grid-gap: 6px;
+  --fav-size: 36px;
+  --fav-gap: 6px;
+  --title-fs: 11px;
+  --title-lines: 2;
+}
+
+:root[data-icon-size="compact"] {
+  --card-w: 72px;
+  --card-h: 64px;
+  --card-pad: 8px 4px 5px 4px;
+  --card-margin: 3px;
+  --card-track: 78px;
+  --grid-gap: 4px;
+  --fav-size: 16px;            /* a spot of color; the title carries the meaning */
+  --fav-gap: 5px;
+  --title-fs: 11px;
+  --title-lines: 2;
+}
+
+
+/* ── Bookmark cards: all sizes ───────────────────────────────────── */
+
+#bookmark-grid {
+  gap: var(--grid-gap);
+}
+
+.bookmark-card,
+.add-refresh-bookmark {
+  width: var(--card-w);
+  height: var(--card-h);
+  margin: var(--card-margin);
+}
+
+.bookmark-card {
+  padding: var(--card-pad);
+}
+
+.bookmark-favicon {
+  width: var(--fav-size);
+  height: var(--fav-size);
+  margin-bottom: var(--fav-gap);
+}
+
+.bookmark-title {
+  font-size: var(--title-fs);
+  -webkit-line-clamp: var(--title-lines);
+  line-clamp: var(--title-lines);
+}
+
+
+/* ── Medium and Compact: controls move to the corners ────────────── */
+/*
+ * At Large the select box and pencil sit beside the favicon. The smaller
+ * cards have no room for that, so the favicon is centered and the two
+ * controls float in the top corners, shown on hover (the select box also
+ * stays visible while the card is selected, as at Large).
+ */
+
+:root[data-icon-size] .bookmark-card {
+  position: relative;
+}
+
+:root[data-icon-size] .bookmark-favicon-row {
+  margin-bottom: 0;
+}
+
+:root[data-icon-size] .two-bookmark-controls {
+  position: absolute;
+  inset: 2px 2px auto 2px;
+  flex-direction: row;
+  justify-content: space-between;
+  align-items: flex-start;
+  pointer-events: none;           /* only the two buttons take clicks */
+}
+
+:root[data-icon-size] .bookmark-mark-btn {
+  width: 18px !important;
+  height: 18px !important;
+  font-size: 12px !important;
+  margin: 0;
+  border-radius: 4px !important;
+  pointer-events: auto;
+}
+
+:root[data-icon-size] .bookmark-edit-icon {
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  font-size: 13px;
+  line-height: 18px;
+  text-align: center;
+  border-radius: 4px;
+  background: var(--color-alt, #f0f7ff);
+  pointer-events: auto;
+}
+/* Light theme: the small pencil and the select checkbox use the panel gray
+   instead of pale blue (their var(--color-alt) is never defined). */
+:root[data-theme="light"][data-icon-size] .bookmark-edit-icon { background: var(--color-panel); }
+:root[data-theme="light"] .bookmark-mark-btn:not(:active) { background: var(--color-panel) !important; }
+
+/* Compact: corner controls are bigger than the favicon; keep them small */
+:root[data-icon-size="compact"] .bookmark-mark-btn,
+:root[data-icon-size="compact"] .bookmark-edit-icon {
+  width: 16px !important;
+  height: 16px !important;
+  font-size: 11px !important;
+  line-height: 16px;
+}
+
+/* Compact favicon: no tile background or shadow around a 16px icon */
+:root[data-icon-size="compact"] .bookmark-favicon {
+  border-radius: 3px;
+  box-shadow: none;
+  background: transparent;
+}
+
+/* Add Bookmark ghost card */
+:root[data-icon-size] .add-refresh-bookmark {
+  padding-top: 8px;
+  font-size: var(--title-fs);
+}
+:root[data-icon-size] .add-bm-icon-row {
+  margin-bottom: 3px;
+}
+:root[data-icon-size="compact"] .add-bm-icon-row svg {
+  width: 16px;
+  height: 16px;
+}
+:root[data-icon-size] .add-bm-label {
+  font-size: var(--title-fs);
+}
+
+/* Large and Medium: star on its own line on top (the hint that Chrome's
+   address-bar star makes bookmarks), then the plus, then the label.
+   Compact keeps + and star side by side; there is no room to stack. */
+:root:not([data-icon-size="compact"]) .add-bm-icon-row {
+  flex-direction: column;
+  gap: 2px;
+}
+:root:not([data-icon-size="compact"]) .add-bm-star {
+  order: -1;
+}
+:root:not([data-icon-size]) .add-bm-star  { width: 28px; height: 28px; }
+:root:not([data-icon-size]) .add-bm-plus  { width: 26px; height: 26px; }
+:root[data-icon-size="medium"] .add-bm-star { width: 22px; height: 22px; }
+:root[data-icon-size="medium"] .add-bm-plus { width: 20px; height: 20px; }
+
+
+/* ── Folder row below the grid ("Folders in …") ─────────────────── */
+/* Same file-folder cards as in the grid (css/grid-folders.css), same tracks. */
+
+#folder-grid {
+  grid-template-columns: repeat(auto-fit, var(--card-track));
+  box-sizing: border-box; /* padding inside the 100% width, so the row is truly centered */
+  gap: var(--grid-gap);
+  justify-content: center;
+}
+
+/* Bookmark grid: padding inside its 100% width (was 40px wider than the page,
+   which pushed the cards ~20px right of center). Matches #folder-grid, so the
+   folder row's columns line up under the bookmark columns. */
+#bookmark-grid {
+  box-sizing: border-box;
+}

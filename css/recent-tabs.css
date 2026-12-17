@@ -1,0 +1,81 @@
+/* Recent dropdown: Sites / Pages toggle and site rows */
+
+/* Segmented two-button switch in the dropdown header, left of the key hints */
+#tab-history-dropdown .dropdown-extras {
+  margin-left: 18px;
+}
+
+.recent-view-toggle {
+  display: inline-flex;
+  border: 1px solid var(--color-border, #888);
+  border-radius: 6px;
+  overflow: hidden;
+}
+
+.recent-view-toggle button {
+  font: inherit;
+  font-size: var(--fs-sm, 0.85rem);
+  padding: 3px 12px;
+  border: none;
+  background: transparent;
+  color: var(--color-text, #222);
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.recent-view-toggle button + button {
+  border-left: 1px solid var(--color-border, #888);
+}
+
+.recent-view-toggle button:hover:not(.is-active) {
+  background: rgba(127, 127, 127, 0.18);
+}
+
+.recent-view-toggle button.is-active {
+  background: var(--color-accent-openflag, #1976d2);
+  color: #fff;
+  font-weight: 600;
+  cursor: default;
+}
+
+/* Expand arrow (site rows) and its blank twin (page rows), same width so
+   favicons and titles line up in By site view */
+.recent-site-expand,
+.recent-site-expand-spacer {
+  flex: 0 0 22px;
+  width: 22px;
+  height: 22px;
+  margin-right: 4px;
+}
+
+.recent-site-expand {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: none;
+  border-radius: 4px;
+  background: transparent;
+  color: inherit;
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.recent-site-expand:hover {
+  background: rgba(127, 127, 127, 0.25);
+}
+
+/* Site rows: the page count reads as a label, not a link */
+.recent-site-row .tab-search-url {
+  font-style: italic;
+}
+
+/* Pages of an opened site: indented under their site, slightly dimmer */
+.recent-site-child .tab-search-favicon {
+  margin-left: 22px;
+}
+
+.recent-site-child .tab-search-title,
+.recent-site-child .tab-search-url {
+  opacity: 0.85;
+}

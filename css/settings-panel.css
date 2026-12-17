@@ -1,0 +1,144 @@
+/* Settings panel: slides in over the right side of the Navmark page.
+   It overlays the grid (no backdrop, nothing underneath moves), so the
+   page stays visible as a live preview. See settingsPanel.js. */
+
+.settings-panel {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: 400px; /* 20px wider than before so long checkbox texts take fewer lines */
+  max-width: 100vw;
+  z-index: 16000; /* above dropdowns, below modals and toasts */
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  padding: 14px 28px 12px;
+  background: var(--color-panel);  /* light gray in light theme, #23272a in dark */
+  color: var(--color-text);
+  border-left: 1px solid var(--color-border);
+  box-shadow: -6px 0 24px var(--color-shadow);
+  font-size: var(--fs-sm); /* 14px: a step below the page text */
+  transform: translateX(100%);
+  transition: transform 180ms ease-out;
+}
+
+.settings-panel.open {
+  transform: translateX(0);
+}
+
+.settings-panel[hidden] {
+  display: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .settings-panel {
+    transition: none;
+  }
+}
+
+.settings-panel-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.settings-panel-header h2 {
+  margin: 0;
+  /* Same size and weight as the current folder name in the breadcrumb bar */
+  font-size: var(--fs-md);
+  font-weight: 600;
+  color: var(--color-text);
+}
+
+.settings-panel-close {
+  width: 32px;
+  height: 32px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--color-text);
+  font-size: 24px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.settings-panel-close:hover,
+.settings-panel-close:focus-visible {
+  background: var(--color-folder);
+}
+
+.settings-panel-body {
+  flex: 1 1 auto;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  /* 6px of room on each side so focus rings (drawn 2px outside a control)
+     aren't clipped by the scroll area; the negative margin keeps the
+     controls lined up with the header and footer. */
+  padding: 0 10px 0 6px;
+  margin: 0 -6px;
+}
+
+/* The shared form is laid out for the wide Settings page.
+   In the narrow panel, put each label above its control. */
+.settings-panel .form-row {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 5px;
+  margin: 7px 0;
+  font-size: inherit; /* style.css sets 16px on .form-row; the panel is a step smaller */
+}
+
+/* Tidy inline buttons, matching the smaller text (style.css uses 32px) */
+.settings-panel .form-row button {
+  height: 30px;
+}
+
+.settings-panel .form-row > label {
+  min-width: 0;
+  margin: 0; /* style.css adds 4px above and below every label; the row gap is enough */
+}
+
+/* Controls keep their own width (see settings-form.css) */
+.settings-panel .form-row > .seg,
+.settings-panel .form-row > .ctl-line,
+.settings-panel .form-row > select,
+.settings-panel .row-default-folder select#default-folder-select {
+  align-self: flex-start; /* the second line beats style.css, which centered it */
+}
+
+.settings-panel .form-row.checkbox > label {
+  align-items: flex-start;
+  gap: 9px;
+  font-weight: 400;
+  line-height: 1.35;
+}
+
+.settings-panel .form-row.checkbox input[type="checkbox"] {
+  margin-top: 0;
+}
+
+.settings-panel-footer {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  padding-top: 10px;
+  border-top: 1px solid var(--color-border);
+  font-size: 0.9em;
+}
+
+.settings-panel-fullpage {
+  color: var(--color-text);
+}
+
+.settings-panel-version {
+  color: var(--color-text-light);
+}
+
+
+/* A little more air between the checkbox rows (their labels lost style.css's
+   4px margins above). */
+.settings-panel .form-row.checkbox {
+  margin: 10px 0;
+}

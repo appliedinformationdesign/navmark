@@ -24,10 +24,9 @@
 
 <div class="options-header">
   <div class="hdr-left">
-    <img
-      src="https://appliedinformationdesign.com/static/navmark/BrandingPlate600x200.png"
-      alt="Navmark Brand Plate"
-      class="brand-plate"  />
+    <!-- Two copies of the logo; CSS shows the one that matches the theme -->
+    <img src="icons/BrandingPlate-light.png" alt="Navmark" class="brand-plate brand-for-light" />
+    <img src="icons/BrandingPlate-dark.png" alt="Navmark" class="brand-plate brand-for-dark" />
   </div>
 
   <div class="hdr-center">
@@ -38,224 +37,171 @@
 </div>
 
 
+<p class="howto-intro">Quick Start and Power Keys cover the essentials. Click any other heading below to open it.</p>
+
 <!-- ── QUICK START ─────────────────────────────────────────── -->
 
 <h2>Quick Start</h2>
 
 <ul>
-  <li><span class="chrome-only"><b>Use the Chrome star <img src="icons/chromestar.png" alt="Chrome bookmark star" class="inline-icon" style="height:18px; vertical-align:middle;"> in the address bar</b></span><span class="firefox-only" hidden><b>Use the bookmark star in the address bar</b></span> to bookmark any tab.</li>
-  <li>Press <b>Ctrl+T</b> or the <b>+ button</b> or <b>Navmark Extension Icon</b> to open Navmark.</li>
-    
-  <li>Use <b>Open Tabs Dropdown</b> to bookmark, pin, or close open tabs without leaving Navmark.</li>
-  
-  <li>Click a folder (subfolders or breadcrumbs) to enter it.</li>
-  
-  <li>Click a bookmark to open it in a new tab.</li>
-  
-  <li>Right click a bookmark to edit it.</li>
-
-  <li>Drag bookmarks up to Breadcrumb folders or down to Subfolders.</li>
-  
-  <li>Drag bookmarks to new location in bookmark list.</li>
-
+  <li><b>Open Navmark</b> with a new tab (<b>Ctrl+T</b>), or the Navmark toolbar icon.</li>
+  <li><b>Click bookmark</b> to open. Right-click or click its pencil to edit. Drag to move.</li>
+  <li><b>Click a folder</b> for quick view; double-click it to open full view. Click breadcrumb bar at top to go back up.</li>
+  <li><b>Drag</b> bookmarks and folders to reorder them.</li>
+  <li><b>Drop</b> bookmarks and folders down into folders, or up into breadcrumb bar folders.</li>
+  <li><b>Search</b> with the <b>Bookmarks</b>, <b>Folders</b>, <b>Tabs</b>, and <b>Recent</b> dropdowns.</li>
+  <li>Use the <b>Tabs</b> dropdown to bookmark, pin protect, or close tabs without leaving Navmark.</li>
+  <li><b>Search the web</b> from the box at top right. Click the small logo ▾ beside it to choose Google, DuckDuckGo (the default), Bing, Brave, or your browser's default search engine.</li>
+  <li><b>Settings</b> (⚙ at top right) sets the theme, background, bookmark size, grid columns, folder placement, start folder, and more.</li>
+  <li><b>Add new bookmark</b> with the <span class="chrome-only">Chrome star <img src="icons/chromestar.png" alt="Chrome bookmark star" class="inline-icon" style="height:18px; vertical-align:middle;"></span><span class="firefox-only" hidden>bookmark star</span> in the address bar, or with the Add Bookmark card.</li>
 </ul>
 
-
-<hr class="options-divider"/>
-
-<!-- ── IMPORTANT: BROWSER PROFILE ────────────────────────── -->
-
-<div class="chrome-only">
-<h2>Important: Use a Regular Chrome Profile</h2>
-<p>Navmark must be used in a regular Chrome profile (signed-in or not — both are fine).</p>
-<p>Do <b>not</b> use Chrome's Guest mode. Guest mode clears extension data when Chrome closes,
-which prevents Navmark from saving your settings.
-If Chrome shows <b>"Guest"</b> in the top-right corner, switch to a regular profile first.</p>
-</div>
-
-<div class="firefox-only" hidden>
-<h2>Important: Use a Regular Firefox Profile</h2>
-<p>Navmark must be used in a regular Firefox profile. Do <b>not</b> use Private Browsing windows
-as your main session — Private Browsing does not persist extension storage, which prevents
-Navmark from saving your settings.</p>
-</div>
-
-
-<hr class="options-divider"/>
-
-<!-- ── PINNING ────────────────────────────────────────────── -->
-
-<h2>Add Navmark to Your Browser Toolbar</h2>
-
-<p><span class="chrome-only">Click the extensions icon (the puzzle piece) in the Chrome toolbar, find <b>Navmark</b>
-in the list, and click the <b>pin</b> icon. Once pinned, clicking</span><span class="firefox-only" hidden>Click the Extensions button in the Firefox toolbar, find <b>Navmark</b>
-in the list, and use the slider to <b>enable</b> it in the toolbar. Once enabled, clicking</span>
-the Navmark icon opens your dashboard instantly from any tab.</p>
-
-
-<hr class="options-divider"/>
-
-<!-- ── PRO VS FREE ────────────────────────────────────────── -->
-
-<h2>Free and Open Source</h2>
-
-<p>Navmark is free and open source. Every feature is included: bookmarks, folders,
-drag-and-drop, edit, move, export, the Bookmark, Folder, Tab, and Recent search dropdowns,
-and Discovery (AI-assisted exploration of your bookmark collections).
-No license, account, or trial is needed.</p>
-
-
-<hr class="options-divider"/>
-
-<!-- ── TABS ───────────────────────────────────────────────── -->
-
-<h2>Managing Tabs</h2>
-
-<p>Open the <b>Tabs</b> dropdown to see all open tabs. From there you can:</p>
-<ul>
-  <li><b>Bookmark</b> any tab — saves it directly into a folder of your choice.</li>
-  
-  <li><b>Pin</b> tabs you want to protect from single-close or bulk-close actions.</li>
-  
-  <li><b>Close</b> individual tabs you are done with.</li>
-
-  <li><b>Close &amp; Save Unpinned Tabs</b> — closes all unpinned tabs and saves them
-      automatically into a date-labeled folder (<em>All Saved Navmark Tabs</em>) for
-      review later. A good way to clear clutter without losing anything.</li>
-
- <li><b>Close Unpinned Tabs</b> — closes all unpinned tabs and does not save them. A good way to clear clutter when open tabs are easily findable with existing bookmarks or are no longer needed.</li>
-
- 
-</ul>
-
-<p>The <b>Recent</b> dropdown shows your last 500 visited URLs —
-useful if you closed a tab you meant to keep.</p>
-
-
-<hr class="options-divider"/>
-
-<!-- ── BOOKMARKS ──────────────────────────────────────────── -->
-
-<h2>Bookmarks</h2>
-
-<ul>
-  <li><b>Add a bookmark</b> using the Add Bookmark card visible in every folder, or <span class="chrome-only">click the Chrome star <img src="icons/chromestar.png" alt="Chrome bookmark star" class="inline-icon" style="height:18px; vertical-align:middle;"> in the address bar, or right-click any page in Chrome</span><span class="firefox-only" hidden>click the bookmark star in the address bar, or right-click any page in Firefox</span>.</li>
-  <li><b>Search</b> your bookmarks using the Bookmarks dropdown.</li>
-  <li><b>Drag</b> to reorder bookmarks within a folder, or drop them into a subfolder or up onto a breadcrumb folder to move them.</li>
-  <li><b>Select multiple</b> bookmarks with the checkmark icon or cmd/ctl-click to move, open, or delete them as a group.</li>
-  <li><b>Edit or move</b> a single bookmark by right-clicking it or clicking the stylus icon.</li>
-</ul>
-
-
-<hr class="options-divider"/>
-
-<!-- ── FOLDERS ────────────────────────────────────────────── -->
-
-<h2>Folders</h2>
-
-<ul>
-  <li>Create subfolders with the green <b>+ Add Subfolder</b> button inside any folder.</li>
-  
-  <li>Folders are always in <b>alphabetical order</b> — rename them to control ordering.</li>
-  
-  <li>Drag folders into other folders, or up into the breadcrumb trail to move them.</li>
-  
-  <li><b>Search</b> for folders by name using the Folders dropdown.</li>
-  
-  <li>Bookmarks cannot be placed in top-level "Navmark" folder.</li>
-</ul>
-
-
-<hr class="options-divider"/>
-
-<!-- ── DISCOVERY ──────────────────────────────────────────── -->
-
-<h2>Discovery</h2>
-
-<p>The <b>Discover</b> feature (see <b>Help</b> menu) lets you send selected bookmarks to an AI service (ChatGPT or Perplexity) to help you find new websites and information related to your existing collections. You control exactly what is shared before anything is submitted.</p>
-
-
-<hr class="options-divider"/>
 
 <!-- ── POWER KEYS ─────────────────────────────────────────── -->
 
 <h2>Power Keys</h2>
 
 <ul>
-  <li><b>Ctrl+T</b> — Open Navmark (when set as default New Tab page)</li>
-  <li><b>Escape</b> — Clear search strings / close dropdowns</li>
-  <li><b>↑ ↓ Arrow Keys</b> — Move through dropdown results</li>
-  <li><b>Enter / Return</b> — Select a highlighted item</li>
-  <li><b>Tab</b> — Cycle forward through Pro search options</li>
-  <li><b>Shift+Tab</b> — Cycle backward through Pro search options</li>
-  <li><b>Right-click any page</b> — Bookmark the page, bookmark a selected link,
-      or search selected text</li>
+  <li><b>Tab / Shift+Tab</b>: move between the search boxes</li>
+  <li><b>↑ ↓</b>: move through dropdown results; <b>Enter</b> opens the highlighted item</li>
+  <li><b>Esc</b>: clear the search and close dropdowns</li>
+  <li><b>Ctrl/Cmd-click</b> bookmarks: select several to move, open, or delete together</li>
+  <li><b>Right-click any web page or link</b>: bookmark the page or the link, or search for selected text with your chosen search engine</li>
 </ul>
 
 
 <hr class="options-divider"/>
 
-<!-- ── WHAT NAVMARK DOES / DOESN'T DO ─────────────────────── -->
+<!-- ── SETUP ──────────────────────────────────────────────── -->
 
-<div class="tabmark-scope-box" style="
-     background: var(--color-bg-alt);
-     padding: 14px 20px;
-     border-radius: 12px;
-     border: 1px solid var(--color-text-faint);
-     margin: 1.4em 0;
-">
-  <h3 style="margin-top:0;">What Navmark Does</h3>
-  <ul>
-    <li>Uses your existing browser bookmarks and folders</li>
-    <li>Saves all bookmark data locally in your browser profile</li>
-    <li>Lets you organize, search, edit, and move bookmarks and tabs</li>
-    <li>Lets you optionally fetch site icons or use letter icons</li>
-    <li>Sends data to AI services only when you explicitly choose to do so</li>
-  </ul>
+<details class="howto-details">
+<summary><h2>Setup Tips</h2></summary>
 
-  <h3>What Navmark Does Not Do</h3>
-  <ul>
-    <li>Does not collect your bookmarks or browsing history</li>
-    <li>Does not use analytics, tracking, advertising, or scripts</li>
-    <li>Does not upload bookmark data to any server</li>
-    <li>Does not alter your browser sync settings or account setup</li>
-    <li>Does not monitor the websites you visit</li>
-  </ul>
-</div>
+<p><b>Pin Navmark to the toolbar.</b> <span class="chrome-only">Click the extensions icon (the puzzle piece), find <b>Navmark</b>, and click the <b>pin</b> icon.</span><span class="firefox-only" hidden>Click the Extensions button, find <b>Navmark</b>, and choose <b>Pin to Toolbar</b>.</span> Clicking the Navmark icon <img src="icons/N32X32.png" alt="Navmark icon" style="height:18px; width:18px; vertical-align:middle;"> opens a Navmark tab.</p>
+
+<p class="chrome-only"><b>Use a regular Chrome profile</b> (signed in or not). Guest mode erases extension data when Chrome closes, so Navmark can't keep your settings. If Chrome shows <b>"Guest"</b> in the top-right corner, switch to a regular profile.</p>
+<p class="firefox-only" hidden><b>Use a regular Firefox window</b> as your main session. Private Browsing does not keep extension storage, so Navmark can't keep your settings.</p>
 
 
-<hr class="options-divider"/>
+</details>
 
-<!-- ── PRIVACY NOTICE ─────────────────────────────────────── -->
 
-<h2>Privacy Notice</h2>
+<!-- ── TABS ───────────────────────────────────────────────── -->
 
-<p>Navmark saves and manages your bookmarks entirely within your local browser.
-No bookmark content is collected by Navmark or sent to our servers. For most users,
-this provides an excellent balance of convenience and privacy.<span class="firefox-only" hidden>
-Firefox Sync uses end-to-end encryption by default — your synced bookmarks are not readable by Mozilla.</span></p>
+<details class="howto-details">
+<summary><h2>Tabs</h2></summary>
 
-<p>If you prefer additional privacy within <span class="chrome-only">Chrome</span><span class="firefox-only" hidden>Firefox</span>, you may choose to:</p>
+<p>The <b>Tabs</b> dropdown lists all open tabs. From there you can:</p>
 <ul>
-  <li>Disable Navmark's external favicon retrieval</li>
-  <li class="chrome-only">Use a Chrome Sync passphrase to keep synced bookmarks private from Google</li>
-
-
-  <li><span class="chrome-only">Use Incognito mode or a dedicated browser profile for sensitive browsing</span><span class="firefox-only" hidden>Use Private Browsing or a dedicated browser profile for sensitive browsing</span></li>
+  <li><b>Bookmark</b> a tab into the folder of your choice.</li>
+  <li><b>Pin</b> a tab to protect it from closing.</li>
+  <li><b>Close</b> tabs one at a time.</li>
+  <li><b>Close &amp; Save Unpinned Tabs</b>: closes all unpinned tabs and saves them into a dated folder inside <em>All Saved Navmark Tabs</em>, so nothing is lost. Use to clear tab clutter, saving review for later.</li>
+  <li><b>Close Unpinned Tabs</b>: closes every unpinned tab without saving. Use to clear tab clutter when you know that you don't need any of your unpinned tabs.</li>
 </ul>
 
-<p>When displaying site icons, <span class="chrome-only">Chrome may retrieve favicons from the websites you visit
-or from Google's public favicon service</span><span class="firefox-only" hidden>Firefox may retrieve favicons from the websites you visit</span>. Your IP address may be visible to those
-services during image retrieval. Navmark allows you to replace external favicons with
-locally generated letter icons if you prefer.</p>
+</details>
 
-<p>Navmark's optional Discovery feature sends bookmark titles and URLs only when you
-explicitly choose to submit them to an external service (such as ChatGPT or Perplexity).
-Please review the privacy policies of those services before submitting data.</p>
 
-<p>Navmark does not collect any bookmark content, usage information, or personal data.</p>
+<!-- ── RECENT ───────────────────────────────────────────────── -->
 
-<p>Full policies are available at:<br>
+<details class="howto-details">
+<summary><h2>Recent</h2></summary>
+
+<p>The <b>Recent</b> dropdown shows the browsing history your browser already keeps. Navmark displays up to 2,000 visits from the last 90 days. It is handy for finding a tab you closed by mistake. <b>Sites</b> groups visits by website; <b>Pages</b> lists each page. You can reopen a closed tab, or bookmark it for later.</p>
+</details>
+
+
+<!-- ── BOOKMARKS ──────────────────────────────────────────── -->
+
+<details class="howto-details">
+<summary><h2>Bookmarks</h2></summary>
+
+<ul>
+  <li><b>Add</b> <span class="chrome-only">using the Chrome star <img src="icons/chromestar.png" alt="Chrome bookmark star" class="inline-icon" style="height:18px; vertical-align:middle;"> in the address bar (recommended)</span><span class="firefox-only" hidden>using the bookmark star in the address bar (recommended)</span></li>
+  <li><b>Add manually</b> with the Add Bookmark card in every folder, or by right-clicking any page and selecting <b>Navmark → Save this page to Navmark</b>.</li>
+  <li><b>Reorder</b> by dragging within a folder.</li>
+  <li><b>Drop</b> on a folder or a breadcrumb to move.</li>
+  <li><b>Select several</b> with the checkmark icon or Ctrl/Cmd-click, then move, open, or delete them as a group.</li>
+  <li><b>Edit or move</b> one bookmark by right-clicking it or clicking its pencil.</li>
+  <li><b>Change</b> bookmark size, columns, icons, and theme in <b>Settings</b>.</li>
+</ul>
+</details>
+
+
+<!-- ── FOLDERS ────────────────────────────────────────────── -->
+
+<details class="howto-details">
+<summary><h2>Folders</h2></summary>
+
+<ul>
+  <li><b>Add</b> a folder with the dashed <b>Add Folder</b> card.</li>
+  <li><b>Rename</b> by right-clicking a folder card or clicking its pencil. <b>Esc</b> to cancel.</li>
+  <li><b>Placement:</b> in <b>Settings → Folders</b>, show folders below the bookmarks in A to Z order (the default), in the bookmark grid, or both.</li>
+  <li>In the grid, drop a bookmark on the <b>middle</b> of a folder to put it inside, or on its <b>left or right edge</b> to place it next to the folder.</li>
+  <li>Drag folders into other folders, or up onto the breadcrumb trail.</li>
+  <li>The top-level "Navmark" folder holds only folders, not bookmarks.</li>
+</ul>
+</details>
+
+
+<!-- ── DISCOVER ──────────────────────────────────────────── -->
+
+<details class="howto-details">
+<summary><h2>Discover</h2></summary>
+<p>Use a folder to create a related collection of URLs, and submit the collection to an AI assistant.</p>
+<p>Open a folder, then choose <b>⚙ Settings → Discover</b> to send the selected folder's bookmark titles and URLs to ChatGPT, Perplexity, or Claude and get suggestions for related sites.</p>
+<p>Alternatively, copy the prompt and submit the query and URLs to any other AI assistant of your choosing.</p>
+<p>Review the prompt and be aware of AI provider privacy policies and your own privacy requirements before you send.</p>
+<p><small>The 4,000-character limit and sign-in requirements shown in Discover were correct as of January 2027. They are set by each AI provider, not by Navmark, and can change at any time.</small></p>
+
+</details>
+
+ 
+<!-- ── MY BOOKMARK USE ────────────────────────────────────── -->
+
+<details class="howto-details">
+<summary><h2>My Bookmark Use (off unless you turn it on)</h2></summary>
+
+<p>My Bookmark Use lets you see your own use patterns: which bookmarks you open often, which you rarely use, and which you never open. That makes it easy to spot bookmarks that are no longer useful.</p> 
+<p>Websites, search engines, and advertisers already keep track of what you click. Why shouldn't you have your own record?</p>
+<p>It is off when you install Navmark. To try it, go to <b>⚙ Settings → My Bookmark Use</b> and turn it to <b>On</b>. Give it a month or two to collect data, then see what it tells you. Pause it or turn it off at any time.</p>
+<ul>
+  <li><b>What it records:</b> for each bookmark, <b>My Bookmark Use</b> records how many times you opened it from Navmark, and when. Not the pages you visit, not your searches, and not bookmarks opened from your browser's own bookmarks bar or menu.</li>
+  <li><b>Where it stays:</b> only on this computer, inside Navmark. Navmark never sends it anywhere, and your browser does not sync it to your other devices. Uninstalling Navmark erases it. All of this is verifiable via code inspection on the public GitHub listing.</li>
+  <li><b>Who can see your Bookmark Use:</b> only someone using this same browser profile on this computer. Other computer accounts and other browser profiles have their own separate Navmark. If you share a browser profile, you can pause bookmark use for 24 hours, turn it off, or erase it completely.</li>
+  <li><b>Erasing:</b> In Settings → Bookmark use, you can permanently erase all bookmark use records. In My Bookmark Use you can also erase all click count records without erasing a bookmark, or you can erase a bookmark together with its click records.</li>
+  <li><b>Sorting:</b> Use the various sort functions to identify unused bookmarks that may no longer be wanted, or that might be transferred to an archive folder to clear away clutter. It may also be interesting to see what links you visit most often, over time, or in a recent period of time. Explore how you use the web with Navmark.</li>
+
+</ul>
+</details>
+
+
+<hr class="options-divider"/>
+
+<!-- ── PRIVACY ────────────────────────────────────────────── -->
+
+<h2>Privacy</h2>
+
+<ul>
+  <li>Navmark works with your existing browser bookmarks and keeps its data in your browser profile.</li>
+  <li>No analytics, tracking, ads, or third-party scripts. Nothing is uploaded to any Navmark server.</li>
+  <li>Navmark does not change your sync or account settings.</li>
+  <li><b>Site icons</b> may be loaded from the websites themselves<span class="chrome-only"> or Google's favicon service</span>, which can see your IP address. Turn this off in Settings to use letter icons instead.</li>
+  <li><b>My Bookmark Use</b> is off unless you turn it on, and stays on this computer. See the section above.</li>
+  <li><b>Discover</b> sends titles and URLs to ChatGPT, Perplexity, or Claude only when you choose to. Their privacy policies apply.</li>
+</ul>
+
+<details class="howto-details howto-details-small">
+<summary><h3>More privacy options</h3></summary>
+<ul>
+  <li class="chrome-only">Set a Chrome Sync passphrase to keep synced bookmarks private from Google.</li>
+  <li class="firefox-only" hidden>Firefox Sync is end-to-end encrypted by default, so Mozilla can't read your synced bookmarks.</li>
+  <li>Use a separate browser profile for sensitive browsing.</li>
+</ul>
+</details>
+
+<p>Full Navmark policies are available at:<br>
   <a href="https://appliedinformationdesign.com/navmark-privacy-policy/"
      target="_blank" class="option-page-link">
      Navmark Privacy Policy
@@ -266,19 +212,30 @@ Please review the privacy policies of those services before submitting data.</p>
   </a>
 </p>
 
-<p>Navmark is a product of
-  <a href="https://appliedinformationdesign.com"
-     target="_blank" class="option-page-link">
-     Applied Information Design</a>.
-</p>
+<h2>The Navmark Story</h2>
+
+<p><b>Navmark is free and open source.</b> Every feature is included. No paid license, account, or trial is required. And Navmark is designed from the ground up to protect your privacy.</p>
+
+<p>I created Navmark to help the world get organized. I want to make it easy for people to get where they want to go online every day with as little stress as possible. Even in the age of AI, URLs and bookmarks are still useful. Navmark is my contribution to the world under the GPL. If you like, you can <!-- TODO: put the Buy Me a Coffee page address in href before the Chrome Web Store upload --><a href="#" target="_blank" class="option-page-link">buy me a coffee</a>. I'm grateful for your support for the project. If you have plaudits, suggestions, or complaints, please send them through my <a href="https://appliedinformationdesign.com/contact/" target="_blank" class="option-page-link">contact page</a>.</p>
 
 </section>
 
-<section>
+<footer class="app-footer">
+
+ 
+
+
   <div class="app-version">
-  Navmark <span id="version-label"></span>
-</div>
-</section>
+    Navmark <span id="version-label"></span> · © 2025-2027 Miles Hochstein ·
+    <a href="https://appliedinformationdesign.com" target="_blank" class="option-page-link">Applied Information Design</a>
+  </div>
+  <div class="app-license">
+    Free software under the
+    <a href="https://www.gnu.org/licenses/gpl-3.0.html" target="_blank" class="option-page-link">GNU GPL v3 or later</a>,
+    with no warranty.
+    <a href="https://github.com/appliedinformationdesign/navmark" target="_blank" class="option-page-link">Source code on GitHub</a>.
+  </div>
+</footer>
 
   </div>
 

@@ -13,8 +13,18 @@
   <link rel="stylesheet" href="css/fonts.css">
   <link rel="stylesheet" href="css/style.css">
   <link rel="stylesheet" href="css/card-overrides.css">
+  <link rel="stylesheet" href="css/icon-sizes.css">
+  <link rel="stylesheet" href="css/grid-folders.css">
   <link rel="stylesheet" href="css/modal-overrides.css">
   <link rel="stylesheet" href="css/nav-overrides.css">
+  <link rel="stylesheet" href="css/settings-panel.css">
+  <link rel="stylesheet" href="css/settings-form.css">
+  <link rel="stylesheet" href="css/folder-list.css">
+  <link rel="stylesheet" href="css/recent-tabs.css">
+  <link rel="stylesheet" href="css/buttons.css">
+  <link rel="stylesheet" href="css/discover.css">
+  <link rel="stylesheet" href="css/usage-stats.css">
+  <link rel="stylesheet" href="css/click-history.css">
 
   <link rel="shortcut icon" href="icons/N32X32.png">
 
@@ -90,9 +100,9 @@
     <div class="search-combo">
       <div class="search-combo-inner">
         <input id="web-search-input"   data-cycle="find-input"                   type="text" 
-        placeholder="Type to search web" autocomplete="off" />
+        placeholder="Search the web" autocomplete="off" />
         <button id="engine-button" type="button" class="engine-btn" aria-haspopup="listbox"
-                aria-expanded="false" title="Choose search engine">Google ▾ </button>
+                aria-expanded="false" title="Choose search engine"><span class="engine-caret">▾</span></button>
       </div>
 
     
@@ -102,11 +112,7 @@
 
       <!-- MOVE menu here so it's a descendant of .search-combo -->
       <div id="engine-menu" class="engine-menu" role="listbox" tabindex="-1">
-        <div class="engine-item" data-engine="google">Google</div>
-        <div class="engine-item" data-engine="bing">Bing</div>
-        <div class="engine-item" data-engine="ddg">DuckDuckGo</div>
-        <div class="engine-item" data-engine="yahoo">Yahoo</div>
-        <div class="engine-item" data-engine="brave">Brave</div>
+        <!-- Filled from utils/searchEngines.js at startup -->
       </div>
     </div>
   </div>
@@ -124,15 +130,17 @@
   <!-- Right: settings (always visible) -->
   <div id="settings-slot" class="top-slot right">
       <div class="engine-combo" id="help-combo">
-        <button id="help-button" type="button" aria-expanded="false" aria-haspopup="menu">
-          Help ▾
+        <button id="help-button" type="button" aria-expanded="false" aria-haspopup="menu"
+                title="Settings and more">
+          <svg class="help-gear" viewBox="0 0 24 24" width="15" height="15" aria-hidden="true" focusable="false">
+            <path fill="currentColor" d="M19.43 12.98c.04-.32.07-.64.07-.98s-.03-.66-.07-.98l2.11-1.65a.5.5 0 0 0 .12-.64l-2-3.46a.5.5 0 0 0-.61-.22l-2.49 1a7.3 7.3 0 0 0-1.69-.98l-.38-2.65A.49.49 0 0 0 14 2h-4a.49.49 0 0 0-.49.42l-.38 2.65c-.61.25-1.17.59-1.69.98l-2.49-1a.5.5 0 0 0-.61.22l-2 3.46a.49.49 0 0 0 .12.64l2.11 1.65c-.04.32-.07.65-.07.98s.03.66.07.98l-2.11 1.65a.5.5 0 0 0-.12.64l2 3.46a.5.5 0 0 0 .61.22l2.49-1c.52.4 1.08.73 1.69.98l.38 2.65c.03.24.24.42.49.42h4c.25 0 .46-.18.49-.42l.38-2.65c.61-.25 1.17-.59 1.69-.98l2.49 1a.5.5 0 0 0 .61-.22l2-3.46a.5.5 0 0 0-.12-.64l-2.11-1.65zM12 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7z"/>
+          </svg>
+          <span class="help-label">Settings ▾</span>
         </button>
       <div id="help-menu" class="engine-menu" role="menu"></div>
     </div>
   </div>
 </div>
-
-<br> 
 
 <div id="breadcrumb" class="breadcrumb">
   <button class="breadcrumb-up" id="breadcrumb-up-btn" title="Up one level">
@@ -158,15 +166,8 @@
 
   <div style="display: flex; justify-content: center; align-items: center; gap: 10px; margin-bottom: 8px;">
 
-    <div id="folder-section-label" class="subfolders-of" style="margin: 0;">Subfolders</div>
+    <div id="folder-section-label" class="subfolders-of" style="margin: 0;">Folders</div>
 
-<button id="add-folder-btn"
-        class="add-item"
-        type="button"
-        aria-label="Add a new subfolder"
-        title="Add a new subfolder">
- + Add Subfolder
-</button>
   </div>
 
   <div id="folder-grid" class="grid"></div>
@@ -221,7 +222,7 @@
   <div class="modal-card">
 
 
-    <h3 id="bm-modal-title" class="tab-to-bookmark-modal-title">Create New Bookmark</h3>
+    <h3 id="bm-modal-title" class="tab-to-bookmark-modal-title"><svg class="bm-title-star" viewBox="0 -960 960 960" aria-hidden="true"><path d="m323-245 157-94 157 95-42-178 138-120-182-16-71-168-71 167-182 16 138 120-42 178Zm-90 125 65-281L80-590l288-25 112-265 112 265 288 25-218 189 65 281-247-149-247 149Zm247-355Z"/></svg>Add New Bookmark</h3>
 
     <!-- 1) FIXED HEADER -->
     <div class="modal-header">

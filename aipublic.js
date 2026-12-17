@@ -1,849 +1,435 @@
-//aipublic.js
-import { AI_ENGINES, DEFAULT_ENGINE_ID } from './aiEngines.js';
+// aipublic.js
+// Discover pop-up: turns the bookmarks of one folder into a prompt and
+// opens an AI chat service (Perplexity, ChatGPT) with it in the link.
+// Navmark sends nothing itself; the browser opens the service's page.
+import { AI_ENGINES, getEngine } from './aiEngines.js';
 
 const STANDARD_PROMPT = `Act as an expert website recommender and connection finder. Review & analyze this URL list thematically. Describe each thematic area. Suggest websites or other resources, with live hyperlinks, that deepen understanding of the themes, domains, subject areas, or services of these websites. Conclude with a new not-to-be-missed URL that is the perfect next step for someone with these interests.`;
 
-// Basic multi-label TLD heuristic (swap for tldts if you like)
-const MULTILABEL_TLDS = new Set([
-     'co.uk',
-     'org.uk',
-     'ac.uk',
-     'gov.uk',
-     'co.jp',
-     'ne.jp',
-     'or.jp',
-     'com.au',
-     'net.au',
-     'org.au',
-     'co.nz',
-     'com.br',
-     'com.mx',
-     'com.ar',
-     'com.tr',
-     'com.sg',
-     'com.my',
-]);
-
-// Add this right after function openPublicAIModal(...) {
-const state = {
-     engineId: DEFAULT_ENGINE_ID || (AI_ENGINES[0] && AI_ENGINES[0].id) || 'perplexity',
-     charLimit:
-          AI_ENGINES.find((e) => e.id === DEFAULT_ENGINE_ID)?.charLimit ||
-          (AI_ENGINES[0] && AI_ENGINES[0].charLimit) ||
-          1900,
-     finalText: '', // will be filled with assembled prompt
-     overflowCount: 0, // optional
-};
-
 const ENGINE_STORAGE_KEY = 'aiPreferredEngine';
+const MODE_STORAGE_KEY = 'aiDiscoverMode';
+const MODES = ['urls', 'full']; // urls = trimmed URLs only; full = title | full URL
+const NEAR_LIMIT = 0.9; // meter turns amber from 90% of the limit
 
-const storage = {
-     async get(key) {
-          try {
-               if (typeof chrome !== 'undefined' && chrome.storage?.local) {
-                    const res = await chrome.storage.local.get(key);
-                    return res?.[key] ?? null;
-               }
-          } catch {}
-          try {
-               return localStorage.getItem(key);
-          } catch {}
-          return null;
-     },
-     async set(key, value) {
-          try {
-               if (typeof chrome !== 'undefined' && chrome.storage?.local) {
-                    await chrome.storage.local.set({ [key]: value });
-                    return;
-               }
-          } catch {}
-          try {
-               localStorage.setItem(key, value);
-          } catch {}
-     },
-};
-
-function getEngineById(id) {
-     // If you have AI_ENGINES imported as an array of {id, name, charLimit}
-     const arr = Array.isArray(AI_ENGINES) ? AI_ENGINES : [];
-
-     const found = arr.find((e) => e.id === id);
-     if (found) return found;
-
-     // Fallbacks if missing from the array
-     if (id === 'chatgpt') return { id, name: 'ChatGPT', charLimit: 1500 };
-     // default to Perplexity if unknown
-     return { id: 'perplexity', name: 'Perplexity', charLimit: 1900 };
-}
-
-const initialEngine = state?.engineId || 'perplexity';
-const eng = getEngineById(initialEngine);
-
-state.engineId = eng.id;
-state.charLimit = eng.charLimit;
-
-// Extract a registrable-ish domain (simple, good enough for UI dedupe)
-function baseDomain(u) {
+// Reads one value from extension storage (falls back to localStorage).
+async function storageGet(key) {
      try {
-          const h = new URL(u).hostname.toLowerCase();
-          return h
-               .replace(/^www\./, '')
-               .split('.')
-               .slice(-2)
-               .join('.');
-     } catch {
-          return u;
-     }
+          if (typeof chrome !== 'undefined' && chrome.storage?.local) {
+               const res = await chrome.storage.local.get(key);
+               return res?.[key] ?? null;
+          }
+     } catch {}
+     try {
+          return localStorage.getItem(key);
+     } catch {}
+     return null;
 }
 
-// --- BUILDERS ---
-// Full = titles + ORIGINAL urls (no trimming, no dedupe)
-function buildFullList({ bookmarks, standardPrompt, userPrompt }) {
-     const lines = [];
-     if (standardPrompt?.trim()) lines.push(standardPrompt.trim());
-     if (userPrompt?.trim()) lines.push(userPrompt.trim());
-     if (bookmarks?.length) {
-          const rows = bookmarks.map((b) => `${b.title} | ${b.url}`);
-          lines.push(rows.join('\n\n')); // ← blank line between pairs
-     }
-     return lines.join('\n\n');
+// Saves one value to extension storage (falls back to localStorage).
+async function storageSet(key, value) {
+     try {
+          if (typeof chrome !== 'undefined' && chrome.storage?.local) {
+               await chrome.storage.local.set({ [key]: value });
+               return;
+          }
+     } catch {}
+     try {
+          localStorage.setItem(key, value);
+     } catch {}
 }
 
-// Short = title + TRIMMED url (no dedupe)
-function buildShortUrls({ bookmarks, standardPrompt, userPrompt }) {
-     const lines = [];
-     if (standardPrompt?.trim()) lines.push(standardPrompt.trim());
-     if (userPrompt?.trim()) lines.push(userPrompt.trim());
-     if (bookmarks?.length) {
-          const rows = bookmarks.map((b) => `${b.title} ${smartTrimUrl(b.url)}`);
-          lines.push(rows.join('\n\n')); // ← blank line between pairs
-     }
-     return lines.join('\n\n');
+// ----- Shortening URLs -----
+// Heuristics for "this looks like an ID, not a word"
+const LONG_DIGITS = /\d{5,}/; // 5+ digit run
+const LONG_ALNUM = /[A-Za-z0-9]{7,}/; // 7+ unbroken letters/digits...
+// ...that mix letters AND digits (a1b2c3d4), so plain words like "science" stay.
+// Returns true when a path segment or query value looks like an ID or hash.
+function looksLikeId(raw) {
+     const plain = String(raw).replace(/[\s\-_.]/g, '');
+     if (LONG_DIGITS.test(plain)) return true;
+     return LONG_ALNUM.test(plain) && /\d/.test(plain) && /[A-Za-z]/.test(plain);
 }
-
-function extractTopDomainsFromUrls(urls) {
-     const out = new Set();
-     for (const raw of urls) {
-          try {
-               const host = new URL(raw).hostname.toLowerCase();
-               const p = host.split('.').filter(Boolean);
-               if (p.length < 2) continue;
-               const lastTwo = p.slice(-2).join('.');
-               const domain =
-                    MULTILABEL_TLDS.has(lastTwo) && p.length >= 3
-                         ? p.slice(-3).join('.')
-                         : p.slice(-2).join('.');
-               out.add(domain);
-          } catch {}
-     }
-     return [...out];
-}
-
-////get rid of id crud and long letter number strings, keep good stuff
-// Heuristics
-const LONG_DIGITS = /\d{5,}/; // 5+ digit run → looks like IDs
-const LONG_ALNUM = /[A-Za-z0-9]{7,}/; // 7+ unbroken alnum → looks like hashes/ids
 const TRACKER_KEY = /^(utm_|fbclid$|gclid$|mc_eid$|mkt_tok$|igshid$|si$|vero_id$)/i;
 const HUMAN_KEYS = /^(q|query|s|search|title|keywords)$/i;
 
-// normalize and trim a single URL into a short, wordy form
+// Shortens a URL to its readable part: host, wordy path segments up to the
+// first ID-like one, and only human search words from the query string.
 export function smartTrimUrl(raw) {
      try {
           const u = new URL(raw);
-          // keep scheme+host
-          const base = u.origin;
-
-          // PATH: keep only wordy segments until we hit an id-ish segment
           const segs = u.pathname.split('/').filter(Boolean);
           const kept = [];
           for (const seg of segs) {
-               const plain = seg.replace(/[-_]/g, ''); // treat hyphenated words as one for id check
-               if (LONG_DIGITS.test(seg) || LONG_ALNUM.test(plain)) break;
-               // allow segments that have letters or short numbers
+               if (looksLikeId(seg)) break;
                if (/[A-Za-z]/.test(seg) || /\d{1,4}/.test(seg)) kept.push(seg);
-               else break; // e.g., segment is only symbols or numbers >4—bail
+               else break;
           }
-
-          // QUERY: default drop; optionally keep human-word params until they look id-ish
           const keptQs = [];
           u.searchParams.forEach((val, key) => {
-               if (TRACKER_KEY.test(key)) return; // drop trackers
-               if (!HUMAN_KEYS.test(key)) return; // only keep human-ish keys
+               if (TRACKER_KEY.test(key) || !HUMAN_KEYS.test(key)) return;
                const cleaned = String(val).trim();
-               if (!cleaned) return;
-               const compact = cleaned.replace(/[\s-_.]/g, ''); // ignore separators for id check
-               if (LONG_DIGITS.test(compact) || LONG_ALNUM.test(compact)) return; // looks like id/hash
+               if (!cleaned || looksLikeId(cleaned)) return;
                keptQs.push(`${encodeURIComponent(key)}=${encodeURIComponent(cleaned)}`);
           });
-
           const path = kept.length ? '/' + kept.join('/') : '/';
           const query = keptQs.length ? '?' + keptQs.join('&') : '';
-          return base + path + query;
+          return u.origin + path + query;
      } catch {
-          return raw; // if URL() fails, return as-is
+          return raw;
      }
 }
 
-//get urls from this folder only
-async function collectUrlsFromFolderShallow(folderId) {
-     const kids = await chrome.bookmarks.getChildren(String(folderId));
-     return kids.filter((n) => !!n.url).map((n) => n.url);
-}
+// ----- Building the prompt text -----
 
-// New helpers: title-aware collection and domain→representative mapping
-async function collectBookmarksFromFolderShallow(folderId) {
+// Lists the bookmarks directly in a folder (not in its subfolders).
+async function getFolderBookmarks(folderId) {
      const kids = await chrome.bookmarks.getChildren(String(folderId));
      return kids
           .filter((n) => !!n.url)
           .map((n) => ({ title: (n.title || '').trim() || '(Untitled)', url: n.url }));
 }
 
-async function buildFinalTextForFolder({ folderId, standardPrompt, userPrompt }) {
-     const bookmarks = await collectBookmarksFromFolderShallow(folderId); // title+url
-     const lines = [];
-     if (standardPrompt?.trim()) lines.push(standardPrompt.trim());
-     if (userPrompt?.trim()) lines.push(userPrompt.trim());
-
-     if (bookmarks.length) {
-          // one line per bookmark, no dedupe
-          lines.push(bookmarks.map((b) => `${b.title} | ${b.url}`).join('\n'));
-     }
-     const text = lines.join('\n\n');
-     return { text, overflow: 0 };
+// One line per bookmark: a shortened URL (duplicates dropped) or "Title | URL".
+function bookmarkLines(bookmarks, mode) {
+     if (mode === 'full') return bookmarks.map((b) => `${b.title} | ${b.url}`);
+     return [...new Set(bookmarks.map((b) => smartTrimUrl(b.url)))];
 }
 
-// ===== Public entry point: called from index.js =====
+// True for a line of the bookmark list (it carries a web address).
+function isBookmarkLine(line) {
+     return line.includes('://');
+}
 
-// aipublic.js
-export async function openPublicAIModal({
-     currentFolderId,
-     folderTitle,
-     mountId = 'ai-public-modal',
-}) {
-     const state = {
-          selectedFolderId: String(currentFolderId || ''),
-          selectedFolderTitle: folderTitle || '',
+// The user's instructions = everything before the first bookmark line, so
+// edits to them survive switching folder or format.
+function promptPart(text) {
+     const lines = text.split('\n');
+     const first = lines.findIndex(isBookmarkLine);
+     return (first < 0 ? text : lines.slice(0, first).join('\n')).trim();
+}
 
-          engineId: DEFAULT_ENGINE_ID || AI_ENGINES[0]?.id || 'perplexity',
-          charLimit:
-               AI_ENGINES.find((e) => e.id === (DEFAULT_ENGINE_ID || 'perplexity'))?.charLimit ||
-               AI_ENGINES[0]?.charLimit ||
-               1900,
-          finalText: '',
-          overflowCount: 0,
+// Joins the instructions and the bookmark list into the text that is sent.
+function composeText(prompt, lines) {
+     return [prompt.trim(), lines.join('\n')].filter(Boolean).join('\n\n');
+}
 
-          // NEW:
-          mode: 'short', // 'short' | 'full'
-          bookmarks: [], // fetched once
-          standardPrompt: STANDARD_PROMPT,
-          userPrompt: '', // wire this if you have a separate small prompt
+// Formats a number with thousands separators (1,240).
+function fmt(n) {
+     return n.toLocaleString('en-US');
+}
+
+// ----- Folder list -----
+
+// Fills the folder <select> with every folder as an indented tree,
+// siblings sorted A to Z.
+async function populateFolderSelect(selectEl, preselectId) {
+     const [root] = await chrome.bookmarks.getTree();
+     selectEl.innerHTML = '';
+     const byTitle = (a, b) =>
+          (a.title || '').trim().toLowerCase().localeCompare((b.title || '').trim().toLowerCase());
+
+     const walk = (node, depth) => {
+          if (!node.children || node.url !== undefined) return;
+          const opt = document.createElement('option');
+          opt.value = String(node.id);
+          opt.textContent = '\u2014 '.repeat(depth) + ((node.title || '').trim() || 'Untitled');
+          selectEl.appendChild(opt);
+          node.children
+               .filter((ch) => ch.children && ch.url === undefined)
+               .slice()
+               .sort(byTitle)
+               .forEach((ch) => walk(ch, depth + 1));
      };
+     (root.children || []).forEach((ch) => walk(ch, 0));
 
-     function getEngineById(id) {
-          return AI_ENGINES.find((e) => e.id === id) || AI_ENGINES[0];
-     }
+     const want = String(preselectId ?? '');
+     if ([...selectEl.options].some((o) => o.value === want)) selectEl.value = want;
+}
 
-     // 🧱 Build prompt text (awaits bookmarks → domains → base text)
-     let domains = [];
-     if (currentFolderId) {
-          const urls = await collectUrlsFromFolderShallow(currentFolderId);
-          domains = extractTopDomainsFromUrls(urls);
-          state.bookmarks = await collectBookmarksFromFolderShallow(currentFolderId);
-     }
+// ----- Public entry point (called from index.js) -----
 
-     let composed = STANDARD_PROMPT;
+// Opens the Discover pop-up for a folder, anchored like the other dropdowns.
+export async function openPublicAIModal({ currentFolderId, folderTitle, mountId = 'ai-suggestions-dropdown' }) {
+     const savedEngine = await storageGet(ENGINE_STORAGE_KEY);
+     const savedMode = await storageGet(MODE_STORAGE_KEY);
 
-     if (currentFolderId) {
-          const { text, overflow } = await buildFinalTextForFolder({
-               folderId: currentFolderId,
-               standardPrompt: STANDARD_PROMPT, // or whatever variable you already use
-               charLimit: state.charLimit,
-          });
-          composed = text;
-          state.overflowCount = overflow;
-     }
+     const state = {
+          folderId: String(currentFolderId || ''),
+          folderTitle: folderTitle && folderTitle !== '0' ? folderTitle : 'this folder',
+          engineId: getEngine(savedEngine).id,
+          mode: MODES.includes(savedMode) ? savedMode : 'urls',
+          bookmarks: [],
+          prompt: STANDARD_PROMPT,
+     };
+     if (state.folderId) state.bookmarks = await getFolderBookmarks(state.folderId);
 
-     state.finalText = composed;
-
-     // Clear any leftovers
+     // Remove any earlier copy of the pop-up before building a new one
      document.getElementById(mountId)?.remove();
-     //test if above required.
-
-
-     document.querySelectorAll('.dropdown-modal.__ai_shield').forEach((n) => n.remove());
 
      const panel = document.createElement('div');
-
+     panel.id = mountId;
+     panel.className = 'dropdown-panel open discover-panel';
+     panel.setAttribute('role', 'dialog');
+     panel.setAttribute('aria-label', 'Discover');
      panel.addEventListener('mousedown', (e) => e.stopPropagation());
      panel.addEventListener('click', (e) => e.stopPropagation());
 
-     panel.id = 'ai-suggestions-dropdown';
-     panel.className = 'dropdown-panel open'; // "open" shows it via CSS
-     document.body.appendChild(panel);
-
-     /////try this
- 
-     // lock background scrolling (same as other dropdowns)
-document.documentElement.classList.add('dropdown-lock');
-document.body.classList.add('dropdown-lock');
-
-     // Compose using current mode (default 'full')
-
-     function composeByMode() {
-          return state.mode === 'full'
-               ? buildFullList({
-                      bookmarks: state.bookmarks,
-                      standardPrompt: state.standardPrompt,
-                      userPrompt: state.userPrompt,
-                 })
-               : buildShortUrls({
-                      bookmarks: state.bookmarks,
-                      standardPrompt: state.standardPrompt,
-                      userPrompt: state.userPrompt,
-                 });
-     }
-
-     async function loadFolderIntoState(folderId) {
-          const id = String(folderId || '');
-          if (!id) return;
-
-          // Grab folder title from the API (in case the dropdown label is stale)
-          let title = '';
-          try {
-               const node = (await chrome.bookmarks.get(id))?.[0];
-               title = (node?.title || '').trim();
-          } catch {}
-
-          state.selectedFolderId = id;
-          state.selectedFolderTitle = title || state.selectedFolderTitle || 'Navmark';
-
-          // Refresh bookmarks used by composeByMode()
-          state.bookmarks = await collectBookmarksFromFolderShallow(id);
-     }
-
-     function escapeHtmlStrict(s = '') {
-          return String(s).replace(/[&<>"']/g, (c) =>
-               c === '&'
-                    ? '&amp;'
-                    : c === '<'
-                      ? '&lt;'
-                      : c === '>'
-                        ? '&gt;'
-                        : c === '"'
-                          ? '&quot;'
-                          : '&#39;'
-          );
-     }
-
-     const safeTitle = escapeHtmlStrict(folderTitle ?? 'Navmark');
-
-     /* <div id="ai-public-modal" class="ai-modal-host is-open">*/
+     // Service buttons; services that need (or may need) an account get a small tag
+     const engineButtons = AI_ENGINES.map(
+          (e) =>
+               `<button type="button" data-engine="${e.id}" aria-pressed="false" title="${e.hint}">${e.name}` +
+               (e.tag ? `<span class="dv-tag">${e.tag}</span>` : '') +
+               `</button>`
+     ).join('');
 
      panel.innerHTML = `
+      <div class="dv-card">
+        <div class="dv-head">
+          <div class="dv-title">Discover sites like the ones in <span class="dv-folder-name"></span></div>
+          <div class="dv-sub">Sends this folder's bookmarks to an AI chat service and asks it for related websites.</div>
+        </div>
 
-    
+        <div class="dv-row">
+          <span class="dv-num" aria-hidden="true">1</span>
+          <label class="dv-label" for="ai-folder">Folder</label>
+          <select id="ai-folder" class="dv-select" title="Folder whose bookmarks are sent"></select>
+        </div>
 
-     <div class="ai-suggest-card">
- 
-          <div class="modal-header">
-          <span class="ai-title-line">
-          <b>Discover</b> New Websites Using Content of <span class="folder-chip" title="${safeTitle}">${safeTitle}</span> folder
-          </span>
+        <div class="dv-row">
+          <span class="dv-num" aria-hidden="true">2</span>
+          <span class="dv-label" id="ai-mode-label">Send</span>
+          <div class="dv-seg" role="group" aria-labelledby="ai-mode-label">
+            <button type="button" data-mode="urls" aria-pressed="false" title="Shortened web addresses only, no titles. Fits the most bookmarks.">URLs only</button>
+            <button type="button" data-mode="full" aria-pressed="false" title="Each bookmark's title and full web address">Titles + URLs</button>
           </div>
+        </div>
 
-          <div class="modal-row row-options">
-          
-          <div class="row-options-inner">
+        <div class="dv-row">
+          <span class="dv-num" aria-hidden="true">3</span>
+          <span class="dv-label" id="ai-engine-label">Service</span>
+          <div class="dv-seg" role="group" aria-labelledby="ai-engine-label">${engineButtons}</div>
+          <span class="dv-hint dv-engine-hint"></span>
+        </div>
 
+        <div class="dv-row">
+          <span class="dv-num" aria-hidden="true">4</span>
+          <label class="dv-label" for="ai-final">Prompt</label>
+          <span class="dv-hint">Edit the instructions or the list as you like.</span>
+        </div>
+        <textarea id="ai-final" class="dv-text" spellcheck="false"></textarea>
 
-          <div class="segmented" role="group" aria-label="Include mode">
-               <button type="button" class="seg-btn active"
-                    data-mode="short"
-                    title="All URLs, trimmed to remove trackers and ID-like parts">
-               Shortened URLs
-               </button>
+        <div class="dv-meter-row">
+          <div class="dv-meter" aria-hidden="true"><div class="dv-meter-fill"></div></div>
+          <span id="ai-len" class="dv-count" aria-live="polite"></span>
+          <button type="button" id="ai-fit" class="nm-btn dv-fit" hidden title="Leave out bookmarks from the end of the list until the text fits">Fit to limit</button>
+          <button type="button" id="ai-copy" class="nm-btn" title="Copy this prompt, at any length, and paste it yourself into any AI chat you like">Copy/paste prompt</button>
+        </div>
+        <div id="ai-status" class="dv-status" aria-live="polite"></div>
 
-               <button type="button" class="seg-btn"
-                    data-mode="full"
-                    title="Use full text of all bookmarks in this folder (Title + full URL)">
-               Full Bookmark Content
-               </button>
+        <div class="dv-foot">
+          <span class="dv-note"></span>
+          <div class="dv-actions">
+            <button type="button" id="ai-submit" class="nm-btn nm-btn-primary"></button>
+            <button type="button" id="ai-cancel" class="nm-btn">Cancel</button>
           </div>
+        </div>
+      </div>`;
 
+     document.body.appendChild(panel);
+     document.documentElement.classList.add('dropdown-lock');
+     document.body.classList.add('dropdown-lock');
 
-<div class="instruction-holder">Select a Folder</div>
+     const $ = (sel) => panel.querySelector(sel);
+     const folderSel = $('#ai-folder');
+     const textEl = $('#ai-final');
+     const lenEl = $('#ai-len');
+     const fillEl = $('.dv-meter-fill');
+     const fitBtn = $('#ai-fit');
+     const statusEl = $('#ai-status');
+     const noteEl = $('.dv-note');
+     const submitBtn = $('#ai-submit');
+     const modeBtns = panel.querySelectorAll('[data-mode]');
+     const engineBtns = panel.querySelectorAll('[data-engine]');
 
-          <div class="folder-picker">
-               <label class="sr-only" for="ai-folder">Folder</label>
-               <select id="ai-folder" title="Choose a folder to analyze"></select>
-          </div>
-          </div>
-          </div>
+     // Shows a short message under the meter ('' clears it).
+     function setStatus(msg, kind = '') {
+          statusEl.textContent = msg;
+          statusEl.dataset.kind = kind;
+     }
 
+     // Puts the folder name in the title line (as text, never as HTML).
+     function showFolderName() {
+          const el = $('.dv-folder-name');
+          el.textContent = `\u201C${state.folderTitle}\u201D`;
+          el.title = state.folderTitle;
+     }
 
-          
-     <div class="modal-row row-engine">
-          <label for="ai-engine">Select LLM Service</label>
-          <select id="ai-engine">
-          <option value="perplexity" selected>Perplexity</option>
-          <option value="chatgpt">ChatGPT</option>
-          </select>
-          <span id="ai-len" class="char-len">Current Length / Max Length: 0/1900</span>
-     </div>
+     // Rebuilds the text from the current instructions, folder and format.
+     function rebuildText() {
+          textEl.value = composeText(state.prompt, bookmarkLines(state.bookmarks, state.mode));
+          textEl.scrollTop = 0;
+          setStatus('');
+          refresh();
+     }
 
+     // Updates the meter, counts, Fit button, note and Send button.
+     function refresh() {
+          const engine = getEngine(state.engineId);
+          const text = textEl.value;
+          const len = text.length;
+          const ratio = len / engine.charLimit;
+          const over = ratio > 1;
+          const included = text.split('\n').filter(isBookmarkLine).length;
+          const total = bookmarkLines(state.bookmarks, state.mode).length;
 
+          fillEl.style.width = `${Math.min(ratio, 1) * 100}%`;
+          panel.dataset.level = over ? 'over' : ratio >= NEAR_LIMIT ? 'near' : 'ok';
+          lenEl.textContent =
+               `${fmt(len)} of ${fmt(engine.charLimit)} characters` +
+               (total ? ` \u00B7 ${fmt(included)} of ${fmt(total)} bookmarks` : '');
+          fitBtn.hidden = !over;
 
-<div class="ai-instructions">
-<div class="ai-step">
-  <span class="ai-step-num">1</span>
-  <span class="ai-step-text">Select folder with related websites</span>
-</div>
-
-<div class="ai-arrow">›</div>
-
-<div class="ai-step">
-  <span class="ai-step-num">2</span>
-  <span class="ai-step-text">Edit prompt text (below)</span>
-</div>
-
-<div class="ai-arrow">›</div>
-
-<div class="ai-step">
-  <span class="ai-step-num">3</span>
-  <span class="ai-step-text">Stay under max length (above)</span>
-</div>
-
-<div class="ai-arrow">›</div>
-
-<div class="ai-step">
-  <span class="ai-step-num">4</span>
-  <span class="ai-step-text">Send prompt + sites (bottom)</span>
-</div>
-</div>
-
-
-
-     <div class="userinstruction">Edit your instructions to the LLM service:</div>
-     <div class="modal-row row-editor">
-               <textarea id="ai-final" placeholder="Write or paste your prompt here..."></textarea>
-     </div>
-     <div class="modal-actions">
-          <button id="ai-submit" class="btn primary">Send Query to Perplexity</button>
-          <button id="ai-cancel" class="btn">Cancel</button>
-     </div>
-     </div>
-    
-     `;
-
-     /* </div>*/
-
-     {
-          const label = panel.querySelector('#ai-folder-label');
-          const title = folderTitle && folderTitle !== '0' ? folderTitle : 'Navmark';
-          if (label) {
-               label.textContent = title; // ← safe, no HTML parsing
-               label.title = title;
+          if (!total) {
+               setStatus('This folder has no bookmarks directly in it. Pick another folder.', 'warn');
+          } else if (over && statusEl.dataset.kind !== 'info') {
+               const hint = state.mode === 'full' ? 'switch to URLs only, ' : '';
+               setStatus(
+                    `Too long for ${engine.name}: ${hint}press Fit to limit, delete some lines, or use Copy/paste prompt to paste it into any AI chat.`,
+                    'warn'
+               );
+          } else if (!over && statusEl.dataset.kind === 'warn') {
+               setStatus('');
           }
+
+          $('.dv-engine-hint').textContent = engine.hint;
+          noteEl.textContent = `Opens ${engine.name} in a new tab with this text. The bookmark addresses go to ${engine.name}.`;
+          submitBtn.textContent = `Send to ${engine.name}`;
+          submitBtn.disabled = over || !text.trim() || !included;
+          submitBtn.title = over ? `Over ${engine.name}'s limit of ${fmt(engine.charLimit)} characters` : '';
      }
 
-     const finalEl = panel.querySelector('#ai-final');
-     const lenEl = panel.querySelector('#ai-len');
-     const engineEl = panel.querySelector('#ai-engine');
-     const submit = panel.querySelector('#ai-submit');
-     const cancel = panel.querySelector('#ai-cancel');
-     const segBtns = panel.querySelectorAll('.seg-btn');
-
-     const folderSel = panel.querySelector('#ai-folder');
-
-     // after you set finalEl.value:
-     finalEl.style.height = 'auto'; // let CSS govern
-     // optional: nudge height but cap at ~60% of viewport so footer stays visible
-     const cap = Math.round(window.innerHeight * 0.8);
-     finalEl.style.height = Math.min(finalEl.scrollHeight, cap) + 'px';
-
-     ////////////
-     // Fill folder dropdown
-     // Fill folder dropdown (tree/indented, alpha within siblings)
-     if (folderSel) {
-          // This function already clears & fills options and returns the list (optional)
-          await populateFolderDropdownAlphaIndented(folderSel, state.selectedFolderId);
-
-          // Default selection = folder we launched from
-          folderSel.value = String(state.selectedFolderId || '');
-
-          folderSel.addEventListener('change', async (e) => {
-               e.preventDefault();
-               e.stopPropagation();
-
-               const newId = folderSel.value;
-               if (!newId) return;
-
-               folderSel.disabled = true;
-
-               try {
-                    await loadFolderIntoState(newId);
-
-                    // Update the header chip to the selected folder title
-                    const chip = panel.querySelector('.folder-chip');
-                    if (chip) {
-                         const t = state.selectedFolderTitle || 'Navmark';
-                         chip.textContent = t;
-                         chip.title = t;
-                    }
-
-                    // IMPORTANT: reapply mode so the textarea gets rebuilt consistently
-                    // (applyMode already composes + sets textarea + refreshes UI)
-                    applyMode(state.mode);
-               } finally {
-                    folderSel.disabled = false;
-               }
-          });
+     // Marks the chosen button in a segmented group as pressed.
+     function pressIn(buttons, attr, value) {
+          buttons.forEach((b) => b.setAttribute('aria-pressed', String(b.dataset[attr] === value)));
      }
 
-/////////////////////////////////////
-     function bindBackdropClose(panel, closeFn) {
-          if (panel.__aiBackdropBound) return;
-          panel.__aiBackdropBound = true;
-
-          panel.addEventListener('pointerdown', (e) => {
-               // Close ONLY if they clicked on the backdrop itself (not inside the card)
-               if (e.target === panel) closeFn();
-          });
+     // Leaves out bookmark lines from the end until the text fits the limit.
+     function fitToLimit() {
+          const limit = getEngine(state.engineId).charLimit;
+          const lines = textEl.value.split('\n');
+          let dropped = 0;
+          while (lines.join('\n').length > limit) {
+               let i = lines.length - 1;
+               while (i >= 0 && !isBookmarkLine(lines[i])) i--;
+               if (i < 0) break; // only instructions left
+               lines.splice(i, 1);
+               dropped++;
+          }
+          textEl.value = lines.join('\n').replace(/\s+$/, '');
+          if (textEl.value.length > limit) {
+               setStatus('Your instructions alone are over the limit. Shorten them.', 'warn');
+          } else {
+               setStatus(`Left out ${dropped} bookmark${dropped === 1 ? '' : 's'} from the end so it fits.`, 'info');
+          }
+          refresh();
      }
-///////////////////////////////////////
 
-
-     ///////////
-
-     // --- click-outside-to-close wiring ---
-     const card = panel.querySelector('.ai-suggest-card');
-
+     // Closes the pop-up and undoes everything opening it set up.
      function closeModal() {
-
-          //document.body.classList.remove('ai-modal-open');  //add this to remove
           document.documentElement.classList.remove('dropdown-lock');
           document.body.classList.remove('dropdown-lock');
-
-          document.removeEventListener('mousedown', onDocClick, true);
+          document.removeEventListener('mousedown', onDocMouseDown, true);
+          document.removeEventListener('keydown', onKeyDown, true);
           panel.remove();
-          document.getElementById('ai-suggestions-btn')?.focus();
      }
 
-     function onDocClick(ev) {
-          if (!panel.contains(ev.target)) {
+     // Click anywhere outside the pop-up closes it.
+     function onDocMouseDown(ev) {
+          if (!panel.contains(ev.target)) closeModal();
+     }
+
+     // Esc closes the pop-up.
+     function onKeyDown(ev) {
+          if (ev.key === 'Escape') {
+               ev.stopPropagation();
                closeModal();
           }
      }
-     document.addEventListener('mousedown', onDocClick, true); // keep capture
 
-     // expose a global hook so other UI can close AI Assist
-     window.__closeAIModal = () => {
+     document.addEventListener('mousedown', onDocMouseDown, true);
+     document.addEventListener('keydown', onKeyDown, true);
+     window.__closeAIModal = closeModal; // lets other menus close Discover
+
+     // ----- Wiring -----
+     await populateFolderSelect(folderSel, state.folderId);
+
+     folderSel.addEventListener('change', async () => {
+          const id = folderSel.value;
+          if (!id) return;
+          state.prompt = promptPart(textEl.value) || STANDARD_PROMPT;
+          folderSel.disabled = true;
           try {
-               closeModal();
-          } catch (e) {
-               console.warn('[AI] __closeAIModal failed', e);
+               state.folderId = id;
+               state.folderTitle = folderSel.selectedOptions[0]?.textContent.replace(/^(\u2014 )+/, '') || 'this folder';
+               state.bookmarks = await getFolderBookmarks(id);
+               showFolderName();
+               rebuildText();
+          } finally {
+               folderSel.disabled = false;
           }
-     };
-
-     if (!finalEl || !lenEl || !engineEl || !submit || !cancel) {
-          console.error('[AI] missing modal parts', {
-               finalEl: !!finalEl,
-               lenEl: !!lenEl,
-               engineEl: !!engineEl,
-               submit: !!submit,
-               cancel: !!cancel,
-          });
-          panel.remove();
-
-          document.documentElement.classList.remove('dropdown-lock');
-          document.body.classList.remove('dropdown-lock');
-
-          return;
-     }
-
-     setupAutosize(finalEl, { minRows: 3, maxRows: 100 });
-     finalEl.__setValueAndAutosize(state.finalText || '');
-
-     function refreshUI() {
-          const txt = finalEl.value;
-          const over = txt.length > state.charLimit;
-          lenEl.textContent = `Length/Max Length: ${txt.length}/${state.charLimit}`;
-          lenEl.textContent = `Length = ${txt.length} / Max Length = ${state.charLimit}`;
-          
-
-          finalEl.classList.toggle('over-limit', over);
-          submit.disabled = over || !txt.length;
-          submit.textContent = `Send Query to ${getEngineById(state.engineId).name}`;
-     }
-
-     finalEl.addEventListener('input', () => {
-          state.finalText = finalEl.value;
-          refreshUI();
      });
 
-     //When user switches engines, save preference and refresh the UI
-     engineEl.addEventListener('change', async () => {
-          const v = engineEl.value;
-          state.engineId = v;
-          state.charLimit = v === 'chatgpt' ? 1500 : 1900;
-
-          await storage.set(ENGINE_STORAGE_KEY, v); // persist choice
-          refreshUI();
-     });
-
-     submit.addEventListener('click', async (e) => {
-          e.preventDefault();
-          e.stopPropagation();
-          const prompt = finalEl.value.trim();
-          if (!prompt) return;
-          await window.onAISubmit?.({ engineId: state.engineId, prompt });
-     });
-
-     cancel.addEventListener('click', (e) => {
-          e.preventDefault();
-          e.stopPropagation();
-          window.cancelAISend?.();
-          closeModal();
-
-          // Delete
-          //panel.remove();
-          //document.getElementById('ai-suggestions-btn')?.focus();
-     });
-
-     function applyMode(mode) {
-          state.mode = mode;
-          //button UI
-          segBtns.forEach((b) => b.classList.toggle('active', b.dataset.mode === mode));
-          const txt = composeByMode();
-          state.finalText = txt;
-          finalEl.__setValueAndAutosize(txt);
-          refreshUI();
-
-          //console.debug('[AI] applyMode()', { mode, len: txt.length });
-     }
-
-     segBtns.forEach((b) => {
-          b.addEventListener('click', () => applyMode(b.dataset.mode));
-     });
-
-     segBtns.forEach((b) =>
-          b.addEventListener('click', (e) => {
-               e.preventDefault();
-               e.stopPropagation(); // <- prevent outside-close
-               applyMode(b.dataset.mode); // rebuild text in place
+     modeBtns.forEach((b) =>
+          b.addEventListener('click', () => {
+               if (b.dataset.mode === state.mode) return;
+               state.prompt = promptPart(textEl.value) || STANDARD_PROMPT;
+               state.mode = b.dataset.mode;
+               pressIn(modeBtns, 'mode', state.mode);
+               storageSet(MODE_STORAGE_KEY, state.mode);
+               rebuildText();
           })
      );
 
-     // ...after finalEl/segBtns are obtained and state.bookmarks is filled:
-     applyMode('short');
+     engineBtns.forEach((b) =>
+          b.addEventListener('click', () => {
+               state.engineId = getEngine(b.dataset.engine).id;
+               pressIn(engineBtns, 'engine', state.engineId);
+               storageSet(ENGINE_STORAGE_KEY, state.engineId);
+               if (statusEl.dataset.kind === 'info') setStatus('');
+               refresh();
+          })
+     );
 
-     // after: const engineEl = panel.querySelector('#ai-engine');
+     textEl.addEventListener('input', () => {
+          if (statusEl.dataset.kind === 'info') setStatus('');
+          refresh();
+     });
 
-     const VALID_ENGINES = ['perplexity', 'chatgpt'];
+     fitBtn.addEventListener('click', fitToLimit);
 
-     const saved = await storage.get(ENGINE_STORAGE_KEY);
-     const initialEngine = VALID_ENGINES.includes(saved) ? saved : 'perplexity';
-
-     // reflect in UI
-     if (engineEl) engineEl.value = initialEngine;
-
-     // reflect in state / limits
-     state.engineId = initialEngine;
-     state.charLimit = initialEngine === 'chatgpt' ? 1500 : 1900;
-
-     // make sure button text/length indicator agree
-     refreshUI();
-}
-
-// utility function to populate indented folder tree (sorted alpha within siblings)
-async function populateFolderDropdownAlphaIndented(dropdownEl, preselectId) {
-     if (!dropdownEl) return [];
-
-     const [root] = await chrome.bookmarks.getTree();
-
-     const placeholderText =
-          dropdownEl.querySelector('option[value=""]')?.textContent || 'Select folder...';
-
-     dropdownEl.innerHTML = '';
-     const placeholder = document.createElement('option');
-     placeholder.value = '';
-     placeholder.textContent = placeholderText;
-     dropdownEl.appendChild(placeholder);
-
-     const folders = [];
-
-     function folderTitle(node) {
-          // Make sure undefined/empty titles sort consistently
-          return (node.title || '').trim().toLowerCase();
-     }
-
-     function walk(node, depth = 0) {
-          const isFolder = node.children && node.url === undefined;
-          if (!isFolder) return;
-
-          // Skip synthetic root "0" if you don’t want it
-          if (String(node.id) !== '0') {
-               const indent = '— '.repeat(Math.max(0, depth)); // match your current visual style
-               const label = indent + ((node.title || '').trim() || 'Untitled');
-               folders.push({ id: String(node.id), title: label });
+     $('#ai-copy').addEventListener('click', async () => {
+          try {
+               await navigator.clipboard.writeText(textEl.value);
+               setStatus('Copied. Open any AI chat and paste it there (Ctrl+V).', 'info');
+          } catch {
+               textEl.select();
+               setStatus('Copy failed. The text is selected: press Ctrl+C.', 'warn');
           }
+     });
 
-          // SORT siblings alpha by title, but only folder children
-          const kids = (node.children || [])
-               .filter((ch) => ch.children && ch.url === undefined)
-               .slice()
-               .sort((a, b) => folderTitle(a).localeCompare(folderTitle(b)));
+     $('#ai-cancel').addEventListener('click', closeModal);
 
-          for (const child of kids) walk(child, depth + 1);
-     }
-
-     // Start from root’s children
-     for (const child of root.children || []) {
-          walk(child, 0);
-     }
-
-     for (const f of folders) {
-          const opt = document.createElement('option');
-          opt.value = f.id;
-          opt.textContent = f.title;
-          dropdownEl.appendChild(opt);
-     }
-
-     // Preselect if possible
-     const prefer = String(preselectId ?? '');
-     if (prefer && [...dropdownEl.options].some((o) => o.value === prefer)) {
-          dropdownEl.value = prefer;
-     }
-
-     return folders;
-}
-
-function formatFolderLabel(f) {
-     const indent = '\u00A0'.repeat(Math.max(0, f.depth) * 2);
-     return `${indent}${f.title}`;
-}
-
-function resolveEngine(engineId) {
-     const list = Array.isArray(AI_ENGINES) ? AI_ENGINES : [];
-     let engine =
-          list.find((e) => e.id === engineId) ||
-          list.find((e) => e.id === (DEFAULT_ENGINE_ID || '')) ||
-          list[0];
-
-     if (!engine) throw new Error('No AI engines registered.');
-     if (typeof engine.composeUrl !== 'function') {
-          throw new Error(`Engine "${engine.id}" missing composeUrl(finalText).`);
-     }
-     if (typeof engine.charLimit !== 'number') {
-          throw new Error(`Engine "${engine.id}" missing numeric charLimit.`);
-     }
-     return engine;
-}
-
-/**
- * Self-contained sender for the public-link model:
- * - validates length
- * - composes final URL via engine.composeUrl
- * - opens a new tab
- */
-window.onAISubmit = async ({ engineId, prompt }) => {
-     const engine = resolveEngine(engineId);
-     const finalText = String(prompt || '').trim();
-
-     if (!finalText) {
-          // keep your modal open; just notify
-          console.warn('Empty prompt; not sending.');
-          return;
-     }
-
-     if (finalText.length > engine.charLimit) {
-          // You can swap this for your toast UI message if you have one
-          const over = finalText.length - engine.charLimit;
-          alert(
-               `${engine.name} limit is ${engine.charLimit} chars. You are ${over} over.\n` +
-                    `Please shorten your prompt and try again.`
-          );
-          return;
-     }
-
-     const { url } = engine.composeUrl(finalText);
-     if (!url) throw new Error(`Engine "${engine.id}" composeUrl returned no URL`);
-
-     // Open target in a new tab; noopener for safety
-     window.open(url, '_blank', 'noopener,noreferrer');
-     // If you want to close the modal upon success:
-     try {
-          const modal =
-               document.getElementById('ai-public-modal') ||
-               document.querySelector('[data-ai-public-modal]');
-          modal?.remove();
-     } catch {}
-};
-
-//autosize
-function setupAutosize(textarea, { minRows = 1, maxRows = 0 } = {}) {
-     // Cache computed line-height for accurate row math
-     const lineHeight = (() => {
-          const cs = window.getComputedStyle(textarea);
-          const lh = parseFloat(cs.lineHeight);
-          if (!isNaN(lh) && lh > 0) return lh;
-          // fallback: measure by cloning
-          const clone = textarea.cloneNode();
-          clone.style.visibility = 'hidden';
-          clone.style.position = 'absolute';
-          clone.style.height = 'auto';
-          clone.style.lineHeight = 'normal';
-          clone.value = 'A';
-          document.body.appendChild(clone);
-          const h = clone.scrollHeight;
-          clone.remove();
-          return h || 20;
-     })();
-
-     function resize() {
-          // Reset to auto to get correct scrollHeight
-          textarea.style.height = 'auto';
-          // Base natural height
-          let newH = textarea.scrollHeight;
-
-          // Respect min/max rows if supplied
-          if (minRows > 0) {
-               const minH = Math.ceil(minRows * lineHeight + getVertPadding(textarea));
-               if (newH < minH) newH = minH;
-          }
-          if (maxRows > 0) {
-               const maxH = Math.floor(maxRows * lineHeight + getVertPadding(textarea));
-               if (newH > maxH) newH = maxH;
-          }
-          textarea.style.height = `${newH}px`;
-     }
-
-     function getVertPadding(el) {
-          const cs = window.getComputedStyle(el);
-          const pt = parseFloat(cs.paddingTop) || 0;
-          const pb = parseFloat(cs.paddingBottom) || 0;
-          const bt = parseFloat(cs.borderTopWidth) || 0;
-          const bb = parseFloat(cs.borderBottomWidth) || 0;
-          return pt + pb + bt + bb;
-     }
-
-     // Make it feel natural
-     textarea.style.overflow = 'hidden';
-     textarea.style.resize = 'none';
-
-     // User edits
-     textarea.addEventListener('input', resize);
-     textarea.addEventListener('change', resize);
-     textarea.addEventListener('cut', () => setTimeout(resize, 0));
-     textarea.addEventListener('paste', () => setTimeout(resize, 0));
-
-     textarea.__setValueAndAutosize = (v) => {
-          textarea.value = v ?? '';
-          textarea.dispatchEvent(new Event('input'));
-     };
+     submitBtn.addEventListener('click', () => {
+          const engine = getEngine(state.engineId);
+          const text = textEl.value.trim();
+          if (!text || text.length > engine.charLimit) return;
+          window.open(engine.composeUrl(text), '_blank', 'noopener,noreferrer');
+          closeModal();
+     });
 
      // First paint
-     resize();
+     showFolderName();
+     pressIn(modeBtns, 'mode', state.mode);
+     pressIn(engineBtns, 'engine', state.engineId);
+     rebuildText();
 }
-
-const engineName = ENGINE_STORAGE_KEY;
