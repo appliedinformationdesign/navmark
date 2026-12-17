@@ -74,7 +74,6 @@ body.pro-user {
 }
 
 
-
 /* app.css (top) */
 :root{
 
@@ -109,24 +108,12 @@ body.pro-user {
   --content-max: 2000px;  
 
   /* Brand/feature tokens */
-  --ai-go-green: #16a34a;
-  --ai-go-green-hover:  #22c55e;
 
  /* Brand/feature tokens */
-  --ai-select-blue: #6814f0;
-  --ai-select-blue-hover:  #7a5fe8;
 
 /* Discover feature control */
-  --ai-ctrl-bg: rgba(255,255,255,0.92);
-  --ai-ctrl-bg-hover: rgba(255,255,255,0.98);
-  --ai-ctrl-bg-active: rgba(0,0,0,0.06);
 
-  --ai-ctrl-border: rgba(0,0,0,0.18);
-  --ai-ctrl-border-hover: rgba(0,0,0,0.28);
 
-  --ai-ctrl-text: var(--color-text);
-  --ai-ctrl-shadow: 0 1px 0 rgba(0,0,0,0.05);
-  --ai-ctrl-focus: 0 0 0 3px rgba(0,0,0,0.10);
  
 
   /* Color tokens (light defaults; overridden in theme blocks) */
@@ -230,17 +217,9 @@ body.pro-user {
 :root[data-theme="dark"] {
   
   /* “various shades of black” */
-  --ai-ctrl-bg: #1b1b1b;            /* unselected container */
-  --ai-ctrl-bg-hover: #4404d0;         /* hover */
 
-  --ai-ctrl-bg-active:  #4a4949;     /* selected/active */
 
-  --ai-ctrl-border: rgba(255,255,255,0.14);
-  --ai-ctrl-border-hover: rgba(255,255,255,0.22);
 
-  --ai-ctrl-text: var(--color-text);
-  --ai-ctrl-shadow: 0 1px 0 rgba(0,0,0,0.35);
-  --ai-ctrl-focus: 0 0 0 3px rgba(255,255,255,0.10);
 
 
   --background-color-alt: black;/*no obvious effect*/
@@ -258,7 +237,6 @@ body.pro-user {
   --color-card-border: #fff; /*border for bookmark cards*/
 
   --color-bg-alt-folder-selector: rgb(135,135,114);
-
 
 
   --color-folder: #4a4949;
@@ -451,7 +429,6 @@ border-radius: 25px;
   }
 
 
-
   /* Make sure text areas and inputs use full width */
   #bookmark-url,
   #bookmark-title,
@@ -467,8 +444,6 @@ border-radius: 25px;
     padding: 6px 10px;
   }
 }
-
-
 
 
 /* Grid */
@@ -522,8 +497,6 @@ border-radius: 25px;
 }   /* save this line! */
 
 
-
-
 /* Folder card */
 .folder-card {
   position: relative;
@@ -558,7 +531,6 @@ border-radius: 25px;
     justify-content: space-between;
     width: 100%;
 }
-
 
 
 .folder-card:hover {
@@ -845,7 +817,6 @@ display: flex;
 }
 
 
-
 .bookmark-favicon-row {
   display: flex;
   flex-direction: row;
@@ -1089,7 +1060,6 @@ display: flex;
 }
 
 
-
 .breadcrumb-current {
     color: var(--color-text);
     background: var(color-bg); 
@@ -1181,7 +1151,6 @@ display: flex;
 }
 
 
-
 #folder-section::before {
     content: "";
     display: block;
@@ -1254,17 +1223,6 @@ display: flex;
 .modal button {
   margin: 10px;
 }
-
-/*aipublic.js*/ 
-#ai-user {
-  min-width: 600px;
-  width: 97%;
-  box-sizing: border-box;
-  min-height: 70px;
-  resize: none;           /* no grab handle at all */
-  overflow: auto;         /* scroll if needed */
-}
-
 
 
 #grid {
@@ -1637,7 +1595,6 @@ display: flex;
 }
 
 
-
 /* --- Bookmark Mark Button (Checkbox UI) --- */
 .bookmark-mark-btn {
   display: flex !important;
@@ -1667,7 +1624,6 @@ display: flex;
   margin-right: 1px;
 
    color: black;
-
 
 
 }
@@ -1883,8 +1839,6 @@ border-radius:8px;
 
 .free-only { display: inline-flex !important; }
 .is-pro-user .free-only { display: none !important; }
-
-
 
 
 /* Also cover link pseudo-classes just in case */
@@ -2373,7 +2327,6 @@ border-radius:8px;
 }
 
 
-
 /* ========== Responsive tweaks ========== */
 
 /* Narrow layouts: shrink right column first */
@@ -2393,7 +2346,6 @@ border-radius:8px;
     margin-left: 52px;                     /* indent to line up with text */
   }
 }
-
 
 
 /* Col 1: favicon */
@@ -2444,9 +2396,6 @@ border-radius:8px;
   .bookmark-search-result { grid-template-columns: 52px 1fr; }
   .bookmark-folder-path { grid-column: 1 / -1; margin-left: 52px; }
 }
-
-
-
 
 
 .pro-search-result:last-child {
@@ -2526,7 +2475,6 @@ border-radius:8px;
   max-height: var(--dropdown-max-h, 70vh);
 
 
-
   
   width: var(--breadcrumb-width);
   max-width: var(--breadcrumb-width);
@@ -2545,40 +2493,6 @@ border-radius:8px;
    
 }
 
- 
-
-/* 3) Editor area is the flexible middle; allow it to shrink */
-#ai-suggestions-dropdown .ai-suggest-card .row-editor {
-  flex: 1 1 auto;
-  min-height: 0;        /* CRUCIAL for inner scroll to work in flex items */
-  display: flex;
-}
-
- 
-
-/* All the "non-editor" rows are fixed height (don't grow) */
-#ai-suggestions-dropdown .ai-suggest-card .modal-header,
-#ai-suggestions-dropdown .ai-suggest-card .row-options,
-#ai-suggestions-dropdown .ai-suggest-card .row-engine,
-#ai-suggestions-dropdown .ai-suggest-card .row-instructions,
-#ai-suggestions-dropdown .ai-suggest-card .modal-actions {
-  flex: 0 0 auto;
-}
-
-
-/* The inner card fills the dropdown and stacks rows */
-/* Row layout: segmented left, folder select right, wraps nicely */
-.ai-suggest-card .modal-row.row-options .row-options-inner{
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  justify-content: space-between;
-
-  flex-wrap: wrap;
-  width: 100%;
-}
-
-
 
 /* Sections */
 /* Center the whole thing */
@@ -2591,121 +2505,6 @@ border-radius:8px;
 /*  border-bottom: 1px solid var(--color-border, #e0e0e0); */
 }
 
-/* Keep everything on ONE line */
-.ai-title-line{
-  display: inline-block;  /* so it can be centered as a unit */
-  max-width: 100%;
-  white-space: nowrap;   /* no wrapping anywhere in the line */
-  line-height: 1.2;
-  padding-bottom:15px;
-  
-}
-
-/* Only the folder name can shrink & ellipsize */
-.folder-chip{
-  display: inline-block;
-  max-width: min(48ch, 60vw);    /* room to breathe but bounded */
-  overflow: hidden;
-  text-overflow: ellipsis;
-  vertical-align: baseline;
-  font-weight: 600;
-  /* optional tighter spacing around quotes */
-  margin-inline: .1ch;
-}
-
-.modal-header.ai-title{
-  text-align:center;
-  font-size: var(--fs-xl);
-  padding: 5px;
-  
-  border-bottom: 1px solid var(--color-border, #e0e0e0);
-  letter-spacing: normal;    /* keep spacing tight */
-  word-spacing: 0;           /* no extra gaps */
-}
-
-
-/*ai instructions*/
-.userinstruction{
-    font-size: var(--fs-2xl);
-    padding-left: 20px;
-}
-
-.largenumber{font-size:40px; }
-
-.ai-step{
-  display: grid;
-  grid-template-columns: 28px 1fr; /* number slot + text */
-  column-gap: 8px;
-  align-items: start;             /* number aligns to first line of text */
-
-}
-
-.ai-step-num{
-  font-size: 25px;
-  font-weight: 800;
-  line-height: 1;                /* keeps the number compact */
-  text-align: left;             /* nice alignment if digits vary */
-}
-
-.ai-step-text{
-  line-height: 1.2;
-  min-width: 0;                  /* important if parent is flex */
-  text-align: left;
-}
-
-.ai-instructions{
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  flex-wrap: wrap;  /* optional if space gets tight */
-}
-
-.ai-step{
-  max-width: 170px; /* optional: encourages 2-line wraps uniformly */
-
-}
-
-
-
-
-.folder-chip::before{ content:"“"; margin-right:.15ch; }
-.folder-chip::after { content:"”"; margin-left:.15ch; }
-
-/* static text segments don't grow */
-.ai-title .pre,
-.ai-title .post {
-  flex: 0 0 auto;
-}
-
- 
-
-.modal-row {
-  padding: 5px;
-  
-}
-
-.row-engine {
-  display: grid;
-  grid-template-columns: auto 1fr auto;
-  align-items: center;
-  gap: 8px;
-}
-
-.row-instructions #suggestions-control {
-  display: block;
-  line-height: 1.4;
-  opacity: 0.9;
-}
-
-.row-editor {
-  /* Make the editor area expand to fill available vertical space */
-  display: flex;
-  min-height: 180px;
-  flex: 1 1 auto;
-   background-color: var(--background-color-alt);
-   width:96%;
-   margin-left:10px;
-}
 
  
 
@@ -2718,28 +2517,6 @@ border-radius:8px;
   
 }
 
-/* Length counter */
-.char-len { opacity: 0.8; font-size: 0.9rem; }
-
- 
-
-:root[data-theme="dark"] .ai-suggest-card {
-  background: var(--background-color);
-  border-color: var(--color-border, #374151);
-
-}
-:root[data-theme="light"] .ai-suggest-card {
-   background: var(--background-color);
-  border-color: var(--color-border, #374151);
-  /*background: var(--ai-background-color);*/
-}
-
-
-
-:root[data-theme="dark"] #ai-final {
-  background: var(--color-surface, #0b1220);
-  border-color: var(--color-border, #374151);
-}
 
 /*in options.html*/
 
@@ -2967,7 +2744,6 @@ padding-bottom: 20px;
 }
 
 
-
 /* Container: time left, day/date stacked on right */
 /* Container: time left, day/date stacked on right */
 #time-and-date {
@@ -3040,8 +2816,6 @@ padding-bottom: 20px;
 .hide-clock #clock-slot { display: none !important; }
 /* Settings: "Show neighbor-folder dots" unchecked. Removing the host leaves no gap. */
 .hide-folder-dots #sibling-nav-host { display: none !important; }
-
-
 
 
 .ai-tools-container{
@@ -3171,7 +2945,6 @@ box-shadow: 0 2px 8px #1976d211;
       background-color: var(--color-folder);
   background-color: red;
 }
-
 
 
 .tab-close-btn{
@@ -3574,9 +3347,6 @@ box-shadow: 0 2px 8px #1976d211;
 }
 
 
-
-
-
 .tab-to-bookmark-modal.hidden { display: none; }
 
 /* Card: 3-zone flex column */
@@ -3743,9 +3513,6 @@ box-shadow: 0 2px 8px #1976d211;
 }
 
 
-
-
-
 /* Footer controls */
 .remember { display: inline-flex; align-items: center; gap: 6px; color: var(--color-text-light); }
 .remember input { accent-color: var(--color-primary); }
@@ -3760,23 +3527,9 @@ box-shadow: 0 2px 8px #1976d211;
   color: var(--color-text);
   cursor: pointer;
 }
-.tab-to-bookmark-modal-actions button:hove
-
-
-//aipublic aipublic.js
-.ai-modal textarea { 
-  width: 100%; 
-  min-height: 120px;   
-  background: var(--background-color-alt);}
-
-.ai-modal .over-limit { outline: 2px solid #e57373; }
-.ai-modal .char-limit { margin-left: 8px; opacity: 0.7; }
-.ai-modal .hint { display: flex; gap: 12px; font-size: 0.9rem; opacity: 0.8; }
-.ai-modal .faded-note { opacity: 0.7; }
 
 
  
-
 
 
 .tab-to-bookmark-save{
@@ -3845,7 +3598,6 @@ box-shadow: 0 2px 8px #1976d211;
 .tab-to-bookmark-save::after  { margin-left:  2px !important; }
 
 
-
 /*TAB HISTORY  */
 
 .badge-open {
@@ -3890,224 +3642,6 @@ box-shadow: 0 2px 8px #1976d211;
       
 }
 
-
-/* for aipublic.js open ai engine submit work */
-/* AI modal fields */
-.ai-modal #ai-user,
-.ai-modal #ai-final {
-  width: 100%;
-  box-sizing: border-box;
-  background: var(--color-card);
-  color: var(--color-text);
-  border: 1.5px solid var(--color-border);
-  border-radius: 8px;
-  padding: 8px 10px;
-  font-size: var(--fs-sm);
-}
-
-/* Focus ring in your theme */
-.ai-modal #ai-user:focus,
-.ai-modal #ai-final:focus {
-  border-color: var(--color-primary);
-  box-shadow: 0 0 0 3px var(--focus-ring);
-}
-
-/* Optional: match placeholder color to theme */
-.ai-modal #ai-user::placeholder {
-  color: color-mix(in srgb, var(--color-text) 60%, transparent);
-  opacity: 1;
-  
-}
-
-
-/* Shared button style (matches your themed components) */
-.ai-modal .btn {
-  appearance: none;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  padding: 8px 14px;
-  border-radius: 8px;
-  border: 1.5px solid var(--color-border);
-  background: var(--color-card-alt);
-  color: var(--color-text);
-  font-size: var(--fs-sm);
-  line-height: 1;
-  cursor: pointer;
-  user-select: none;
-  box-shadow: 0 1px 4px var(--color-shadow);
-  transition: background 0.15s, filter 0.15s, color 0.15s, border-color 0.15s;
-}
-
-.ai-modal .btn:hover {
-  filter: brightness(1.04);
-  border-color: var(--color-primary);
-}
-
-.ai-modal .btn.primary {
-  background: var(--color-primary);
-  color: #fff;
-  border-color: var(--color-primary);
-}
-
-.ai-modal .btn.primary:hover {
-  filter: brightness(1.05);
-}
-
-.ai-modal .btn[disabled] {
-  opacity: .6;
-  cursor: not-allowed;
-  filter: none;
-}
-
-#ai-submit.btn.primary{
-  font-size: 1rem;
-  background: #0d854d;
-  border-radius: 6px;
-  color:white;
-  font-size: 1.1rem;
-
-}
-
-#ai-cancel{
-  font-size: 1rem;
-  background: red;
-  border-radius: 6px;
-  color:white;
-  font-size: 1.1rem;
-}
-
-.ai-modal .modal-actions {
-  display: flex;
-  justify-content: center;  /* centered */
-  align-items: center;
-  gap: 10px;                 /* space between buttons */
-  padding: 10px 0;           /* a little vertical padding above/below */
-}
-
-/* ===== Engine selector (pretty + theme-aware) ===== */
-.ai-modal .engine-picker {
-  position: relative;
-  display: inline-block;
-}
-
-.ai-modal .engine-picker select {
-  appearance: none;          /* hide native arrow */
-  -moz-appearance: none;
-  -webkit-appearance: none;
-  display: inline-block;
-  padding: 8px 36px 8px 12px; /* room for arrow on right */
-  border-radius: 8px;
-  border: 1.5px solid var(--color-border);
-  background: var(--color-card);
-  color: var(--color-text);
-  font-size: var(--fs-sm);
-  line-height: 1.2;
-  box-shadow: 0 1px 4px var(--color-shadow);
-  cursor: pointer;
-}
-
-/* Custom arrow */
-.ai-modal .engine-picker::after {
-  content: "";
-  position: absolute;
-  right: 10px;
-  top: 50%;
-  width: 0; height: 0;
-  border-left: 5px solid transparent;
-  border-right: 5px solid transparent;
-  border-top: 6px solid var(--color-text);
-  /*transform: translateY(-25%);*/
-  pointer-events: none;
-}
-
-/* Focus ring */
-.ai-modal .engine-picker select:focus {
-  border-color: var(--color-primary);
-  box-shadow: 0 0 0 3px var(--focus-ring);
-  outline: none;
-}
-
-/* Disabled look (if you ever disable it) */
-.ai-modal .engine-picker select:disabled {
-  opacity: .6;
-  cursor: not-allowed;
-}
-
-
-/* ===== Modal action buttons ===== */
-.ai-modal .modal-actions {
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  gap: 10px;
-  padding: 10px 0;
-}
-
-/* baseline button look (if not already defined in your global .btn) */
-.ai-modal .btn {
-  appearance: none;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  padding: 8px 14px;
-  border-radius: 8px;
-  border: 1.5px solid var(--color-border);
-  background: var(--color-card-alt, var(--color-card));
-  color: var(--color-text);
-  font-size: var(--fs-sm);
-  line-height: 1;
-  cursor: pointer;
-  user-select: none;
-  box-shadow: 0 1px 4px var(--color-shadow);
-  transition: background .15s, filter .15s, color .15s, border-color .15s, transform .02s;
-}
-
-.ai-modal .btn:hover { filter: brightness(1.04); }
-.ai-modal .btn:active { transform: translateY(1px); }
-.ai-modal .btn[disabled] { opacity: .6; cursor: not-allowed; filter: none; }
-
-/* Force primary to green in both themes */
-.ai-modal .btn.primary {
-  background: var(--ai-go-green);
-  border-color: var(--ai-go-green);
-  color: #fff;
-}
-.ai-modal .btn.primary:hover { 
-  background: var(--ai-go-green-hover); 
-  border-color: var(--ai-go-green-hover); }
-
-/* Optional: make Cancel a subtle secondary */
-.ai-modal #ai-cancel.btn {
-  font-size: 1rem;
-  background: red;
-  border-radius: 6px;
-  color:white;
-  font-size: 1.1rem;
-}
-.ai-modal #ai-cancel.btn:hover {
-  border-color: var(--color-primary);
-      font-size: var(--fs-md);
-  background: red;
-  border-radius: 6px;
-  color:white;
-  font-size: 1.1rem;
-}
-
-#ai-engine{
-background:var(--ai-select-blue);
-background:var(--ai-select-blue-hover);
-font-size: 1rem;
-border-radius: 4px;
-color: white;
-width: 200px;
-padding-left: 20px;
-padding-right: 20px;
-padding-top: 5px;
-padding-bottom: 5px;
-}
 
 /* tiny delete chip on the right of custom engines */
 .engine-item {
@@ -4236,7 +3770,6 @@ padding-bottom: 5px;
    background-color: var(--color-input); 
     font-size: var(--fs-2xl);
 }
-
 
 
 /* Checkbox label */
@@ -4445,56 +3978,6 @@ background-color: var(--background-color-alt);
  
 }
 
-/* ─────────────────────────────────────────────────────────────
-   AI modal: keep header/footer fixed, textarea scrolls
-   (Overrides earlier #ai-final rules that set overflow:hidden)
-   ───────────────────────────────────────────────────────────── */
-.ai-modal .modal-card {
-  /* Keep the card inside the viewport and enable flex layout */
-  display: flex;
-  flex-direction: column;
-  width: min(700px, 96vw);
-  max-height: 92vh;          /* modal never exceeds viewport */
-  overflow: hidden;          /* no outer scrollbar */
-  padding:5px;
-}
-
-.ai-modal .modal-header,
-.ai-modal .modal-actions,
-.ai-modal .modal-row {
-  flex: 0 0 auto;            /* pin these; don’t let them stretch */
-
-}
-
-/* If you have a body/wrapper between header and footer, allow it to scroll.
-   Safe even if the element doesn't exist. */
-.ai-modal .modal-body,
-.ai-modal .modal-scroll {
-  flex: 1 1 auto;
-  min-height: 0;             /* critical so inner overflow works */
-  overflow: auto;            /* inner area scrolls if needed */
-}
-
-/* Make the prompt textarea the scrollable element when no wrapper is present */
-.ai-modal #ai-final {
-  flex: 1 1 auto;            /* participate in the flex column */
-  min-height: 180px;         /* visible start size */
-  height: auto;              /* allow content-based growth up to max */
-  max-height: 60vh;          /* cap so footer stays visible */
-  overflow: auto !important; /* override earlier overflow:hidden */
-  resize: none;              /* rely on scrollbar, not manual resize */
-  line-height: 1.4;          /* readability */
-  font-size: 1.1rem;
-  background-color: var(--background-color-alt);
-
-}
-
-/* Optional: user prompt box should NOT steal vertical budget */
-.ai-modal #ai-user {
-  flex: 0 0 auto;
-  min-height: 70px;
-  overflow: auto;            /* allow small scroll if user types a lot */
-}
 
 #suggestions-control{
   padding-left: 30px;
@@ -4585,407 +4068,12 @@ background-color: var(--background-color-alt);
 }
 
 
-
-
-
-/* 1) Center the "Select AI Engine" row */
-.ai-suggest-card .row-engine{
-  /* kill any previous grid in this row */
-  display: flex !important;
-  justify-content: center;
-  align-items: center;
-  gap: 8px;
-  text-align: center;
-}
-
-/* Editor row can shrink to make room for footer; crucial: min-height:0 */
-.ai-suggest-card .row-editor {
-  flex: 1 1 auto;
-  min-height: 0;           /* <-- lets the inner textarea become the scroller */
-  display: flex;
-}
-
-/* keep the counter tidy on the same line */
-.ai-suggest-card .row-engine .char-len{
-  margin-left: 8px;
-  white-space: nowrap;
-}
-
-/* Textarea fills the row and scrolls internally */
-.ai-suggest-card #ai-final {
-  flex: 1 1 auto;
-  width: 100%;
-  min-height: 0;           /* <-- critical for flex children */
-  box-sizing: border-box;
-  padding: 8px;
-  border: 1px solid var(--color-border, #e0e0e0);
-  border-radius: 6px;
-  line-height: 1.35;
-
-  /* inner slider */
-  max-height: 45vh;        /* adjust to taste */
-  overflow: auto;          /* shows scrollbar inside the textarea */
-  resize: vertical;        /* let user drag taller if they want */
-}
- 
-
-/* 2) Center the bottom action buttons */
-.ai-suggest-card .modal-actions{
-  display: flex !important;
-  justify-content: center !important;
-  align-items: center;
-  gap: 8px;
-  /* if you had padding/border here already, keep it */
-}
-
-/* neutralize any auto-margins that push buttons to edges */
-.ai-suggest-card .modal-actions .btn{
-  margin-left: 0 !important;
-  margin-right: 0 !important;
-}
-
-.ai-suggest-card button,
-.ai-suggest-card select,
-.ai-suggest-card .modal-actions { cursor: pointer; }
-
-
-/* Center the actions row and pointer cursor on buttons */
-.ai-suggest-card .modal-actions { display: flex; justify-content: center; gap: 8px; }
-.ai-suggest-card .btn { cursor: pointer; transition: filter 120ms ease; }
-.ai-suggest-card .btn:hover { filter: brightness(1.08); }
-
-
 /* =========================
    AI modal segmented control
    ========================= */
 
-:root{ --ai-seg-off-opacity: 0.85; }
-:root[data-theme="dark"]{ --ai-seg-off-opacity: 0.78; }
 
 /* make non selected a slightly dif text color*/
-:root[data-theme="dark"]{ --ai-seg-text: rgba(255,255,255,0.92); }
-:root{ --ai-seg-text: rgba(0,0,0,0.88); }
-
-.ai-suggest-card .modal-row.row-options .segmented{
-  display: inline-flex;
-  border: 1px solid var(--ai-ctrl-border);
-  border-radius: 12px;
-  overflow: hidden;
-  background: var(--ai-ctrl-bg);
-  box-shadow: var(--ai-ctrl-shadow);
-
-  background: var(--color-folder);
-  
-  
-
-}
-
-/* Base (non-selected) */
-.ai-suggest-card .modal-row.row-options .segmented .seg-btn{
-  border: 0;
-  height: 36px;
-  padding: 0 12px;
-  background: transparent;
-
-  color: var(--ai-seg-text, var(--ai-ctrl-text));
-  font: inherit;
-  line-height: 1;
-  white-space: nowrap;
-  cursor: pointer;
-
-  /* non-selected indicator */
-  font-weight: 200;
-  opacity: var(--ai-seg-off-opacity, 0.50);
-
-  background: var(--color-folder);
-  
-  
-}
-
-/* Divider between buttons */
-.ai-suggest-card .modal-row.row-options .segmented .seg-btn + .seg-btn{
-  border-left: 1px solid var(--ai-ctrl-border);
-}
-
-/* Hover */
-.ai-suggest-card .modal-row.row-options .segmented .seg-btn:hover{
-  background: var(--ai-ctrl-bg-hover);
-  opacity: 0.95;
-}
-
-/* Selected */
-.ai-suggest-card .modal-row.row-options .segmented .seg-btn.active{
-  background: var(--ai-ctrl-bg-active);
-  font-weight: 650;
-  opacity: 1;
-
-  /* subtle “selected” edge that works on dark */
-  box-shadow: inset 0 0 0 1px var(--ai-ctrl-border-hover);
-}
-
-
- 
-
-/* Card = column flex taking the full height */
-#ai-suggestions-dropdown .ai-suggest-card {
-  display: flex;
-  flex-direction: column;
-  height: 100%;
-  overflow: hidden; /* keeps the middle from bleeding under the footer */
-   gap: 8px;
-}
-
-/* Middle editor row grows/shrinks; must allow inner overflow */
-#ai-suggestions-dropdown .ai-suggest-card .row-editor {
-  flex: 1 1 auto;
-  min-height: 0;  /* CRITICAL: lets the textarea become the scroller */
-  display: flex;
-}
-
- 
-
-
-/* Footer never gets pushed off-screen */
-#ai-suggestions-dropdown .ai-suggest-card .modal-actions {
-  flex: 0 0 auto;
-  position: relative; /* ensure it sits above the scrolling content */
-  z-index: 1;
-}
-
-
-/* The editor row is the ONLY flexible one */
-#ai-suggestions-dropdown .ai-suggest-card .row-editor {
-  flex: 1 1 auto;
-  min-height: 0;       /* CRITICAL so the textarea can shrink and scroll */
-  display: flex;
-}
-
-/* The textarea fills the editor row and scrolls inside */
-#ai-suggestions-dropdown .ai-suggest-card #ai-final {
-  flex: 1 1 auto;
-  width: 100%;
-  min-height: 0;       /* CRITICAL for flex children */
-  height: 100%;        /* fill the row */
-  box-sizing: border-box;
-  overflow: auto;      /* show inner scrollbar */
-  resize: none;        /* optional */
-
-    background: var(--color-folder);
-    
- 
-
-}
-
-/* Ensure buttons *push* the editor; don't overlay */
-#ai-suggestions-dropdown .ai-suggest-card .modal-actions {
-  position: static;    /* remove any relative/absolute you added earlier */
-  /* no z-index needed when layout is correct */
-}
-
- 
-
-
-/* The card is a full-height column */
-#ai-suggestions-dropdown .ai-suggest-card {
-  display: flex;
-  flex-direction: column;
-  height: 100%;
-  overflow: hidden;    /* keep children from bleeding out */
-  gap: 8px;            /* optional: tidy spacing */
-}
-
-/* All the "non-editor" rows are fixed height (don't grow) */
-#ai-suggestions-dropdown .ai-suggest-card .modal-header,
-#ai-suggestions-dropdown .ai-suggest-card .row-options,
-#ai-suggestions-dropdown .ai-suggest-card .row-engine,
-#ai-suggestions-dropdown .ai-suggest-card .row-instructions,
-#ai-suggestions-dropdown .ai-suggest-card .modal-actions {
-  flex: 0 0 auto;
-}
-
-/* OUTER: the anchored dropdown should be tall and not scroll itself */
-#ai-suggestions-dropdown.dropdown-panel {
-  height: min(85vh, calc(100vh - var(--breadcrumb-top) - 12px));
-  /*above final value controls distance from bottom of screen... not top position */
-  max-height: none;
-  overflow: hidden; /* the middle area (editor) will scroll instead */
-}
-/* above has effect on distance from bottom of screen */
-
-
-/* CARD: column flex, full height */
-#ai-suggestions-dropdown .ai-suggest-card {
-  display: flex;
-  flex-direction: column;
-  height: 100%;
-  overflow: hidden; /* ensures children don't bleed under the footer */
-  gap: 8px;         /* optional spacing */
-}
-
-/* FIXED-HEIGHT ROWS (do not grow) */
-#ai-suggestions-dropdown .ai-suggest-card .modal-header,
-#ai-suggestions-dropdown .ai-suggest-card .row-options,
-#ai-suggestions-dropdown .ai-suggest-card .row-engine,
-#ai-suggestions-dropdown .ai-suggest-card .row-instructions,
- /* FOOTER participates in layout; never overlays the textarea */
-#ai-suggestions-dropdown .ai-suggest-card .modal-actions {
-  position: static !important;
-  z-index: auto !important;
-}
-
-
-/* EDITOR ROW is the ONLY flexible row */
-#ai-suggestions-dropdown .ai-suggest-card .row-editor {
-  flex: 1 1 auto;
-  min-height: 0;  /* CRITICAL so the textarea can shrink and scroll */
-  display: flex;
- 
-}
-
-/* TEXTAREA fills the editor row AND is the scroller */
-#ai-suggestions-dropdown .ai-suggest-card #ai-final {
-  flex: 1 1 auto;
-  width: 100%;
-  min-height: 0;       /* CRITICAL in flex children */
-  height: 100% !important;   /* fill the row, beat earlier height:auto rules */
-  max-height: none !important;
-  box-sizing: border-box;
-  overflow: auto !important;  /* inner scrollbar always allowed here */
-  resize: none;               /* optional: keep layout stable */
-}
-
- 
-* Base look (you likely already have something like this) */
-.ai-suggest-card .btn.primary {
-  transition: filter 120ms ease, opacity 120ms ease, transform 60ms ease;
-}
-
-/* Dim + disable pointer when button is disabled */
-.ai-suggest-card .btn.primary:disabled {
- 
-  cursor: not-allowed;
-  filter: none; /* ignore hover brightening */
-    opacity: 0.5;
-  background: color-mix(in srgb, #ef4444 30%, var(--btn-primary, #16a34a));
-}
-
-/* Optional: remove hover effect when disabled */
-.ai-suggest-card .btn.primary:disabled:hover {
-  filter: none;
-  transform: none;
-}
-
-#ai-len.char-len{
-  color: var(--color-text);
-  font-size: 1rem;
-}
-
- 
-.seg-btn {
-  font-weight: 650;                 /* subtle, but noticeable */
-  opacity: 1;
-  border-color: var(--ai-ctrl-border-hover);
-  box-shadow: inset 0 0 0 1px rgba(255,255,255,0.06); /* reads nicely on dark */
-
-
-  
-}
-
-/*------FOLDER SELECT IN DISCOVER DROPDOWN-------*/
-/* Row layout: segmented + folder select on one line, wrap on smaller widths */
-
-.ai-folder{
-  background-color: var(--background-color);
-  color: var(--color-text);
-  
-  
-}
-
-.modal-row.row-options .row-options-inner {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  justify-content: space-between;
-  flex-wrap: wrap;
-
-
-}
-
-/* Keep segmented as a cohesive group */
-.modal-row.row-options .segmented {
-  flex: 1 1 auto;
-  min-width: 240px;
-
-}
-
-/* Folder picker: right side, but allowed to wrap under */
-.modal-row.row-options .folder-picker {
-  flex: 0 0 auto;
-  min-width: 220px; /* tweak to taste */
-  max-width: 420px;
-}
-
-/* Make the select feel like the segmented container */
-.modal-row.row-options .folder-picker select {
-  width: 100%;
-  height: 36px;                 /* match your seg btn height */
-  padding: 0 38px 0 12px;        /* room for arrow */
-  border-radius: 12px;           /* match your modal “soft” corners */
-  border: 1px solid rgba(0,0,0,0.18);
-  background: rgba(255,255,255,0.92);
-  background: inherit;
-  color: inherit;
-  font: inherit;
-  outline: none;
-
-  /* subtle depth like a pill control */
-  box-shadow: 0 1px 0 rgba(0,0,0,0.04);
-  -webkit-appearance: none;
-  appearance: none;
-
-  /* custom arrow */
-  background-image:
-    linear-gradient(45deg, transparent 50%, currentColor 50%),
-    linear-gradient(135deg, currentColor 50%, transparent 50%),
-    linear-gradient(to right, transparent, transparent);
-  background-position:
-    calc(100% - 18px) 50%,
-    calc(100% - 12px) 50%,
-    100% 0;
-  background-size: 6px 6px, 6px 6px, 2.5em 2.5em;
-  background-repeat: no-repeat;
-  opacity: 0.98;
-}
-
-.modal-row.row-options .folder-picker select:hover {
-  border-color: rgba(0,0,0,0.28);
-}
-
-.modal-row.row-options .folder-picker select:focus {
-  border-color: rgba(0,0,0,0.45);
-  box-shadow: 0 0 0 3px rgba(0,0,0,0.08);
-}
-
-/* Disabled state */
-.modal-row.row-options .folder-picker select:disabled {
-  opacity: 0.6;
-  cursor: not-allowed;
-}
-
-/* If you want the folder select to visually "match" the segmented container even more,
-   give the segmented wrapper the same radius/border and let buttons blend inside. */
-.modal-row.row-options .segmented {
-  border-radius: 12px;
-  border: 1px solid rgba(0,0,0,0.18);
-  overflow: hidden;
-  background: rgba(255,255,255,0.92);
-}
-
-/* Make the buttons match the height (if not already) */
-.modal-row.row-options .segmented .seg-btn {
-  height: 36px;
-  padding: 0 12px;  
-}
 
 
 /*end FOLDER SELECT IN DISCOVER DROPDOWN----------------*/
@@ -5019,7 +4107,6 @@ background-color: var(--background-color-alt);
     
 .about-section, .privacy-section { font-size: 1.35em;  color:var(--color-text); padding-bottom: 0.0em; }
     
-
 
 
 .options-page {
@@ -5139,8 +4226,6 @@ background-color: var(--background-color-alt);
 }
 
 
-
-
 /* 3) Fixed-width, right-aligned time box with small gap from badge */
 .time-box {
   display: inline-flex;
@@ -5219,7 +4304,6 @@ background-color: var(--background-color-alt);
 .top-slot.right { justify-self: end; }
 
 
-
 /* Pro chips row (middle) */
 /* Make every chip inside the pro-tools row behave the same */
 #pro-tools > * {
@@ -5255,7 +4339,6 @@ background-color: var(--background-color-alt);
 }
 
 
-
 #upgrade-banner {
   display: inline-flex;
   align-items: center;
@@ -5275,8 +4358,6 @@ background-color: var(--background-color-alt);
   max-width: 160px;                /* tweak search chip width */
   width: 18rem;                 /*   a nice default */
 }
-
-
 
 
 /* Upgrade banner (middle) — visible when not pro */
@@ -5552,56 +4633,6 @@ body.is-trial #trial-banner { display:block; }
 .engine-item:hover { background: var(--color-hover, rgba(0,0,0,.06)); }
 
 
-
-/*adjust vertical start location during trial and non-pro operation */
- /*  body.is-trial { --trial-banner-h: -35px; }  tweak value */
-
-/* for ai assist */
-.ai-instructions {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex-wrap: wrap;
-  gap: 6px;
-  margin: 10px 0 14px;
-  font-size: 0.95rem;
-  text-align: center;
- 
-}
-/* for ai assist */
-.ai-step {
-  background: var(--color-card-alt, #f0f7ff);
-  color: var(--color-text, #111);
-  border: 1px solid var(--color-border, #ccc);
-  border-radius: 10px;
-  padding: 6px 10px;
-  flex: 0 0 auto;
-  white-space: wrap;
-  box-shadow: 0 1px 3px rgba(0,0,0,.08);
-   width: 180px;
-
-  background-color: var(--color-folder);
- 
-
-}
-/* for ai assist */
-.ai-arrow {
-  font-size: 1.2rem;
-  color: var(--color-text-light, #666);
-  user-select: none;
-}
-
-/* for ai assist */
-.folder-chip {
-  display: inline-block;
-  max-width: 32ch;           /* truncate long names */
-  overflow: hidden;
-  text-overflow: ellipsis;
-  vertical-align: bottom;
-  font-weight: 600;
-}
-
-
 /*Add bookmark modal */
 #bm-save {
   background: rgb(0, 148, 57);
@@ -5615,7 +4646,6 @@ body.is-trial #trial-banner { display:block; }
 #bm-save:hover { 
   background: #007139; 
 }
-
 
 
   /* clear button for four search bars */
@@ -5651,8 +4681,6 @@ body.is-trial #trial-banner { display:block; }
 .tab-main {
     cursor: pointer;
 }
-
-
 
 
 /*/////////////////////////////////////// */
@@ -5733,9 +4761,6 @@ body.is-trial #trial-banner { display:block; }
  
    top: 55%;
 }
-
-
-
 
 
 /* Make containers positioning contexts */
@@ -6087,9 +5112,6 @@ body.dark .keycap {
 }
 
 
-
-
-
 /* hover highlight only on the clickable area */
 #tab-switcher-dropdown .tab-main:hover,
 #tab-switcher-dropdown .tab-main:focus {
@@ -6168,7 +5190,6 @@ body.dark .keycap {
 #tab-switcher-dropdown .tab-search-result.selected .tab-main:focus {
   background: var(--tab-row-selected, rgba(0, 60, 119, 0.12));
 }
-
 
 
 /* === Tabs dropdown: final row hover/selection behavior === */
@@ -6495,7 +5516,6 @@ body.dark .keycap {
 }
 
 
-
 /* multidrag css multi drag*/
 /* multi drag ghost container */
 .drag-ghost-multi {
@@ -6744,234 +5764,6 @@ body.dark .keycap {
 
 .bm-create-cancel:hover{
   background: orange;
-}
-
-
-/*-----AI Discover ----*/
-
-/* Row layout: segmented left, folder select right, wraps nicely */
-/* Row: keep items next to each other, no huge gap */
-.ai-suggest-card .modal-row.row-options .row-options-inner{
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  justify-content: center;
-  flex-wrap: wrap;
-}
-
-
-/* Segmented should hug its contents, not stretch */
-.ai-suggest-card .modal-row.row-options .segmented{
-  display: inline-flex;
-  flex: 0 0 auto;     /* <-- key: don't grow */
-  width: auto;        /* <-- key */
-}
-/* Buttons inside segmented */
-.ai-suggest-card .modal-row.row-options .seg-btn{
-  border: 0;
-  padding: 0 12px;
-  height: 36px;
-  background: transparent;
-  color: var(--ai-ctrl-text);
-  font: inherit;
-  line-height: 1;
-  white-space: nowrap;
-  cursor: pointer;
-}
-
-/*seg-btn not active  NOT ACTIVE */
-.ai-suggest-card .modal-row.row-options .seg-btn + .seg-btn{
-  border-left: 1px solid var(--ai-ctrl-border);
-  
-      background: var(--color-folder);
-   
-
-}
-
-.ai-suggest-card .modal-row.row-options .seg-btn:hover{
-  background: var(--ai-ctrl-bg-hover);
-}
-
-.ai-suggest-card .modal-row.row-options .seg-btn.active{
-  background: var(--ai-ctrl-bg-active);
-  
-
-}
-
-/* Folder picker sizing/placement */
-.ai-suggest-card .modal-row.row-options .folder-picker{
-  flex: 0 0 auto;
-  min-width: 220px;
-  max-width: 420px;
-}
-
-/* "Select a Folder" hint between segmented and folder picker */
-.ai-suggest-card .modal-row.row-options .instruction-holder {
-  flex: 0 0 auto;
-  white-space: nowrap;
-  font-size: 0.8rem;
-  font-weight: 500;
-  color: var(--ai-ctrl-text);
-  opacity: 0.6;
-  padding: 0 2px;
-  user-select: none;
-}
-
-/* Select matches segmented “pill” */
-.ai-suggest-card .modal-row.row-options .folder-picker select{
-  width: 100%;
-  height: 36px;
-  padding: 0 38px 0 12px;
-
-  border-radius: 12px;
-  border: 1px solid var(--ai-ctrl-border);
-  background: var(--ai-ctrl-bg);
-  color: var(--ai-ctrl-text);
-  font: inherit;
-  outline: none;
-  box-shadow: var(--ai-ctrl-shadow);
-
-  -webkit-appearance: none;
-  appearance: none;
-
-  /* arrow */
-  background-image:
-    linear-gradient(45deg, transparent 50%, currentColor 50%),
-    linear-gradient(135deg, currentColor 50%, transparent 50%),
-    linear-gradient(to right, transparent, transparent);
-  background-position:
-    calc(100% - 18px) 50%,
-    calc(100% - 12px) 50%,
-    100% 0;
-  background-size: 6px 6px, 6px 6px, 2.5em 2.5em;
-  background-repeat: no-repeat;
-
-      background-color: var(--color-folder);
-  
-}
-
-/* Hover/focus */
-.ai-suggest-card .modal-row.row-options .folder-picker select:hover{
-  border-color: var(--ai-ctrl-border-hover);
-}
-.ai-suggest-card .modal-row.row-options .folder-picker select:focus{
-  border-color: var(--ai-ctrl-border-hover);
-  box-shadow: var(--ai-ctrl-focus);
-}
-
-/* Make dropdown options readable in dark mode (Windows Chrome can otherwise go weird) */
-.ai-suggest-card .modal-row.row-options .folder-picker select option{
-  background: var(--ai-ctrl-bg);
-  color: var(--ai-ctrl-text);
-
-  
-
-}
-
-/* Disabled */
-.ai-suggest-card .modal-row.row-options .folder-picker select:disabled{
-  opacity: 0.65;
-  cursor: not-allowed;
-}
-
-
-/* Fullscreen host that dims the app */
-.ai-modal-host.is-open{
-  position: fixed;
-  inset: 0;
-  z-index: 15000;
-  display: grid;
-  place-items: center;
-  padding: 16px;
-
-  /* Scrim */
-  background: rgba(0,0,0,0.28);
-}
-
-
-
-
-/* If you want: blur behind the modal (works in most Chromium) */
-:root[data-theme="dark"] .ai-modal-host.is-open{
-  background: rgba(0,0,0,0.45);
-  backdrop-filter: blur(6px);
-}
-
-/* The modal card now has elevation */
-.ai-modal-host.is-open .ai-suggest-card{
-  border: 1px solid rgba(0,0,0,0.25);
-  box-shadow:
-    0 18px 60px rgba(0,0,0,0.35),
-    0 2px 10px rgba(0,0,0,0.20);
-  border-radius: 14px;
-
-  /* Give it a “surface” different from the app background */
-  background: var(--ai-card-bg, rgba(255,255,255,0.92));
-}
-:root[data-theme="dark"] .ai-modal-host.is-open .ai-suggest-card{
-  background: var(--ai-card-bg, rgba(20,20,20,0.96));
-  border-color: rgba(255,255,255,0.12);
-}
-
-
-/* AI Discovery textarea (single source of truth) */
-#ai-suggestions-dropdown #ai-final{
-  flex: 1 1 auto;
-  min-height: 0;
-  width: 100%;
-  height: 100%;
-  box-sizing: border-box;
-
-  padding: 8px;
-  border: 1px solid var(--color-border, #e0e0e0);
-  border-radius: 6px;
-
-  background: var(--color-card);
-  color: inherit;
-  line-height: 1.35;
-  font-size: 1rem;
-
-  overflow: auto;     /* inner scrollbar */
-  resize: none;       /* keep layout stable */
-}
-
-#ai-suggestions-dropdown .row-editor{
-  flex: 1 1 auto;
-  min-height: 0;
-  display: flex;
-}
-
-
-/* AI Discovery: make textarea the ONLY scroller */
-#ai-suggestions-dropdown{
-  overflow: hidden;     /* panel never scrolls */
-}
-
-#ai-suggestions-dropdown .ai-suggest-card{
-  display: flex;
-  flex-direction: column;
-  height: 100%;
-  overflow: hidden;     /* prevent outer scroll */
-}
-
-#ai-suggestions-dropdown .row-editor{
-  flex: 1 1 auto;
-  min-height: 0;        /* critical */
-  display: flex;
-}
-
-#ai-suggestions-dropdown #ai-final{
-  flex: 1 1 auto;
-  min-height: 0;
-  width: 100%;
-  height: 100%;
-  overflow: auto;       /* textarea scrolls */
-  resize: none;
-}
-
-
-#ai-suggestions-dropdown{
-  overflow: hidden;
 }
 
 
