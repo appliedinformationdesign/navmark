@@ -41,6 +41,8 @@
 .ch-close:hover { background: rgba(127, 127, 127, .18); }
 
 .ch-controls { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; min-height: 34px; }
+.ch-spacer { flex: 1 1 auto; }
+.ch-recstate { font-size: var(--fs-xs, 13px); font-weight: 600; color: var(--ch-accent, #1976d2); }
 .ch-clear { border: none; background: none; color: #1976d2; font: inherit; font-size: var(--fs-xs, 13px); cursor: pointer; padding: 0; }
 .ch-clear:hover { text-decoration: underline; }
 
