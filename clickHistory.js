@@ -20,6 +20,12 @@ import {
      PER_MONTH_MIN_DAYS,
 } from './utils/usageStats.js';
 
+// Shows a notice in the Navmark dialog when it is on the page (new tab), else the browser's alert (full Settings page).
+function showNotice(text) {
+     if (typeof window.navmarkAlert === 'function') return window.navmarkAlert({ title: 'Navmark', messageText: String(text) });
+     window.alert(text);
+}
+
 const PANEL_ID = 'click-history-dropdown';
 
 // Sortable columns. Pick a column by clicking its name; pick the direction with
@@ -433,7 +439,7 @@ export async function openClickHistory() {
           selected.clear();
           failed.forEach((id) => selected.add(id));
           render();
-          if (failed.length) alert(`${failed.length} bookmark(s) could not be deleted and are still selected.`);
+          if (failed.length) showNotice(`${failed.length} bookmark(s) could not be deleted and are still selected.`);
      });
 
      panel.querySelector('.ch-close').addEventListener('click', closeClickHistory);

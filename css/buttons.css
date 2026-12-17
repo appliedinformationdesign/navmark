@@ -251,3 +251,33 @@
 .bm-hovercard__dismiss:active {
   box-shadow: var(--nm-raised-pressed);
 }
+
+/* Bookmark Manager: a button that can't act yet (nothing selected, no folder
+   picked) is faded and greyed, with no raised shadow; it comes back to full
+   color once it can act. */
+#bookmark-modal .bm-btn:disabled,
+#bookmark-modal .bm-btn:disabled:hover {
+  opacity: 0.45;
+  filter: grayscale(0.6);
+  box-shadow: none;
+  cursor: not-allowed;
+  transform: none;
+}
+
+/* Navmark notices (navmarkAlert / nmNotice, which replaced the browser's
+   alert boxes): a calm thin frame and a blue OK instead of the red
+   confirm-to-delete look. */
+#nm-confirm-modal.notice .modal-card {
+  border: 2px solid var(--color-border, #ccc);
+}
+#nm-confirm-modal.notice .modal-actions {
+  justify-content: flex-end;
+}
+#nm-confirm-modal.notice #nm-confirm-ok,
+#nm-confirm-modal.notice #nm-confirm-ok:hover {
+  background-color: #2563eb;
+  min-width: 72px;
+}
+#nm-confirm-modal.notice #nm-confirm-ok:hover {
+  background-color: #1d4ed8;
+}

@@ -391,3 +391,24 @@
 @media (prefers-reduced-motion: reduce) {
   #add-folder-modal.af-open .af-dialog { animation: none; }
 }
+
+
+/* ══ BOOKMARK MANAGER layout (.bm-manage, renderManageHtml in index.js) ══
+ * Every row the same distance apart: buttons drop their own bottom margin
+ * and the body's 10px gap does the spacing. Move row = button on the left,
+ * folder list on the right, read as one sentence. My Bookmark Use centered
+ * over the usage line it explains. */
+.bm-manage { gap: 12px; }
+.bm-manage .bm-btn,
+.bm-manage #bookmark-save,
+.bm-manage #modal-export-folder { margin: 0; }
+.bm-manage .bm-field { margin-bottom: 0; }
+.bm-manage .bm-row-two { gap: 12px 10px; }
+.bm-manage .bm-move-row .bm-select {
+  height: auto;          /* same height as the Move button beside it */
+  min-height: 34px;
+}
+.bm-manage .bm-usage-field { margin-top: 4px; }
+.bm-manage .bm-usage-head { justify-content: center; }
+.bm-manage .bm-usage-field .nm-usage,
+.bm-manage .bm-usage-off { text-align: center; }

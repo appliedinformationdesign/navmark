@@ -28,6 +28,12 @@ import {
      isHiddenRootFolder,
 } from './utils/bookmarkRoots.js';
 
+// Shows a notice in the Navmark dialog when it is on the page (new tab), else the browser's alert (full Settings page).
+function showNotice(text) {
+     if (typeof window.navmarkAlert === 'function') return window.navmarkAlert({ title: 'Navmark', messageText: String(text) });
+     window.alert(text);
+}
+
 // ---------- keys and limits ----------
 const KEY_HIDE_CLOCK = 'hideClock';
 const KEY_HIDE_FOLDER_DOTS = 'hideFolderDots';
@@ -327,7 +333,7 @@ function setupBackgroundImage(root) {
           if (!file) return;
 
           if (file.size > MAX_BG_IMAGE_BYTES) {
-               alert(
+               showNotice(
                     `This image is too large (${Math.round(file.size / 1024)} KB).\n` +
                          `Please choose a background image under ${maxKb} KB.`
                );
@@ -342,7 +348,7 @@ function setupBackgroundImage(root) {
                } catch (err) {
                     console.error('Failed to store background image in localStorage:', err);
                     localStorage.removeItem('backgroundImage');
-                    alert(
+                    showNotice(
                          'This image is too large to save for future sessions.\n' +
                               `Please choose a smaller file (under ${maxKb} KB).`
                     );

@@ -1173,12 +1173,12 @@ async function openBookmarkUrl(u, bookmarkId) {
      if (isRestrictedInternalUrl(u)) {
           try {
                await navigator.clipboard.writeText(u);
-               alert(
+               nmNotice(
                     "This is a browser-internal page and can't be opened from here.\n" +
                          "The URL has been copied\u2014paste it in the address bar or open it from Chrome's native bookmarks."
                );
           } catch {
-               alert(
+               nmNotice(
                     "This is a browser-internal page and can't be opened from here.\n" +
                          'Please paste this into the address bar:\n' +
                          u
@@ -3505,7 +3505,7 @@ async function handleBookmarkDropOnFolder(bookmarkId, targetFolderId) {
 // refusing a move into itself or its own subfolders, then redraw the current folder.
 async function changeFolderLocation(draggedFolderId, targetFolderId) {
      if (await isSameOrInsideFolder(targetFolderId, draggedFolderId)) {
-          alert('❌ Cannot move a folder into one of its subfolders.');
+          nmNotice('Cannot move a folder into one of its subfolders.');
           return;
      }
 
@@ -4545,7 +4545,7 @@ async function saveBookmarkFromModal() {
      const title = ui.titleInput.value.trim();
      let url = ui.urlInput.value.trim();
      if (!title || !url) {
-          alert('Please enter both a title and a URL.');
+          nmNotice('Please enter both a title and a URL.');
           return;
      }
      if (!/^https?:\/\//i.test(url)) {
@@ -4554,7 +4554,7 @@ async function saveBookmarkFromModal() {
      try {
           new URL(url);
      } catch (e) {
-          alert('Please enter a valid URL (e.g., https://example.com)');
+          nmNotice('Please enter a valid URL (e.g., https://example.com)');
           return;
      }
 
@@ -4580,7 +4580,7 @@ async function createNewFolderAndRefreshModal() {
 
      const title = inputEl.value.trim();
      if (!title) {
-          alert('Please enter a folder name.');
+          nmNotice('Please enter a folder name.');
           return false;
      }
 
@@ -4591,7 +4591,7 @@ async function createNewFolderAndRefreshModal() {
           (f) => (f.title || '').trim().toLowerCase() === tKey
      );
      if (duplicate) {
-          alert('A folder with this name already exists.');
+          nmNotice('A folder with this name already exists.');
           return false;
      }
 
@@ -4604,7 +4604,7 @@ async function createNewFolderAndRefreshModal() {
           });
      } catch (err) {
           console.error('create folder failed:', err);
-          alert('Could not create folder.');
+          nmNotice('Could not create folder.');
           return false;
      }
 
@@ -4765,6 +4765,8 @@ function getAllowInsecureCheckbox(modal) {
 
 // wire wiring "Bookmark Manager" - Manage-mode wiring
 // attaches all event handlers for editing/moving/exporting an existing bookmark guarded so listeners are only added once per modal instance.
+// Wires the Bookmark Manager pop-up for one bookmark: export, move row, action buttons,
+// greyed-out "Selected" buttons, and the My Bookmark Use button.
 async function wireManageMode(modal, b) {
      if (modal.__manageWired) return;
      modal.__manageWired = true;
@@ -4775,6 +4777,7 @@ async function wireManageMode(modal, b) {
 
      await wireMoveControls({ modal, bookmark: b });
      attachModalActions(modal, b);
+     await updateSelectedActionButtons(modal);
 
      // "My Bookmark Use": close this manager and open the all-bookmarks usage pop-up.
      modal.querySelector('#bookmark-click-history')?.addEventListener('click', async () => {
@@ -4782,6 +4785,27 @@ async function wireManageMode(modal, b) {
           updateDropdownAnchorVars?.();
           await openClickHistory();
      });
+}
+
+// Greys out Open All Selected / Delete All Selected in the Bookmark Manager when no
+// bookmark in the current folder is selected, and shows the count when some are.
+async function updateSelectedActionButtons(modal) {
+     const { markedBookmarks } = await chrome.storage.local.get(['markedBookmarks']);
+     const marked = markedBookmarks || {};
+     const n = (currentFolder?.bookmarks || []).filter((bm) => marked[bm.id]).length;
+     const openBtn = modal.querySelector('#modal-open-all-marked');
+     const delBtn = modal.querySelector('#modal-delete-all-marked');
+     const hint = 'Select bookmarks first: Ctrl/Cmd-click them in the grid';
+     if (openBtn) {
+          openBtn.disabled = n === 0;
+          openBtn.textContent = n ? `Open ${n} Selected` : 'Open All Selected';
+          openBtn.title = n ? '' : hint;
+     }
+     if (delBtn) {
+          delBtn.disabled = n === 0;
+          delBtn.textContent = n ? `Delete ${n} Selected` : 'Delete All Selected';
+          delBtn.title = n ? '' : hint;
+     }
 }
 
 // wire wiring "Create New Bookmark" - Create wiring
@@ -4861,7 +4885,7 @@ async function wireCreateMode(modal, { title = '', url = '', suggestedFolderId }
                closeBookmarkManagerModalFor(modal);
           } catch (err) {
                console.error('[create bookmark] failed', err);
-               alert('Could not create bookmark.');
+               nmNotice('Could not create bookmark.');
           }
      });
 
@@ -4875,7 +4899,7 @@ async function wireCreateMode(modal, { title = '', url = '', suggestedFolderId }
 // Builds the Bookmark Manager (manage pop-up) body for one bookmark, ending with its open counts.
 function renderManageHtml(b) {
      return `
-  <div class="bookmark-modal-body">
+  <div class="bookmark-modal-body bm-manage">
     <div class="bm-field">
       <div class="tab-to-bookmark-modal-title">Bookmark Manager</div>
     </div>
@@ -4908,24 +4932,17 @@ function renderManageHtml(b) {
       Export All Bookmarks in This Folder (to plain text)
     </button>
 
-    <div class="bm-field">
-      <div id="move-label" class="bm-label">Move this bookmark to...</div>
-
-      <div class="bm-row-two">
-
-        <select id="bookmark-move-combined" class="bm-select">
-          <option value="">Select folder...</option>
-        </select>
-
-        <button id="bookmark-move-btn" class="bm-btn bm-btn-primary">
-          Move Selected Bookmark
-        </button>
-      </div>
+    <div class="bm-row-two bm-move-row">
+      <button id="bookmark-move-btn" class="bm-btn bm-btn-primary">
+        Move This Bookmark to…
+      </button>
+      <select id="bookmark-move-combined" class="bm-select" aria-label="Destination folder">
+        <option value="">Select folder...</option>
+      </select>
     </div>
 
     <div class="bm-field bm-usage-field">
       <div class="bm-usage-head">
-        <div class="bm-label">Your use of this bookmark</div>
         <button type="button" id="bookmark-click-history" class="nm-btn" title="See every bookmark's use, sorted">My Bookmark Use</button>
       </div>
       ${usageStripFor(b) || (usageOff ? '<div class="bm-usage-off">Bookmark use is off. Turn it on in Settings or My Bookmark Use.</div>' : '')}
@@ -5193,12 +5210,13 @@ function looksLikeUnbracketedIPv6Url(raw) {
      return host.includes('::') || colons >= 2;
 }
 
+// Wires the Bookmark Manager's move row: the button reads as a sentence that the
+// folder list finishes ("Move N Selected Bookmarks to… [folder]"); it stays greyed out until a folder is picked.
 async function wireMoveControls({ modal, bookmark }) {
-     const moveLabel = modal.querySelector('#move-label');
      const moveSelect = modal.querySelector('#bookmark-move-combined');
      const moveBtn = modal.querySelector('#bookmark-move-btn');
 
-     if (!moveSelect || !moveBtn || !moveLabel || !bookmark?.id) return;
+     if (!moveSelect || !moveBtn || !bookmark?.id) return;
 
      // Prevent double-wiring if this function is ever called twice for the same modal
      if (modal.__moveControlsWired) return;
@@ -5215,6 +5233,7 @@ async function wireMoveControls({ modal, bookmark }) {
      moveSelect?.focus?.(); //autofocus folder dropdown on open...
 
      moveBtn.disabled = true;
+     moveBtn.title = 'Pick a destination folder first';
 
      // Current folder id (don't allow moving into the same folder)
      const curFolderId = String(
@@ -5225,8 +5244,10 @@ async function wireMoveControls({ modal, bookmark }) {
 
      const isValidFolder = (id) => !!id && String(id) !== curFolderId;
 
+     // Purpose: enable Move only once a destination folder (other than this one) is picked.
      const updateMoveEnabled = () => {
           moveBtn.disabled = !isValidFolder(moveSelect.value);
+          moveBtn.title = moveBtn.disabled ? 'Pick a destination folder first' : '';
      };
 
      // Compute single vs multi move once, then wire the click
@@ -5240,12 +5261,10 @@ async function wireMoveControls({ modal, bookmark }) {
 
           if (useMarked) {
                const n = validMarkedIds.length;
-               moveLabel.textContent = `Move ${n} selected bookmark${n > 1 ? 's' : ''} to…`;
-               moveBtn.textContent = `Move ${n} Selected`;
+               moveBtn.textContent = `Move ${n} Selected Bookmark${n > 1 ? 's' : ''} to…`;
                moveBtn.dataset._ids = JSON.stringify(validMarkedIds);
           } else {
-               moveLabel.textContent = 'Move this bookmark to…';
-               moveBtn.textContent = 'Move Selected Bookmark';
+               moveBtn.textContent = 'Move This Bookmark to…';
                moveBtn.dataset._ids = JSON.stringify([bookmark.id]);
           }
 
@@ -5321,7 +5340,7 @@ async function doMoveBookmarks(ids, targetFolderId, { modal } = {}) {
           if (modal) closeBookmarkManagerModalFor(modal);
      } catch (err) {
           console.error('Move failed:', err);
-          alert('Could not move bookmark(s).');
+          nmNotice('Could not move bookmark(s).');
      }
 }
 
@@ -5556,7 +5575,7 @@ async function openAllSelectedBookmarks() {
      const markedInFolder = currentFolder.bookmarks.filter((b) => markedIds.includes(b.id));
 
      if (markedInFolder.length === 0) {
-          alert('No marked bookmarks in this folder to open.');
+          nmNotice('No marked bookmarks in this folder to open.');
           return;
      }
 
@@ -5578,7 +5597,7 @@ async function deleteAllMarkedBookmarksInCurrentFolder() {
      const markedInFolder = currentFolder.bookmarks.filter((b) => markedIds.includes(b.id));
 
      if (markedInFolder.length === 0) {
-          alert('No marked bookmarks in this folder to delete.');
+          nmNotice('No marked bookmarks in this folder to delete.');
           return;
      }
 
@@ -5615,7 +5634,7 @@ function exportAllBookmarksInCurrentFolder() {
           !Array.isArray(currentFolder.bookmarks) ||
           currentFolder.bookmarks.length === 0
      ) {
-          alert('No bookmarks in this folder to export.');
+          nmNotice('No bookmarks in this folder to export.');
           return;
      }
 
@@ -5965,20 +5984,22 @@ function attachModalEventHandlers(ui) {
                return;
           }
 
-          if (confirm('Are you sure you want to delete this bookmark?')) {
+          navmarkConfirm({ title: 'Delete Bookmark', messageText: 'Delete this bookmark?', okText: 'Yes, Delete', cancelText: 'No, Cancel', okDanger: true }).then((ok) => {
+          if (ok) {
                chrome.bookmarks.remove(pendingBookmarkId, () => {
                     
 
                     ui.confirmModal.style.display = 'none';
                });
           }
+          });
      });
 
      //copy URL
      // ✅ COPY URL BUTTON
      ui.copyUrlButton.addEventListener('click', () => {
           if (!pendingBookmarkUrl) {
-               alert('No URL to copy.');
+               nmNotice('No URL to copy.');
                return;
           }
 
@@ -5987,11 +6008,11 @@ function attachModalEventHandlers(ui) {
                .then(() => {
                     log('URL copied to clipboard:', pendingBookmarkUrl);
                     // Optional: UI feedback
-                    alert('✅ URL copied to clipboard!');
+                    nmNotice('URL copied to clipboard!');
                })
                .catch((err) => {
                     console.error('Failed to copy:', err);
-                    alert('❌ Failed to copy URL.');
+                    nmNotice('Failed to copy URL.');
                });
      });
 
@@ -10962,10 +10983,17 @@ function ensureLegacyConfirmModalStubs() {
 //------------------------------------------------------
 //-- General alart modal
 //------------------------------------------------------
-async function navmarkAlert({ title = 'Notice', message = '', okText = 'OK' } = {}) {
+// Plain-text notice in the Navmark dialog (replaces the browser's own alert box).
+function nmNotice(text, title = 'Navmark') {
+     return navmarkAlert({ title, messageText: String(text) });
+}
+
+// Shows the Navmark dialog with only an OK button.
+async function navmarkAlert({ title = 'Notice', message = '', messageText = '', okText = 'OK' } = {}) {
      return navmarkConfirm({
           title,
           message,
+          messageText,
           okText,
           cancelText: '', //  hide cancel when empty
           okDanger: false,
@@ -11009,6 +11037,7 @@ export function navmarkConfirm({
      if (messageHtml) msgEl.innerHTML = messageHtml;
      else if (message) msgEl.innerHTML = message;
      else msgEl.textContent = messageText;
+     msgEl.style.whiteSpace = !messageHtml && !message && messageText ? 'pre-line' : ''; // keep line breaks in plain text
 
      // optional "cannot be undone"
      const existing = msgEl.querySelector('.nm-undo-note');
@@ -11027,6 +11056,7 @@ export function navmarkConfirm({
      cancelBtn.textContent = cancelText;
 
      modal.classList.toggle('danger', !!okDanger);
+     modal.classList.toggle('notice', !!hideCancel); // plain notice: calm frame, blue OK (no red alarm look)
 
      // ✅ alert mode
      cancelBtn.style.display = hideCancel ? 'none' : '';
