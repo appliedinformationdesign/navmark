@@ -16,6 +16,13 @@ import {
 } from './utils/usageStats.js';
 import { applyThemeSetting, followSystemTheme } from './utils/theme.js';
 import {
+     ENGINE_STORAGE_KEY,
+     availableEngines,
+     getEngine,
+     loadEngineKey,
+     runWebSearch,
+} from './utils/searchEngines.js';
+import {
      findBookmarksBarId,
      pickBookmarksBar,
      rememberRootFolders,
@@ -751,7 +758,6 @@ const DEFAULT_ENGINES = [
      { key: 'google', label: 'Google', url: 'https://www.google.com/search?q={q}' },
      { key: 'bing', label: 'Bing', url: 'https://www.bing.com/search?q={q}' },
      { key: 'ddg', label: 'DuckDuckGo', url: 'https://duckduckgo.com/?q={q}' },
-     { key: 'yahoo', label: 'Yahoo', url: 'https://search.yahoo.com/search?p={q}' },
      { key: 'brave', label: 'Brave', url: 'https://search.brave.com/search?q={q}' },
 ];
 
@@ -9265,6 +9271,8 @@ chrome.storage.onChanged.addListener((changes, area) => {
 // ---------------------------------------------------------------------
 // all in one search engine function, with some dependencies
 
+// Wires the top-bar web search: engine menu, saved engine and last query, Enter to search.
+// The engine list itself lives in utils/searchEngines.js.
 async function initSearchEnginesUI() {
      const btn = document.getElementById('engine-button');
      const menu = document.getElementById('engine-menu');
@@ -9273,39 +9281,30 @@ async function initSearchEnginesUI() {
 
      if (!btn || !menu || !input || !clearBtn) return;
 
-     const ENGINES = {
-          google: { name: 'Google', template: 'https://www.google.com/search?q={q}' },
-          bing: { name: 'Bing', template: 'https://www.bing.com/search?q={q}' },
-          ddg: { name: 'DuckDuckGo', template: 'https://duckduckgo.com/?q={q}' },
-          yahoo: { name: 'Yahoo', template: 'https://search.yahoo.com/search?p={q}' },
-          brave: { name: 'Brave', template: 'https://search.brave.com/search?q={q}' },
-     };
-
-     const STORAGE_KEY = 'web.selectedEngine';
+     const STORAGE_KEY = ENGINE_STORAGE_KEY;
      const QUERY_KEY = 'web.lastQuery';
 
-     let currentKey = 'google';
+     let currentKey = getEngine(null).key; // new-install default until storage is read
 
-     const buildUrl = (tmpl, q) => tmpl.replace('{q}', encodeURIComponent(q));
-     const openUrl = (url) =>
-          chrome?.tabs?.create
-               ? chrome.tabs.create({ url })
-               : window.open(url, '_blank', 'noopener,noreferrer');
-
+     // Shows the chosen engine on the button (short name for "Browser default").
      const setLabel = (key) => {
-          const meta = ENGINES[key] || ENGINES.google;
-          btn.textContent = `${meta.name} ▾`;
+          const meta = getEngine(key);
+          btn.textContent = `${meta.buttonLabel || meta.label} ▾`;
+          btn.title = meta.key === 'browser'
+               ? "Search with your browser's default search engine"
+               : 'Choose search engine';
      };
 
+     // Builds the engine list from the shared list (hides "Browser default" if unsupported).
      const renderMenu = () => {
           menu.innerHTML = '';
-          Object.entries(ENGINES).forEach(([key, meta]) => {
+          for (const meta of availableEngines()) {
                const item = document.createElement('div');
                item.className = 'engine-item';
-               item.dataset.engine = key;
-               item.textContent = meta.name;
+               item.dataset.engine = meta.key;
+               item.textContent = meta.label;
                menu.appendChild(item);
-          });
+          }
      };
 
      const openMenu = () => {
@@ -9324,19 +9323,15 @@ async function initSearchEnginesUI() {
 
      // --- Load current engine + last query ---
      try {
-          const got = await chrome.storage.local.get({
-               [STORAGE_KEY]: 'google',
-               [QUERY_KEY]: '',
-          });
-
-          currentKey = (got[STORAGE_KEY] || 'google').toLowerCase();
+          currentKey = await loadEngineKey(); // also moves old Yahoo users to DuckDuckGo
+          const got = await chrome.storage.local.get({ [QUERY_KEY]: '' });
 
           const q = got[QUERY_KEY];
           if (typeof q === 'string' && q.length > 0) {
                input.value = q; // restore only non-empty
           }
      } catch {
-          currentKey = 'google';
+          currentKey = getEngine(null).key;
      }
 
      setLabel(currentKey);
@@ -9406,8 +9401,7 @@ async function initSearchEnginesUI() {
           const q = (input.value || '').trim();
           if (!q) return;
 
-          const meta = ENGINES[currentKey] || ENGINES.google;
-          openUrl(buildUrl(meta.template, q));
+          await runWebSearch(currentKey, q);
           input.focus();
           input.select();
      });
@@ -10716,8 +10710,6 @@ async function quickBookmark(title, url) {
 
 function engineResultsUrl(engine, q) {
      switch (engine) {
-          case 'yahoo':
-               return `https://search.yahoo.com/search?p=${encodeURIComponent(q)}`;
           case 'brave':
                return `https://search.brave.com/search?q=${encodeURIComponent(q)}`;
           case 'bing':
@@ -10750,10 +10742,6 @@ const ENGINES = {
      brave: {
           label: 'Brave',
           resultsUrl: (q) => `https://search.brave.com/search?q=${encodeURIComponent(q)}`,
-     },
-     yahoo: {
-          label: 'Yahoo',
-          resultsUrl: (q) => `https://search.yahoo.com/search?p=${encodeURIComponent(q)}`,
      },
 };
 

@@ -298,6 +298,8 @@ The web search box lets users add their own search engine, alongside a short bui
 
 **Feasibility.** Small to medium: one list, a short form in Settings, and the optional permission.
 
+**Status (Dec 17, 2026).** Steps 1 and 3 built: one shared list in `utils/searchEngines.js`, order Google, DuckDuckGo, Bing, Brave, Browser default. Yahoo dropped (saved Yahoo choices move to DuckDuckGo). New installs default to DuckDuckGo; existing users keep their engine. Step 2 (user-added engines) not planned for now.
+
 ## Implementation order
 
 To be decided together. Facts that bear on it:
