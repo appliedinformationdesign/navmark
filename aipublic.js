@@ -174,11 +174,11 @@ export async function openPublicAIModal({ currentFolderId, folderTitle, mountId 
      panel.addEventListener('mousedown', (e) => e.stopPropagation());
      panel.addEventListener('click', (e) => e.stopPropagation());
 
-     // Service buttons; the ones that need an account get a small "sign-in" tag
+     // Service buttons; services that need (or may need) an account get a small tag
      const engineButtons = AI_ENGINES.map(
           (e) =>
                `<button type="button" data-engine="${e.id}" aria-pressed="false" title="${e.hint}">${e.name}` +
-               (e.needsSignIn ? '<span class="dv-tag">sign-in</span>' : '') +
+               (e.tag ? `<span class="dv-tag">${e.tag}</span>` : '') +
                `</button>`
      ).join('');
 

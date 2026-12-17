@@ -3,14 +3,15 @@
 // public "prompt in the link" URL; Navmark itself sends nothing.
 // charLimit is the longest prompt (in typed characters, before URL
 // encoding) we let through. This is the ONLY place the limits live.
-// hint is shown next to the Service buttons and as their tooltip.
+// tag is the small label on the Service button; hint is the line under
+// the buttons and the button's tooltip.
 
 export const AI_ENGINES = [
      {
           id: 'chatgpt',
           name: 'ChatGPT',
           charLimit: 4000, // Miles tested 4,000 whole, Dec 17 2026
-          needsSignIn: false,
+          tag: '',
           hint: 'Works without an account. Runs the prompt right away.',
           // Builds the ChatGPT link (current domain, user's default model).
           composeUrl(text) {
@@ -21,8 +22,8 @@ export const AI_ENGINES = [
           id: 'perplexity',
           name: 'Perplexity',
           charLimit: 4000, // Miles tested 4,000 whole, Dec 17 2026
-          needsSignIn: true, // Dec 2026: signed-out users get "Sign up and repeat your request"
-          hint: 'Sign in to Perplexity first (free account). Runs the prompt right away.',
+          tag: 'may need sign-in', // Dec 2026: sometimes answers signed-out users, sometimes asks to sign up
+          hint: 'May ask you to sign in (free account). Runs the prompt right away.',
           // Builds the Perplexity search link that runs the prompt on open.
           composeUrl(text) {
                return `https://www.perplexity.ai/search?q=${encodeURIComponent(text)}`;
@@ -32,7 +33,7 @@ export const AI_ENGINES = [
           id: 'claude',
           name: 'Claude',
           charLimit: 4000, // Miles tested 4,000 whole, Dec 17 2026
-          needsSignIn: true,
+          tag: 'sign-in',
           hint: 'Sign in to Claude first (free account). Fills in the prompt; press Send there.',
           // Builds the Claude new-chat link; Claude pre-fills and waits for Send.
           composeUrl(text) {
