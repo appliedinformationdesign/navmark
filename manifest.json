@@ -34,7 +34,8 @@
   "tabs",
   "history",
   "clipboardWrite",
-  "contextMenus"
+  "contextMenus",
+  "search"
 ],
 
   "background": {

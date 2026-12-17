@@ -1,6 +1,13 @@
 // background.js — Chrome MV3 service worker (module)
 import { ensureUsageTrackingStarted, forgetBookmarkUsage } from './utils/usageStats.js';
 import { findBookmarksBarId } from './utils/bookmarkRoots.js';
+import {
+     ENGINE_STORAGE_KEY,
+     DEFAULT_ENGINE_KEY,
+     migrateEngineOnUpdate,
+     loadEngineKey,
+     runWebSearch,
+} from './utils/searchEngines.js';
 //log('Navmark background service worker loaded');
 
 // ---------------------------------------------------------
@@ -131,7 +138,8 @@ async function resolveBookmarksBar() {
      return { startFolderId, startFolderLabel };
 }
 
-// On first install, seed default settings (start folder = Bookmarks Bar); on update, backfill missing keys.
+// On first install, seed default settings (start folder = Bookmarks Bar, DuckDuckGo search);
+// on update, backfill missing keys and keep the user's search engine.
 chrome.runtime.onInstalled.addListener(async ({ reason }) => {
      log('🛠️ onInstalled:', reason);
 
@@ -149,8 +157,12 @@ chrome.runtime.onInstalled.addListener(async ({ reason }) => {
           if (!defaultFolderId) {
                await chrome.storage.local.set({ defaultFolderId: resolved.startFolderId });
           }
+          // New installs start on the new default web search engine (DuckDuckGo).
+          await chrome.storage.local.set({ [ENGINE_STORAGE_KEY]: DEFAULT_ENGINE_KEY });
           log('[install] seeded defaults:', seed);
      } else if (reason === 'update') {
+          // Keep existing users on their engine (Google if never chosen); Yahoo -> DuckDuckGo.
+          await migrateEngineOnUpdate();
           // Backfill only missing keys (don’t overwrite user choices)
           const current = await chrome.storage.sync.get(null);
           const patch = {};
@@ -372,6 +384,7 @@ chrome.runtime.onInstalled.addListener(() => {
      });
 });
 
+// Handles Navmark's right-click menu items (open dashboard, save page/link, search selection).
 chrome.contextMenus.onClicked.addListener(async (info, tab) => {
      //log('[Navmark] context menu clicked:', info, tab);
 
@@ -400,12 +413,8 @@ chrome.contextMenus.onClicked.addListener(async (info, tab) => {
 
      if (info.menuItemId === 'search-selection' && info.selectionText) {
          //log('[Navmark] search-selection chosen, text:', info.selectionText);
-          const { 'web.selectedEngine': engine = 'google' } = await chrome.storage.local.get(
-               'web.selectedEngine'
-          );
-
-          const url = engineResultsUrl(engine, info.selectionText);
-          return chrome.tabs.create({ url });
+          const engine = await loadEngineKey();
+          return runWebSearch(engine, info.selectionText);
      }
 });
 
@@ -470,17 +479,3 @@ async function quickBookmark(title, url) {
      }
 }
 
-// TEMP stub of engineResultsUrl using your DEFAULT_ENGINES list:
-function engineResultsUrl(engineKey, query) {
-     const DEFAULT_ENGINES = [
-          { key: 'google', label: 'Google', url: 'https://www.google.com/search?q={q}' },
-          { key: 'bing', label: 'Bing', url: 'https://www.bing.com/search?q={q}' },
-          { key: 'ddg', label: 'DuckDuckGo', url: 'https://duckduckgo.com/?q={q}' },
-          { key: 'yahoo', label: 'Yahoo', url: 'https://search.yahoo.com/search?p={q}' },
-          { key: 'brave', label: 'Brave', url: 'https://search.brave.com/search?q={q}' },
-     ];
-
-     const engine = DEFAULT_ENGINES.find((e) => e.key === engineKey) || DEFAULT_ENGINES[0];
-
-     return engine.url.replace('{q}', encodeURIComponent(query));
-}

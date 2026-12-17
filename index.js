@@ -16,6 +16,14 @@ import {
 } from './utils/usageStats.js';
 import { applyThemeSetting, followSystemTheme } from './utils/theme.js';
 import {
+     ENGINE_STORAGE_KEY,
+     availableEngines,
+     engineIconUrl,
+     getEngine,
+     loadEngineKey,
+     runWebSearch,
+} from './utils/searchEngines.js';
+import {
      findBookmarksBarId,
      pickBookmarksBar,
      rememberRootFolders,
@@ -751,7 +759,6 @@ const DEFAULT_ENGINES = [
      { key: 'google', label: 'Google', url: 'https://www.google.com/search?q={q}' },
      { key: 'bing', label: 'Bing', url: 'https://www.bing.com/search?q={q}' },
      { key: 'ddg', label: 'DuckDuckGo', url: 'https://duckduckgo.com/?q={q}' },
-     { key: 'yahoo', label: 'Yahoo', url: 'https://search.yahoo.com/search?p={q}' },
      { key: 'brave', label: 'Brave', url: 'https://search.brave.com/search?q={q}' },
 ];
 
@@ -9265,6 +9272,8 @@ chrome.storage.onChanged.addListener((changes, area) => {
 // ---------------------------------------------------------------------
 // all in one search engine function, with some dependencies
 
+// Wires the top-bar web search: engine menu, saved engine and last query, Enter to search.
+// The engine list itself lives in utils/searchEngines.js.
 async function initSearchEnginesUI() {
      const btn = document.getElementById('engine-button');
      const menu = document.getElementById('engine-menu');
@@ -9272,40 +9281,57 @@ async function initSearchEnginesUI() {
      const clearBtn = document.getElementById('web-search-clear');
 
      if (!btn || !menu || !input || !clearBtn) return;
+     // Run once: onReady calls this and also queues a DOMContentLoaded call. When storage
+     // answers quickly both run, every listener is wired twice, and the menu opens then shuts.
+     if (initSearchEnginesUI.done) return;
+     initSearchEnginesUI.done = true;
 
-     const ENGINES = {
-          google: { name: 'Google', template: 'https://www.google.com/search?q={q}' },
-          bing: { name: 'Bing', template: 'https://www.bing.com/search?q={q}' },
-          ddg: { name: 'DuckDuckGo', template: 'https://duckduckgo.com/?q={q}' },
-          yahoo: { name: 'Yahoo', template: 'https://search.yahoo.com/search?p={q}' },
-          brave: { name: 'Brave', template: 'https://search.brave.com/search?q={q}' },
-     };
-
-     const STORAGE_KEY = 'web.selectedEngine';
+     const STORAGE_KEY = ENGINE_STORAGE_KEY;
      const QUERY_KEY = 'web.lastQuery';
 
-     let currentKey = 'google';
+     let currentKey = getEngine(null).key; // new-install default until storage is read
 
-     const buildUrl = (tmpl, q) => tmpl.replace('{q}', encodeURIComponent(q));
-     const openUrl = (url) =>
-          chrome?.tabs?.create
-               ? chrome.tabs.create({ url })
-               : window.open(url, '_blank', 'noopener,noreferrer');
-
+     // Shows the chosen engine as a small logo + ▾ on the button (no name), with a
+     // "Searching with X" tooltip, and marks it as the selected row in the menu.
      const setLabel = (key) => {
-          const meta = ENGINES[key] || ENGINES.google;
-          btn.textContent = `${meta.name} ▾`;
+          const meta = getEngine(key);
+          const tip = `Searching with ${meta.tooltipName || meta.label}`;
+          btn.replaceChildren();
+          const icon = document.createElement('img');
+          icon.className = 'engine-icon';
+          icon.src = engineIconUrl(meta.key);
+          icon.alt = '';
+          const caret = document.createElement('span');
+          caret.className = 'engine-caret';
+          caret.textContent = '▾';
+          btn.append(icon, caret);
+          btn.title = tip;
+          btn.setAttribute('aria-label', `${tip}. Choose search engine`);
+          for (const item of menu.querySelectorAll('.engine-item')) {
+               const on = item.dataset.engine === meta.key;
+               item.classList.toggle('selected', on);
+               item.setAttribute('aria-selected', String(on));
+          }
      };
 
+     // Builds the engine list (logo + full name) from the shared list; hides
+     // "Browser default" where the browser has no search API.
      const renderMenu = () => {
           menu.innerHTML = '';
-          Object.entries(ENGINES).forEach(([key, meta]) => {
+          for (const meta of availableEngines()) {
                const item = document.createElement('div');
                item.className = 'engine-item';
-               item.dataset.engine = key;
-               item.textContent = meta.name;
+               item.setAttribute('role', 'option');
+               item.dataset.engine = meta.key;
+               const icon = document.createElement('img');
+               icon.className = 'engine-icon';
+               icon.src = engineIconUrl(meta.key);
+               icon.alt = '';
+               const name = document.createElement('span');
+               name.textContent = meta.label;
+               item.append(icon, name);
                menu.appendChild(item);
-          });
+          }
      };
 
      const openMenu = () => {
@@ -9324,23 +9350,19 @@ async function initSearchEnginesUI() {
 
      // --- Load current engine + last query ---
      try {
-          const got = await chrome.storage.local.get({
-               [STORAGE_KEY]: 'google',
-               [QUERY_KEY]: '',
-          });
-
-          currentKey = (got[STORAGE_KEY] || 'google').toLowerCase();
+          currentKey = await loadEngineKey(); // also moves old Yahoo users to DuckDuckGo
+          const got = await chrome.storage.local.get({ [QUERY_KEY]: '' });
 
           const q = got[QUERY_KEY];
           if (typeof q === 'string' && q.length > 0) {
                input.value = q; // restore only non-empty
           }
      } catch {
-          currentKey = 'google';
+          currentKey = getEngine(null).key;
      }
 
-     setLabel(currentKey);
      renderMenu();
+     setLabel(currentKey);
      toggleClear(input.value);
 
      // --- Engine menu wiring ---
@@ -9357,7 +9379,7 @@ async function initSearchEnginesUI() {
      });
 
      document.addEventListener('click', (e) => {
-          if (e.target === btn || menu.contains(e.target)) return;
+          if (btn.contains(e.target) || menu.contains(e.target)) return; // logo + caret are inside btn
           closeMenu();
      });
 
@@ -9406,8 +9428,7 @@ async function initSearchEnginesUI() {
           const q = (input.value || '').trim();
           if (!q) return;
 
-          const meta = ENGINES[currentKey] || ENGINES.google;
-          openUrl(buildUrl(meta.template, q));
+          await runWebSearch(currentKey, q);
           input.focus();
           input.select();
      });
@@ -10716,8 +10737,6 @@ async function quickBookmark(title, url) {
 
 function engineResultsUrl(engine, q) {
      switch (engine) {
-          case 'yahoo':
-               return `https://search.yahoo.com/search?p=${encodeURIComponent(q)}`;
           case 'brave':
                return `https://search.brave.com/search?q=${encodeURIComponent(q)}`;
           case 'bing':
@@ -10750,10 +10769,6 @@ const ENGINES = {
      brave: {
           label: 'Brave',
           resultsUrl: (q) => `https://search.brave.com/search?q=${encodeURIComponent(q)}`,
-     },
-     yahoo: {
-          label: 'Yahoo',
-          resultsUrl: (q) => `https://search.yahoo.com/search?p=${encodeURIComponent(q)}`,
      },
 };
 

@@ -100,9 +100,9 @@
     <div class="search-combo">
       <div class="search-combo-inner">
         <input id="web-search-input"   data-cycle="find-input"                   type="text" 
-        placeholder="Search web" autocomplete="off" />
+        placeholder="Search the web" autocomplete="off" />
         <button id="engine-button" type="button" class="engine-btn" aria-haspopup="listbox"
-                aria-expanded="false" title="Choose search engine">Google ▾ </button>
+                aria-expanded="false" title="Choose search engine"><span class="engine-caret">▾</span></button>
       </div>
 
     
@@ -112,11 +112,7 @@
 
       <!-- MOVE menu here so it's a descendant of .search-combo -->
       <div id="engine-menu" class="engine-menu" role="listbox" tabindex="-1">
-        <div class="engine-item" data-engine="google">Google</div>
-        <div class="engine-item" data-engine="bing">Bing</div>
-        <div class="engine-item" data-engine="ddg">DuckDuckGo</div>
-        <div class="engine-item" data-engine="yahoo">Yahoo</div>
-        <div class="engine-item" data-engine="brave">Brave</div>
+        <!-- Filled from utils/searchEngines.js at startup -->
       </div>
     </div>
   </div>

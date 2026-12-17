@@ -11,7 +11,7 @@ account, or trial.
 - Browse bookmarks and folders as a grid, with breadcrumb and sibling-folder navigation
 - Drag and drop to reorder bookmarks and move them between folders
 - Search dropdowns for bookmarks, folders, open tabs, and recently closed tabs
-- Web search with a choice of engines (Google, Bing, DuckDuckGo, Yahoo, Brave)
+- Web search with a choice of engines (Google, DuckDuckGo, Bing, Brave, or your browser's default)
 - Discovery: send a folder's titles and URLs to ChatGPT or Perplexity, only when you choose to
 - Light and dark themes, custom background color or image, optional clock
 - Keyboard shortcut (Ctrl+Shift+Y) to open or focus the dashboard
