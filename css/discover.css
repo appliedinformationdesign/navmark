@@ -225,3 +225,23 @@
   .discover-panel .dv-meter-fill,
   .discover-panel .dv-seg button { transition: none; }
 }
+
+/* Small "sign-in" tag on services that need an account */
+.discover-panel .dv-seg .dv-tag {
+  margin-left: 6px;
+  padding: 0 5px;
+  border-radius: 4px;
+  font-size: 11px;
+  font-weight: 500;
+  vertical-align: 1px;
+  border: 1px solid currentColor;
+  opacity: 0.65;
+}
+
+/* Service hint: always on its own line under the buttons, so switching
+   services never makes the rows jump */
+.discover-panel .dv-engine-hint {
+  flex-basis: 100%;
+  padding-left: 106px; /* number 22 + gap 10 + label 64 + gap 10 */
+  margin-top: -4px;
+}

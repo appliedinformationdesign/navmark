@@ -31,8 +31,9 @@ like a real bookmark list, so the encoded link is longer than the count.</p>
     return s.slice(0, n);
   }
   const services = [
-    ['Perplexity', (t) => 'https://www.perplexity.ai/search?q=' + encodeURIComponent(t)],
+    ['Perplexity (signed in)', (t) => 'https://www.perplexity.ai/search?q=' + encodeURIComponent(t)],
     ['ChatGPT', (t) => 'https://chatgpt.com/?q=' + encodeURIComponent(t)],
+    ['Claude (signed in)', (t) => 'https://claude.ai/new?q=' + encodeURIComponent(t)],
   ];
   const table = document.getElementById('t');
   services.forEach(([name]) => { const th = document.createElement('th'); th.textContent = name; table.rows[0].appendChild(th); });

@@ -174,8 +174,12 @@ export async function openPublicAIModal({ currentFolderId, folderTitle, mountId 
      panel.addEventListener('mousedown', (e) => e.stopPropagation());
      panel.addEventListener('click', (e) => e.stopPropagation());
 
+     // Service buttons; the ones that need an account get a small "sign-in" tag
      const engineButtons = AI_ENGINES.map(
-          (e) => `<button type="button" data-engine="${e.id}" aria-pressed="false">${e.name}</button>`
+          (e) =>
+               `<button type="button" data-engine="${e.id}" aria-pressed="false" title="${e.hint}">${e.name}` +
+               (e.needsSignIn ? '<span class="dv-tag">sign-in</span>' : '') +
+               `</button>`
      ).join('');
 
      panel.innerHTML = `
@@ -204,6 +208,7 @@ export async function openPublicAIModal({ currentFolderId, folderTitle, mountId 
           <span class="dv-num" aria-hidden="true">3</span>
           <span class="dv-label" id="ai-engine-label">Service</span>
           <div class="dv-seg" role="group" aria-labelledby="ai-engine-label">${engineButtons}</div>
+          <span class="dv-hint dv-engine-hint"></span>
         </div>
 
         <div class="dv-row">
@@ -293,6 +298,7 @@ export async function openPublicAIModal({ currentFolderId, folderTitle, mountId 
                setStatus('');
           }
 
+          $('.dv-engine-hint').textContent = engine.hint;
           noteEl.textContent = `Opens ${engine.name} in a new tab with this text. The bookmark addresses go to ${engine.name}.`;
           submitBtn.textContent = `Send to ${engine.name}`;
           submitBtn.disabled = over || !text.trim() || !included;
