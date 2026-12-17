@@ -9443,7 +9443,7 @@ function initHelpMenuUI() {
 
      const ITEMS = [
           { key: 'settings', label: 'Settings' },
-          { key: 'discover', label: 'Discover', proOnly: true },
+          { key: 'discover', label: 'Discover' },
           { key: 'history', label: 'My Bookmark Use' },
           { key: 'howto', label: 'How-To' },
      ];
@@ -9455,7 +9455,6 @@ function initHelpMenuUI() {
                item.className = 'engine-item'; // reuse existing styling
                item.dataset.action = it.key;
                item.textContent = it.label;
-               if (it.proOnly) item.dataset.proOnly = 'true';
                menu.appendChild(item);
           }
      };
@@ -9508,11 +9507,6 @@ function initHelpMenuUI() {
 
           const action = item.dataset.action;
           closeMenu();
-
-          if (item.dataset.proOnly && !document.body.classList.contains('is-pro')) {
-               showToast('Discover is a Pro feature. Upgrade in Settings & License.');
-               return;
-          }
 
           try {
                if (action === 'howto') {

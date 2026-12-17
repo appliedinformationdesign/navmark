@@ -1,0 +1,227 @@
+/* discover.css: the Discover pop-up (aipublic.js).
+   Frame colors and border come from the shared dropdown rule in style.css;
+   this file sets its size and styles everything inside. Controls reuse the
+   raised look of Settings (nm-btn variables from buttons.css): no purple. */
+
+/* Size: as wide as the breadcrumb bar but at most 900px, centered like it;
+   tall enough that the text box gets most of the room. */
+#ai-suggestions-dropdown.discover-panel {
+  --dv-w: min(900px, var(--breadcrumb-width), 96vw);
+  left: calc(50vw - var(--dv-w) / 2);
+  width: var(--dv-w);
+  max-width: var(--dv-w);
+  height: min(85vh, calc(100vh - var(--breadcrumb-top) - 12px));
+  max-height: none;
+  overflow: hidden;
+
+  /* Sunken track for the segmented buttons, and the raised "on" segment
+     (same values as the Settings panel). */
+  --dv-track: rgba(0, 0, 0, 0.06);
+  --dv-track-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.1);
+  --dv-on-top: #45454b;
+  --dv-on-bottom: #17171a;
+  --dv-on-text: #ffffff;
+  --dv-on-shadow: 0 1px 3px rgba(0, 0, 0, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.18);
+  --dv-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5l5 5 5-5' fill='none' stroke='%23333' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  --dv-field: #ffffff;
+  --dv-ok: #16a34a;
+  --dv-near: #d97706;
+  --dv-over: #dc2626;
+}
+
+[data-theme="dark"] #ai-suggestions-dropdown.discover-panel {
+  --dv-track: rgba(0, 0, 0, 0.28);
+  --dv-track-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.45);
+  --dv-on-top: #ffffff;
+  --dv-on-bottom: #d9d9de;
+  --dv-on-text: #111111;
+  --dv-on-shadow: 0 1px 3px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.8);
+  --dv-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5l5 5 5-5' fill='none' stroke='%23eee' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  --dv-field: #1e1f22;
+  --dv-ok: #22c55e;
+  --dv-near: #f59e0b;
+  --dv-over: #f87171;
+}
+
+/* Card: one column, only the text box grows */
+.discover-panel .dv-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  height: 100%;
+  box-sizing: border-box;
+  padding: 14px 18px 12px;
+  font-size: var(--fs-sm, 14px);
+  background: var(--background-color);
+  color: var(--color-text);
+}
+
+.discover-panel .dv-head { text-align: center; margin-bottom: 2px; }
+.discover-panel .dv-title {
+  font-size: var(--fs-xl, 20px);
+  font-weight: 700;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.discover-panel .dv-folder-name { font-weight: 700; }
+.discover-panel .dv-sub { font-size: var(--fs-xs, 13px); opacity: 0.75; margin-top: 3px; }
+
+/* Numbered rows: number, label, control */
+.discover-panel .dv-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.discover-panel .dv-num {
+  flex: 0 0 auto;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  display: inline-grid;
+  place-items: center;
+  font-size: 12px;
+  font-weight: 700;
+  background: linear-gradient(var(--dv-on-top), var(--dv-on-bottom));
+  color: var(--dv-on-text);
+}
+.discover-panel .dv-label { width: 64px; font-weight: 600; }
+.discover-panel .dv-hint { font-size: var(--fs-xs, 13px); opacity: 0.7; }
+
+/* Folder list: raised like the Settings start-folder list */
+.discover-panel .dv-select {
+  appearance: none;
+  -webkit-appearance: none;
+  min-width: 260px;
+  max-width: 420px;
+  padding: 5px 30px 5px 10px;
+  border: 1px solid var(--nm-btn-border);
+  border-radius: 8px;
+  background:
+    var(--dv-chevron) no-repeat right 10px center / 11px 7px,
+    linear-gradient(var(--nm-btn-top), var(--nm-btn-bottom));
+  box-shadow: var(--nm-btn-shadow);
+  color: var(--color-text);
+  font: inherit;
+  cursor: pointer;
+  color-scheme: light;
+}
+[data-theme="dark"] .discover-panel .dv-select { color-scheme: dark; }
+.discover-panel .dv-select:hover {
+  background:
+    var(--dv-chevron) no-repeat right 10px center / 11px 7px,
+    linear-gradient(var(--nm-btn-hover-top), var(--nm-btn-hover-bottom));
+}
+.discover-panel .dv-select option {
+  background-color: var(--dv-field);
+  color: var(--color-text);
+}
+
+/* Segmented buttons (Send format, Service): sunken track, chosen one raised */
+.discover-panel .dv-seg {
+  display: inline-flex;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 10px;
+  background: var(--dv-track);
+  box-shadow: var(--dv-track-shadow);
+}
+.discover-panel .dv-seg button {
+  border: 0;
+  margin: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--color-text);
+  padding: 4px 14px;
+  font: inherit;
+  cursor: pointer;
+  transition: background 120ms ease-out, box-shadow 120ms ease-out;
+}
+.discover-panel .dv-seg button[aria-pressed="true"] {
+  background: linear-gradient(var(--dv-on-top), var(--dv-on-bottom));
+  color: var(--dv-on-text);
+  box-shadow: var(--dv-on-shadow);
+  font-weight: 600;
+  cursor: default;
+}
+.discover-panel .dv-seg button:not([aria-pressed="true"]):hover {
+  background: linear-gradient(var(--nm-btn-top), var(--nm-btn-bottom));
+  box-shadow: var(--nm-btn-shadow);
+}
+
+.discover-panel .dv-seg button:focus-visible,
+.discover-panel .dv-select:focus-visible,
+.discover-panel .dv-text:focus-visible {
+  outline: 2px solid var(--color-text);
+  outline-offset: 2px;
+}
+.discover-panel .dv-seg button:focus-visible { outline-offset: -2px; }
+
+/* The prompt text: the only part that grows and scrolls */
+.discover-panel .dv-text {
+  flex: 1 1 auto;
+  min-height: 120px;
+  width: 100%;
+  box-sizing: border-box;
+  padding: 10px 12px;
+  border: 1px solid var(--nm-btn-border);
+  border-radius: 8px;
+  background: var(--dv-field);
+  color: var(--color-text);
+  font: inherit;
+  line-height: 1.4;
+  resize: none;
+  overflow: auto;
+}
+.discover-panel[data-level="over"] .dv-text { border-color: var(--dv-over); }
+
+/* Length meter: thin bar + count; green, amber near the limit, red over */
+.discover-panel .dv-meter-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 30px;
+}
+.discover-panel .dv-meter {
+  flex: 1 1 auto;
+  height: 6px;
+  border-radius: 3px;
+  background: var(--dv-track);
+  box-shadow: var(--dv-track-shadow);
+  overflow: hidden;
+}
+.discover-panel .dv-meter-fill {
+  height: 100%;
+  width: 0;
+  border-radius: 3px;
+  background: var(--dv-ok);
+  transition: width 150ms ease-out, background 150ms ease-out;
+}
+.discover-panel[data-level="near"] .dv-meter-fill { background: var(--dv-near); }
+.discover-panel[data-level="over"] .dv-meter-fill { background: var(--dv-over); }
+.discover-panel .dv-count { flex: 0 0 auto; font-variant-numeric: tabular-nums; }
+.discover-panel[data-level="over"] .dv-count { color: var(--dv-over); font-weight: 600; }
+.discover-panel .dv-fit[hidden] { display: none; }
+
+.discover-panel .dv-status { min-height: 1.3em; font-size: var(--fs-xs, 13px); margin-top: -4px; }
+.discover-panel .dv-status[data-kind="warn"] { color: var(--dv-over); }
+.discover-panel .dv-status[data-kind="info"] { opacity: 0.8; }
+
+/* Footer: privacy note on the left, buttons on the right */
+.discover-panel .dv-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding-top: 8px;
+  border-top: 1px solid var(--nm-btn-border);
+}
+.discover-panel .dv-note { font-size: var(--fs-xs, 13px); opacity: 0.75; flex: 1 1 280px; }
+.discover-panel .dv-actions { display: flex; gap: 8px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .discover-panel .dv-meter-fill,
+  .discover-panel .dv-seg button { transition: none; }
+}
