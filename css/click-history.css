@@ -43,7 +43,7 @@
 .ch-controls { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; min-height: 34px; }
 .ch-spacer { flex: 1 1 auto; }
 .ch-recstate { font-size: var(--fs-xs, 13px); font-weight: 600; color: var(--ch-accent, #1976d2); }
-.ch-clear { border: none; background: none; color: #1976d2; font: inherit; font-size: var(--fs-xs, 13px); cursor: pointer; padding: 0; }
+.ch-clear { border: none; background: none; color: var(--ch-accent); font: inherit; font-size: var(--fs-xs, 13px); cursor: pointer; padding: 0; }
 .ch-clear:hover { text-decoration: underline; }
 
 .ch-scroll {
@@ -88,7 +88,10 @@
 /* Selected (sort) column: an accent bar over the header plus accent-colored
    name and arrow. Blue in light theme, bright yellow in dark (Navmark's
    dark-theme emphasis color, as in the folder drop marker). */
-#click-history-dropdown { --ch-accent: #1976d2; --ch-accent-text: #fff; }
+#click-history-dropdown { --ch-accent: var(--color-accent, #1a66c9); --ch-accent-text: #fff; }
+/* Light theme: gray panel like Settings and Discover; the table stays white. */
+[data-theme="light"] #click-history-dropdown { background: var(--color-panel); }
+[data-theme="light"] #click-history-dropdown .ch-scroll { background: #ffffff; }
 [data-theme="dark"] #click-history-dropdown { --ch-accent: #f5f55c; --ch-accent-text: #111; }
 .ch-table th.ch-sorted { box-shadow: inset 0 3px 0 var(--ch-accent), inset 0 -1px 0 var(--color-border, #dde3ea); }
 .ch-table th.ch-sorted .ch-colname { color: var(--ch-accent); }

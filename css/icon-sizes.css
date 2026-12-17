@@ -125,6 +125,10 @@
   background: var(--color-alt, #f0f7ff);
   pointer-events: auto;
 }
+/* Light theme: the small pencil and the select checkbox use the panel gray
+   instead of pale blue (their var(--color-alt) is never defined). */
+:root[data-theme="light"][data-icon-size] .bookmark-edit-icon { background: var(--color-panel); }
+:root[data-theme="light"] .bookmark-mark-btn:not(:active) { background: var(--color-panel) !important; }
 
 /* Compact: corner controls are bigger than the favicon; keep them small */
 :root[data-icon-size="compact"] .bookmark-mark-btn,
