@@ -230,3 +230,24 @@
 :root[data-theme="dark"] #bm-cancel:hover {
   color: var(--color-text, #eee);
 }
+
+/* Bookmark hover pop-up: green "Open in Bookmark Manager" and red "Hide
+   pop-up". Same raised sheen; their hard black outline becomes the soft
+   hairline the other raised buttons use (still 1px, so no size change). */
+.bm-hovercard__cta,
+.bm-hovercard__cta:hover,
+.bm-hovercard__dismiss,
+.bm-hovercard__dismiss:hover {
+  background-image: var(--nm-sheen);
+  border-color: rgba(0, 0, 0, 0.28);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.30);
+}
+[data-theme="dark"] .bm-hovercard__cta,
+[data-theme="dark"] .bm-hovercard__dismiss {
+  border-color: rgba(255, 255, 255, 0.16);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.6), inset 0 1px 0 rgba(255, 255, 255, 0.20);
+}
+.bm-hovercard__cta:active,
+.bm-hovercard__dismiss:active {
+  box-shadow: var(--nm-raised-pressed);
+}
