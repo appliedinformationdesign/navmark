@@ -248,3 +248,8 @@ input.pill-input {
   margin-left: auto;
   padding-left: 12px;
 }
+
+/* Same 8px between every top-bar control: the slots (clock | pills | Settings)
+ * were 12px apart, so Settings sat farther from the search box than the pills
+ * sit from each other. */
+#top-bar { column-gap: 8px; }
