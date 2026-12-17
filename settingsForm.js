@@ -175,14 +175,14 @@ ${segmentedHtml(
 
 ${segmentedHtml(
      'click-history-buttons',
-     'Click history',
+     'Bookmark use',
      [
           ['on', 'On'],
           ['paused', 'Pause 24 hours'],
           ['off', 'Off'],
      ],
      `<div id="click-history-hint" class="setting-hint"></div>
-    <div class="ctl-line"><button id="erase-click-history" type="button">Erase all click history…</button></div>`
+    <div class="ctl-line"><button id="erase-click-history" type="button">Erase all bookmark use…</button></div>`
 )}
 
 </div>`;
@@ -522,7 +522,7 @@ function setupCheckbox(root, { id, area, key, defaultValue, invert = false, mess
      });
 }
 
-// Click history: On / Pause 24 hours / Off, plus "Erase all". Stored on this
+// Bookmark use (click history): On / Pause 24 hours / Off, plus "Erase all". Stored on this
 // computer only. A pause ends by itself; the hint says when.
 function setupClickHistoryControls(root) {
      const group = root.querySelector('#click-history-buttons');
@@ -538,18 +538,21 @@ function setupClickHistoryControls(root) {
                : '';
           hint.textContent =
                st.mode === 'off'
-                    ? 'Off. Clicks are not counted. Any history already recorded is kept until you erase it.'
+                    ? 'Off. Bookmark use is not counted. Anything already recorded is kept until you erase it.'
                     : st.mode === 'paused'
-                      ? `Paused until ${time}. Clicks are not counted.`
-                      : 'Counts clicks from Navmark, this computer only.';
+                      ? `Paused until ${time}. Bookmark use is not counted.`
+                      : 'Counts bookmark use in Navmark.';
      };
      show();
 
      group.addEventListener('click', async (e) => {
           const btn = e.target.closest('button[data-value]');
           if (!btn) return;
+          const wasOff = (await getRecordingState()).mode === 'off';
           await setRecordingMode(btn.dataset.value); // Pause again restarts the 24 hours
-          show();
+          await show();
+          // First turn-on from Off: a one-time reassurance in the hint line.
+          if (wasOff && btn.dataset.value === 'on') hint.textContent = 'On. It stays on this computer, and you can erase it any time.';
      });
 
      // Another page (or the pause running out) may change it.
@@ -560,18 +563,18 @@ function setupClickHistoryControls(root) {
      root.querySelector('#erase-click-history').addEventListener('click', async () => {
           const ask = window.navmarkConfirm
                ? window.navmarkConfirm({
-                      title: 'Erase all click history?',
+                      title: 'Erase all bookmark use?',
                       messageText:
-                           'This erases every click count and click date Navmark has recorded on this computer. Your bookmarks are not touched. Counting starts again from today (unless click history is off).',
+                           'This erases every record of bookmark use (counts and dates) that Navmark has kept on this computer. Your bookmarks are not touched. Recording starts again today, unless bookmark use is turned off.',
                       showCannotBeUndone: true,
                       okText: 'Erase all',
                       okDanger: true,
                       safeDefault: true,
                  })
-               : Promise.resolve(confirm('Erase all click history? Your bookmarks are not touched. This cannot be undone.'));
+               : Promise.resolve(confirm('Erase all bookmark use? Your bookmarks are not touched. This cannot be undone.'));
           if (!(await ask)) return;
           await eraseAllUsage();
-          hint.textContent = `Click history erased (${formatShortDate(Date.now())}).`;
+          hint.textContent = `Bookmark use erased (${formatShortDate(Date.now())}).`;
           setTimeout(show, 4000);
      });
 }

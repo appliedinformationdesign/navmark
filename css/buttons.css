@@ -74,7 +74,7 @@
   box-shadow: 0 1px 2px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.18);
 }
 
-/* Export (was outline-only): the neutral grey .nm-btn look, like My Click History */
+/* Export (was outline-only): the neutral grey .nm-btn look, like My Bookmark Use */
 #bookmark-modal .bm-btn.btn-export,
 #bookmark-modal .bm-btn.btn-export:hover {
   background: linear-gradient(var(--nm-btn-top), var(--nm-btn-bottom));
