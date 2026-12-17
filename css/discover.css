@@ -24,6 +24,7 @@
   --dv-on-shadow: 0 1px 3px rgba(0, 0, 0, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.18);
   --dv-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5l5 5 5-5' fill='none' stroke='%23333' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
   --dv-field: #ffffff;
+  --dv-panel: var(--color-panel); /* panel color; no longer the user's page background */
   --dv-ok: #16a34a;
   --dv-near: #d97706;
   --dv-over: #dc2626;
@@ -38,6 +39,7 @@
   --dv-on-shadow: 0 1px 3px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.8);
   --dv-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5l5 5 5-5' fill='none' stroke='%23eee' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
   --dv-field: #1e1f22;
+  --dv-panel: #121212;           /* the default dark page color (unchanged look) */
   --dv-ok: #22c55e;
   --dv-near: #f59e0b;
   --dv-over: #f87171;
@@ -52,7 +54,7 @@
   box-sizing: border-box;
   padding: 14px 18px 12px;
   font-size: var(--fs-sm, 14px);
-  background: var(--background-color);
+  background: var(--dv-panel);
   color: var(--color-text);
 }
 

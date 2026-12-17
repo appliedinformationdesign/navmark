@@ -152,7 +152,7 @@ body.pro-user {
 
 /* THEME VARIABLES   [data-theme='light'] */
 :root[data-theme='light'] {
-  --background-color-alt: rgb(234, 235, 250);
+  --background-color-alt: #ececf0;  /* selected rows, some fields and buttons: neutral gray */
  
  --background-color: rgb(184, 178, 247); 
   /*v1.4 background default light theme lavendar*/
@@ -165,19 +165,22 @@ body.pro-user {
 
   --background-image: none; /* Fallback if no user image is set */
  
-  --color-bg: rgb(235, 229, 255) !important;/* bg for bookmark manager text entry */
+  --color-bg: var(--color-panel) !important;/* dropdown headers, bookmark manager text entry: panel gray */
 
-  --icon-selected-color: rgb(252, 255, 206) !important;
+  --icon-selected-color: #ececf0 !important;  /* open menu buttons: neutral gray, not pale yellow */
 
-  --color-bg-alt: rgb(228, 226, 226); /*grey background color for breadcrumb bar */
-  --color-bg-alt: rgb(227, 221, 255); /*light blue background color for breadcrumb bar */
---color-bg-alt: rgb(235, 230, 255); /*light blue background color for breadcrumb bar */
+  /* Light theme mirrors dark: the page background is the user's; surfaces
+     (cards, nav bar, search boxes, How-To page) are white; pop-up panels
+     (Settings, Discover, My Bookmark Use) and folders are one light gray;
+     one blue accent. */
+  --color-bg-alt: #ffffff;   /* nav bar + How-To page: white, like cards */
+  --color-panel: #f4f4f6;    /* Settings / Discover / My Bookmark Use panels */
 
 
   --color-bg-alt-folder-selector: rgb(219, 219, 186); 
 
   --color-card: #fff;   /*used for ai assist bg */
-  --color-card-alt: #f0f7ff;
+  --color-card-alt: #f4f4f6;
 
   --color-card-border: black; /*border for bookmark cards*/
 
@@ -191,24 +194,24 @@ body.pro-user {
  --color-divider: rgb(74, 74, 74);
 
   --color-folder-border: blue;
-  --color-folder-hover: #fffed1;
+  --color-folder-hover: #f0f0f2;  /* breadcrumb hover: soft gray */
   --color-border: #535353;
   --color-border-strong: #000000;
   --color-text: #000000;
   --color-text-light: #555;
-   --color-url-folder: blue;
+   --color-url-folder: var(--color-accent);  /* folder paths in search results */
 
 
   --color-primary: #7fd219;
-  --color-accent: #006f06;
-  --color-accent-openflag: rgb(0, 0, 254); /*just for History open flag*/
+  --color-accent: #1a66c9;  /* the one light-theme accent (blue) */
+  --color-accent-openflag: var(--color-accent); /*just for History open flag*/
   --color-marked: #388e3c;
   --color-shadow: rgba(0,0,0,0.1);
   --dropdown-border: #111; 
 
   --overlay: rgba(0, 0, 0, 0.55);
   --focus-ring: color-mix(in srgb, var(--color-primary) 35%, transparent);
-  --tab-row-selected: rgb(211, 214, 255);
+  --tab-row-selected: #dbe7f8;  /* stronger tint of the blue accent */
 
    --color-input: #fff; 
 }
@@ -231,6 +234,7 @@ body.pro-user {
    --icon-selected-color: blue !important; /*discover button hover*/
    
   --color-bg-alt: #23272a;
+  --color-panel: #23272a;    /* Settings panel (unchanged dark look) */
   --color-card: #333333; /*used for ai assist bg */
   --color-card-alt: #22252a;
 
@@ -3973,6 +3977,7 @@ color: black;
 }
 
 
+/* Export pop-up text box. Light theme overrides this to white below. */
 #export-textarea {
 background-color: var(--background-color-alt);
  
@@ -5964,3 +5969,6 @@ body.dark .keycap {
 html[data-theme="dark"] {
   scrollbar-color: #8b8b92 #26262a;
 }
+
+/* Light theme: the Export pop-up text box is a white field, like other inputs. */
+:root[data-theme="light"] #export-textarea { background-color: #ffffff; }

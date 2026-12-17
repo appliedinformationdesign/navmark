@@ -11,12 +11,12 @@
   --gf-tab-h: 10px;            /* height of the tab above the body */
   --gf-body-h: 94px;           /* tab + body ≈ 104px, centered in the 120px slot */
   --gf-radius: 10px;
-  --gf-fill: #e3eefc;          /* light blue tint */
-  --gf-fill-hover: #d4e5fb;
+  --gf-fill: #f4f4f6;          /* light gray, same as the pop-up panels */
+  --gf-fill-hover: #e8e8ec;
   --gf-line: #000000;           /* black: a container edge that shows on any light background */
-  --gf-line-hover: #1976d2;
+  --gf-line-hover: #1a66c9;     /* light-theme accent */
   --gf-text: #1a1a1a;
-  --gf-drop: #1976d2;          /* "place here" bar and "drop inside" ring */
+  --gf-drop: #1a66c9;          /* "place here" bar and "drop inside" ring */
 }
 :root[data-icon-size="medium"] {
   --gf-tab-h: 9px;
