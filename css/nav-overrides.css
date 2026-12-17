@@ -203,3 +203,48 @@ input.pill-input {
   width: 166px;
   max-width: 166px;
 }
+
+/* ── WEB SEARCH engine button + menu (PR 48) ─────────────────────────
+ * The button shows only the chosen engine's logo and a ▾ (no name);
+ * the tooltip says "Searching with X". Logo + caret are one click target.
+ */
+#engine-button {
+  width: auto;
+  min-width: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0 9px 0 10px;
+}
+#engine-button .engine-icon {
+  width: 16px;
+  height: 16px;
+  display: block;
+  flex: 0 0 auto;
+}
+#engine-button .engine-caret {
+  font-size: 17px;
+  line-height: 1;
+  opacity: 0.75;
+}
+#engine-button:hover .engine-caret { opacity: 1; }
+
+/* Menu rows: logo + full name; the current engine is tinted with a check. */
+#engine-menu { min-width: 190px; }
+#engine-menu .engine-item {
+  justify-content: flex-start;
+  gap: 10px;
+}
+#engine-menu .engine-item .engine-icon {
+  width: 16px;
+  height: 16px;
+  flex: 0 0 auto;
+}
+#engine-menu .engine-item.selected {
+  background: var(--color-hover, rgba(0, 0, 0, 0.08));
+}
+#engine-menu .engine-item.selected::after {
+  content: "✓";
+  margin-left: auto;
+  padding-left: 12px;
+}

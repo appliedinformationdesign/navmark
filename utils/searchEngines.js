@@ -10,13 +10,24 @@ export const DEFAULT_ENGINE_KEY = 'ddg';
 
 // Menu order. 'browser' has no URL: it hands the query to the browser's own
 // default search engine through the search API ("search" permission).
+// icon = bundled logo in icons/engines/ (shown on the button and in the menu).
 export const SEARCH_ENGINES = [
      { key: 'google', label: 'Google', url: 'https://www.google.com/search?q={q}' },
      { key: 'ddg', label: 'DuckDuckGo', url: 'https://duckduckgo.com/?q={q}' },
      { key: 'bing', label: 'Bing', url: 'https://www.bing.com/search?q={q}' },
      { key: 'brave', label: 'Brave', url: 'https://search.brave.com/search?q={q}' },
-     { key: 'browser', label: 'Browser default', buttonLabel: 'Browser', url: null },
+     {
+          key: 'browser',
+          label: 'Browser default',
+          tooltipName: "your browser's default search engine",
+          url: null,
+     },
 ];
+
+// Path of an engine's bundled icon.
+export function engineIconUrl(key) {
+     return `icons/engines/${key}.svg`;
+}
 
 // Engines that are gone, and what users who had picked them now get.
 const RETIRED_ENGINES = { yahoo: 'ddg' };

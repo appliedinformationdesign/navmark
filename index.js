@@ -18,6 +18,7 @@ import { applyThemeSetting, followSystemTheme } from './utils/theme.js';
 import {
      ENGINE_STORAGE_KEY,
      availableEngines,
+     engineIconUrl,
      getEngine,
      loadEngineKey,
      runWebSearch,
@@ -9286,23 +9287,45 @@ async function initSearchEnginesUI() {
 
      let currentKey = getEngine(null).key; // new-install default until storage is read
 
-     // Shows the chosen engine on the button (short name for "Browser default").
+     // Shows the chosen engine as a small logo + ▾ on the button (no name), with a
+     // "Searching with X" tooltip, and marks it as the selected row in the menu.
      const setLabel = (key) => {
           const meta = getEngine(key);
-          btn.textContent = `${meta.buttonLabel || meta.label} ▾`;
-          btn.title = meta.key === 'browser'
-               ? "Search with your browser's default search engine"
-               : 'Choose search engine';
+          const tip = `Searching with ${meta.tooltipName || meta.label}`;
+          btn.replaceChildren();
+          const icon = document.createElement('img');
+          icon.className = 'engine-icon';
+          icon.src = engineIconUrl(meta.key);
+          icon.alt = '';
+          const caret = document.createElement('span');
+          caret.className = 'engine-caret';
+          caret.textContent = '▾';
+          btn.append(icon, caret);
+          btn.title = tip;
+          btn.setAttribute('aria-label', `${tip}. Choose search engine`);
+          for (const item of menu.querySelectorAll('.engine-item')) {
+               const on = item.dataset.engine === meta.key;
+               item.classList.toggle('selected', on);
+               item.setAttribute('aria-selected', String(on));
+          }
      };
 
-     // Builds the engine list from the shared list (hides "Browser default" if unsupported).
+     // Builds the engine list (logo + full name) from the shared list; hides
+     // "Browser default" where the browser has no search API.
      const renderMenu = () => {
           menu.innerHTML = '';
           for (const meta of availableEngines()) {
                const item = document.createElement('div');
                item.className = 'engine-item';
+               item.setAttribute('role', 'option');
                item.dataset.engine = meta.key;
-               item.textContent = meta.label;
+               const icon = document.createElement('img');
+               icon.className = 'engine-icon';
+               icon.src = engineIconUrl(meta.key);
+               icon.alt = '';
+               const name = document.createElement('span');
+               name.textContent = meta.label;
+               item.append(icon, name);
                menu.appendChild(item);
           }
      };
@@ -9334,8 +9357,8 @@ async function initSearchEnginesUI() {
           currentKey = getEngine(null).key;
      }
 
-     setLabel(currentKey);
      renderMenu();
+     setLabel(currentKey);
      toggleClear(input.value);
 
      // --- Engine menu wiring ---
