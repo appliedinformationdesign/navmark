@@ -98,3 +98,135 @@
   --nm-btn-shadow: 0 1px 2px rgba(0, 0, 0, 0.25), inset 0 1px 0 rgba(255, 255, 255, 0.25);
   color: #fff;
 }
+
+/* ----- Raised sheen for every other colored button -----
+   Same treatment as the Bookmark Manager buttons above: each button keeps
+   its own color, with a soft light-to-dark sheen on top, a faint top
+   highlight, a small drop shadow and a hairline edge. The edge is an inset
+   shadow (not a border) so no button changes size.
+   Covers: Tabs dropdown header buttons, row Bookmark / Close buttons (Tabs
+   and Recent), Active / Reopen badges, Recent's Sites|Pages choice, and the
+   confirm, delete-folder, export and Add New Bookmark dialogs.
+   :hover selectors are listed too, because older hover rules use the
+   "background" shorthand, which would wipe the sheen. */
+:root {
+  --nm-sheen: linear-gradient(rgba(255, 255, 255, 0.24), rgba(255, 255, 255, 0) 55%, rgba(0, 0, 0, 0.10));
+  --nm-raised-shadow: 0 1px 2px rgba(0, 0, 0, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.30), inset 0 0 0 1px rgba(0, 0, 0, 0.16);
+  --nm-raised-pressed: inset 0 1px 3px rgba(0, 0, 0, 0.32);
+}
+[data-theme="dark"] {
+  --nm-raised-shadow: 0 1px 2px rgba(0, 0, 0, 0.6), inset 0 1px 0 rgba(255, 255, 255, 0.20), inset 0 0 0 1px rgba(255, 255, 255, 0.10);
+  --nm-raised-pressed: inset 0 1px 3px rgba(0, 0, 0, 0.55);
+}
+
+.tabs-save-close-unpinned-btn,
+.tabs-save-close-unpinned-btn:hover,
+.tabs-close-unpinned-btn,
+.tabs-close-unpinned-btn:hover,
+.tab-to-bookmark-save,
+.tab-to-bookmark-save:hover,
+.tab-close-btn:not(.is-disabled),
+.tab-close-btn:not(.is-disabled):hover,
+.badge-active,
+.badge-reopen,
+.recent-view-toggle button.is-active,
+#bm-save,
+#bm-save:hover,
+#folder-delete-confirm,
+#folder-delete-confirm:hover,
+#nm-confirm-ok,
+#nm-confirm-ok:hover,
+.export-actions .btn-copy,
+.export-actions .btn-copy:hover,
+.export-actions .btn-close,
+.export-actions .btn-close:hover {
+  background-image: var(--nm-sheen);
+  box-shadow: var(--nm-raised-shadow);
+}
+
+/* Slightly softer corners on the small row and header buttons */
+.tabs-save-close-unpinned-btn,
+.tabs-close-unpinned-btn,
+.tab-to-bookmark-save,
+.tab-close-btn {
+  border-radius: 7px;
+}
+
+/* Press: sink in, like the other raised buttons */
+.tabs-save-close-unpinned-btn:active,
+.tabs-close-unpinned-btn:active,
+.tab-to-bookmark-save:active,
+.tab-close-btn:not(.is-disabled):active,
+.badge-reopen:active,
+.badge-active:active,
+#bm-save:active,
+#folder-delete-confirm:active,
+#nm-confirm-ok:active,
+.export-actions .btn-copy:active,
+.export-actions .btn-close:active {
+  box-shadow: var(--nm-raised-pressed);
+}
+
+/* Reopen badge was a flat translucent grey: give it the neutral raised
+   grey of .nm-btn so it reads as clickable in both themes. */
+.badge-reopen {
+  background-color: var(--nm-btn-bottom);
+  background-image: linear-gradient(var(--nm-btn-top), var(--nm-btn-bottom));
+  color: var(--color-text, #222);
+  box-shadow: var(--nm-btn-shadow), inset 0 0 0 1px var(--nm-btn-border);
+}
+.badge-reopen:hover {
+  background-image: linear-gradient(var(--nm-btn-hover-top), var(--nm-btn-hover-bottom));
+}
+
+/* Neutral "Cancel" buttons in dialogs (were flat outline or flat grey):
+   the plain raised grey of .nm-btn, like Export in the Bookmark Manager. */
+#bm-cancel,
+#bm-cancel:hover,
+#folder-delete-cancel,
+#folder-delete-cancel:hover,
+#nm-confirm-cancel,
+#nm-confirm-cancel:hover {
+  background: linear-gradient(var(--nm-btn-top), var(--nm-btn-bottom));
+  border: 1px solid var(--nm-btn-border);
+  box-shadow: var(--nm-btn-shadow);
+  color: var(--color-text, #222);
+  filter: none;
+}
+#bm-cancel:hover,
+#folder-delete-cancel:hover,
+#nm-confirm-cancel:hover {
+  background: linear-gradient(var(--nm-btn-hover-top), var(--nm-btn-hover-bottom));
+}
+#bm-cancel:active,
+#folder-delete-cancel:active,
+#nm-confirm-cancel:active {
+  box-shadow: var(--nm-btn-pressed-shadow);
+}
+
+/* Recent's Sites | Pages switch: same sunken track with a raised choice as
+   the segmented buttons in Settings; the chosen side keeps its accent color. */
+.recent-view-toggle {
+  gap: 2px;
+  padding: 2px;
+  border: 0;
+  border-radius: 9px;
+  overflow: visible;
+  background: rgba(0, 0, 0, 0.07);
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.12);
+}
+[data-theme="dark"] .recent-view-toggle {
+  background: rgba(255, 255, 255, 0.10);
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.6);
+}
+.recent-view-toggle button {
+  border-radius: 7px;
+}
+.recent-view-toggle button + button {
+  border-left: 0;
+}
+/* The older dark-theme rule dims Cancel's text; keep it readable on the raised grey */
+:root[data-theme="dark"] #bm-cancel,
+:root[data-theme="dark"] #bm-cancel:hover {
+  color: var(--color-text, #eee);
+}
