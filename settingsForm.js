@@ -182,7 +182,7 @@ ${segmentedHtml(
           ['off', 'Off'],
      ],
      `<div id="click-history-hint" class="setting-hint"></div>
-    <div class="ctl-line"><button id="erase-click-history" type="button">Erase all bookmark use…</button></div>`
+    <div class="ctl-line ctl-under"><button id="erase-click-history" type="button">Erase all bookmark use…</button></div>`
 )}
 
 </div>`;

@@ -7,7 +7,7 @@
   top: 0;
   right: 0;
   bottom: 0;
-  width: 380px; /* 360 + the 10px extra padding on each side */
+  width: 400px; /* 20px wider than before so long checkbox texts take fewer lines */
   max-width: 100vw;
   z-index: 16000; /* above dropdowns, below modals and toasts */
   display: flex;
@@ -85,7 +85,7 @@
   flex-direction: column;
   align-items: stretch;
   gap: 5px;
-  margin: 8px 0;
+  margin: 7px 0;
   font-size: inherit; /* style.css sets 16px on .form-row; the panel is a step smaller */
 }
 
@@ -96,6 +96,7 @@
 
 .settings-panel .form-row > label {
   min-width: 0;
+  margin: 0; /* style.css adds 4px above and below every label; the row gap is enough */
 }
 
 /* Controls keep their own width (see settings-form.css) */
@@ -133,4 +134,11 @@
 
 .settings-panel-version {
   color: var(--color-text-light);
+}
+
+
+/* A little more air between the checkbox rows (their labels lost style.css's
+   4px margins above). */
+.settings-panel .form-row.checkbox {
+  margin: 10px 0;
 }

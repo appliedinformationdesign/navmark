@@ -305,6 +305,15 @@
   text-overflow: ellipsis;
 }
 
+/* Bookmark use hint: the Off and Pause texts are longer, so this one wraps
+   (2 lines reserved so the rows below don't jump when the choice changes). */
+.settings-form #click-history-hint {
+  white-space: normal;
+  overflow: visible;
+  line-height: 1.35;
+  min-height: 2.7em;
+}
+
 /* Start folder list: as wide as its text, never wider than the column */
 .settings-form select#default-folder-select {
   width: auto;
@@ -323,6 +332,16 @@
 @media (min-width: 641px) {
   .options-container .settings-form .setting-hint {
     margin-left: 270px;
+  }
+
+  /* A button under a control (Erase all bookmark use) lines up with the controls too */
+  .options-container .settings-form .ctl-under {
+    flex-basis: 100%;
+    margin-left: 270px;
+  }
+
+  .options-container .settings-form #click-history-hint {
+    max-width: 340px;
   }
 
   /* Keep the start-folder list beside its label */
