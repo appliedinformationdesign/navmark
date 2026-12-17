@@ -213,8 +213,16 @@ input.pill-input {
   min-width: 0;
   display: inline-flex;
   align-items: center;
-  gap: 4px;
-  padding: 0 9px 0 10px;
+  gap: 2px;
+  padding: 0 3px 0 7px;
+}
+
+/* Room at the right end of the box for the clear ×, so the logo and ▾ never
+ * sit under it (and don't jump when typing makes the × appear). */
+#web-search-container .search-combo-inner { padding-right: 23px; }
+#web-search-clear {
+  padding-bottom: 0;   /* was 5px, which sat the × higher than the other pills' × */
+  right: -1px;
 }
 #engine-button .engine-icon {
   width: 16px;
