@@ -87,7 +87,7 @@
 <!-- ── TABS ───────────────────────────────────────────────── -->
 
 <details class="howto-details">
-<summary><h2>Tabs and Recent</h2></summary>
+<summary><h2>Tabs</h2></summary>
 
 <p>The <b>Tabs</b> dropdown lists all open tabs. From there you can:</p>
 <ul>
@@ -102,14 +102,23 @@
 </details>
 
 
+<!-- ── RECENT ───────────────────────────────────────────────── -->
+
+<details class="howto-details">
+<summary><h2>Recent</h2></summary>
+
+<p>The <b>Recent</b> dropdown shows the recent browsing history that is collected by all Chrome/Chromium browsers. Navmark displays up to 2,000 visits from the last 90 days. It is handy for finding a tab you closed by mistake. <b>Sites</b> groups visits by website; <b>Pages</b> lists each page. You can repoen a closed tab, or bookmark it for later. </p>
+</details>
+
+
 <!-- ── BOOKMARKS ──────────────────────────────────────────── -->
 
 <details class="howto-details">
 <summary><h2>Bookmarks</h2></summary>
 
 <ul>
-  <li><b>Add</b> <span class="chrome-only">using the Chrome star <img src="icons/chromestar.png" alt="Chrome bookmark star" class="inline-icon" style="height:18px; vertical-align:middle;"> in the address bar (best and recommended method!)</span><span class="firefox-only" hidden>using the bookmark star in the address bar (best and recommended method!)</span></li>
-  <li><b>Add manually</b> with the Add Bookmark card in every folder, or by right-clicking any page.</li>
+  <li><b>Add</b> <span class="chrome-only">using the Chrome star <img src="icons/chromestar.png" alt="Chrome bookmark star" class="inline-icon" style="height:18px; vertical-align:middle;"> in the address bar (best and recommended method!)</span><span class="firefox-only" hidden>using the bookmark star in the address bar (best and recommended method)</span></li>
+  <li><b>Add manually</b> with the Add Bookmark card in every folder, or by right-clicking any page and selecting the Navmark menu item → Save this page to Navmark .</li>
   <li><b>Reorder</b> by dragging within a folder.</li>
   <li><b>Drop</b> on a folder or a breadcrumb to move.</li>
   <li><b>Select several</b> with the checkmark icon or Ctrl/Cmd-click, then move, open, or delete them as a group.</li>
@@ -154,15 +163,15 @@
 <summary><h2>My Bookmark Use (off unless you turn it on)</h2></summary>
 
 <p>My Bookmark Use empowers you to see your own use patterns: which bookmarks you open often, which you rarely use, and which you never open. That makes it easy to spot bookmarks that are no longer useful.</p> 
-<p>Websites, search engines and advertisers already keep track of what you click. Why shouldn't you have your own record?</p>
-<p>It is off when you install Navmark. To try it, turn <b>Bookmark use</b> to <b>On</b> in Settings, or click <b>Turn on</b> in <b>⚙ Settings → My Bookmark Use</b>. Give it a month or two to collect data, then see what it tells you.</p>
+<p>Websites, search engines, and advertisers already keep track of what you click. Why shouldn't you have your own record?</p>
+<p>It is off when you install Navmark. To try it go to <b>⚙ Settings → My Bookmark Use</b> and turn it to <b>On</b>. Give it a month or two to collect data, then see what it tells you. Pause it or turn it off at any time.</p>
 <ul>
-  <li><b>What it records:</b> for each bookmark, how many times you opened it from Navmark, and when. Not the pages you visit, not your searches, and not bookmarks opened from your browser's own bookmarks bar or menu.</li>
-  <li><b>Where it stays:</b> only on this computer, inside Navmark. Navmark never sends it anywhere, and your browser does not sync it to your other devices. Uninstalling Navmark erases it.</li>
-  <li><b>Who can see it:</b> only someone using this same browser profile on this computer. Other computer accounts and other browser profiles have their own separate Navmark. If you share a browser profile, you can pause bookmark use for 24 hours, turn it off, or erase it completely.</li>
+  <li><b>What it records:</b> for each bookmark, <b>My Bookmark Use</b> records how many times you opened it from Navmark, and when. Not the pages you visit, not your searches, and not bookmarks opened from your browser's own bookmarks bar or menu.</li>
+  <li><b>Where it stays:</b> only on this computer, inside Navmark. Navmark never sends it anywhere, and your browser does not sync it to your other devices. Uninstalling Navmark erases it. All of this is verifiable via code inspection on the public Github listing.</li>
+  <li><b>Who can see your Bookmark Use:</b> only someone using this same browser profile on this computer. Other computer accounts and other browser profiles have their own separate Navmark. If you share a browser profile, you can pause bookmark use for 24 hours, turn it off, or erase it completely.</li>
   <li><b>Erasing:</b> In Settings → Bookmark use, you can permanently erase all bookmark use records.</li>
   
-  <li><b>Erasing:</b>In My Bookmark Use you can also erase all click count records without erasing a bookmark, or you can erase a bookmark together with its click records.  </li>
+  <li><b>Erasing:</b> In My Bookmark Use you can also erase all click count records without erasing a bookmark, or you can erase a bookmark together with its click records.  </li>
   <li><b>Sorting:</b>  Use the various sort functions to identify unused bookmarks that may no longer be wanted, or that might be transferred to an archive folder to clear away clutter.  It may also be interesting to see what links you visit most often, over time, or in a recent period of time. Explore how you use the web with Navmark.</li>
 
 </ul>
@@ -178,7 +187,7 @@
 <ul>
   <li>Navmark works with your existing browser bookmarks and keeps its data in your browser profile.</li>
   <li>No analytics, tracking, ads, or third-party scripts. Nothing is uploaded to any Navmark server.</li>
-  <li>It does not change your sync or account settings.</li>
+  <li>Navmark does not change your sync or account settings.</li>
   <li><b>Site icons</b> may be loaded from the websites themselves<span class="chrome-only"> or Google's favicon service</span>, which can see your IP address. Turn this off in Settings to use letter icons instead.</li>
   <li><b>My Bookmark Use</b> is off unless you turn it on, and stays on this computer. See the section above.</li>
   <li><b>Discovery</b> sends titles and URLs to ChatGPT, Perplexity, or Claude only when you choose to. Their privacy policies apply.</li>
@@ -193,7 +202,7 @@
 </ul>
 </details>
 
-<p>Full policies are available at:<br>
+<p>Full Navmark policies are available at:<br>
   <a href="https://appliedinformationdesign.com/tabmark-app-privacy-policy/"
      target="_blank" class="option-page-link">
      Navmark Privacy Policy
@@ -208,8 +217,8 @@
 
  <p><b>Navmark is free and open source.</b> Every feature is included. No license, account, or trial.</p>
 
-<p>I created Navmark to help the world get organized and to make it easy for people to get where they want to go online everyday.  Even in the age of AI, URLs and bookmarks are still useful.  Navmark is my contribution to the world under the GPL, but if you'd like to Buy Me a Coffee<!-- TODO: link Buy Me a Coffee once the tip account exists -->, I would be grateful.</p>
-<p>If you have plaudits or bug-fixes or complaints please send them <a href="https://appliedinformationdesign.com/contact/" target="_blank" class="option-page-link">here</a>. I can't respond to every note, but I read them all and appreciate them.</p>
+<p>I created Navmark to help the world get organized and to make it easy for people to get where they want to go online everyday.  Even in the age of AI, URLs and bookmarks are still useful.  Navmark is my contribution to the world under the GPL. If you like you can Buy Me a Coffee<!-- TODO: link Buy Me a Coffee once the tip account exists -->, I am grateful for your support for the project.</p>
+<p>If you have plaudits, suggestions, or complaints please send them <a href="https://appliedinformationdesign.com/contact/" target="_blank" class="option-page-link">here</a>. I can't respond to every note, but I read them all and appreciate them.</p>
 
 </section>
 
