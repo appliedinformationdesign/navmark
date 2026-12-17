@@ -9281,6 +9281,10 @@ async function initSearchEnginesUI() {
      const clearBtn = document.getElementById('web-search-clear');
 
      if (!btn || !menu || !input || !clearBtn) return;
+     // Run once: onReady calls this and also queues a DOMContentLoaded call. When storage
+     // answers quickly both run, every listener is wired twice, and the menu opens then shuts.
+     if (initSearchEnginesUI.done) return;
+     initSearchEnginesUI.done = true;
 
      const STORAGE_KEY = ENGINE_STORAGE_KEY;
      const QUERY_KEY = 'web.lastQuery';
@@ -9375,7 +9379,7 @@ async function initSearchEnginesUI() {
      });
 
      document.addEventListener('click', (e) => {
-          if (e.target === btn || menu.contains(e.target)) return;
+          if (btn.contains(e.target) || menu.contains(e.target)) return; // logo + caret are inside btn
           closeMenu();
      });
 
