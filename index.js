@@ -2702,7 +2702,7 @@ function shortTitle(title, url = '', max = 200) {
 
 // ----- open counts for the pop-ups (kept in memory so pop-ups render instantly) -----
 let usageCache = null;
-let usageOff = true; // click history is off until the user turns it on
+let usageOff = true; // bookmark use (click history) is off until the user turns it on
 
 // Purpose: load the open counts and on/off state once and keep them fresh when they change.
 function initUsageCache() {
@@ -4769,7 +4769,7 @@ async function wireManageMode(modal, b) {
      await wireMoveControls({ modal, bookmark: b });
      attachModalActions(modal, b);
 
-     // "My Click History": close this manager and open the all-bookmarks usage pop-up.
+     // "My Bookmark Use": close this manager and open the all-bookmarks usage pop-up.
      modal.querySelector('#bookmark-click-history')?.addEventListener('click', async () => {
           closeBookmarkManagerModalFor(modal);
           updateDropdownAnchorVars?.();
@@ -4919,9 +4919,9 @@ function renderManageHtml(b) {
     <div class="bm-field bm-usage-field">
       <div class="bm-usage-head">
         <div class="bm-label">Your use of this bookmark</div>
-        <button type="button" id="bookmark-click-history" class="nm-btn" title="See every bookmark's opens, sorted">My Click History</button>
+        <button type="button" id="bookmark-click-history" class="nm-btn" title="See every bookmark's use, sorted">My Bookmark Use</button>
       </div>
-      ${usageStripFor(b) || (usageOff ? '<div class="bm-usage-off">Click history is off. Turn it on in Settings or My Click History.</div>' : '')}
+      ${usageStripFor(b) || (usageOff ? '<div class="bm-usage-off">Bookmark use is off. Turn it on in Settings or My Bookmark Use.</div>' : '')}
     </div>
   </div>`;
 }
@@ -9435,7 +9435,7 @@ async function initSearchEnginesUI() {
 // BEGIN HELP MENU (⚙ Settings ▾ -> Settings / Discover / How-To)
 //----------------------------------------------------------------
 // Builds the top-right ⚙ Settings ▾ dropdown (ids still say 'help') and wires its items.
-// Order: Settings first (most used), then Discover, My Click History, then How-To.
+// Order: Settings first (most used), then Discover, My Bookmark Use, then How-To.
 function initHelpMenuUI() {
      const btn = document.getElementById('help-button');
      const menu = document.getElementById('help-menu');
@@ -9444,7 +9444,7 @@ function initHelpMenuUI() {
      const ITEMS = [
           { key: 'settings', label: 'Settings' },
           { key: 'discover', label: 'Discover', proOnly: true },
-          { key: 'history', label: 'My Click History' },
+          { key: 'history', label: 'My Bookmark Use' },
           { key: 'howto', label: 'How-To' },
      ];
 

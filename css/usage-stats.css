@@ -37,7 +37,7 @@
   margin: 10px 0 0;
 }
 
-/* Bookmark Manager: label on the left, My Click History button on the right */
+/* Bookmark Manager: label on the left, My Bookmark Use button on the right */
 .bm-usage-head {
   display: flex;
   align-items: center;
@@ -55,5 +55,5 @@
   padding-top: 0;
 }
 
-/* Bookmark Manager note shown while click history is off */
+/* Bookmark Manager note shown while bookmark use is off */
 .bm-usage-off { font-size: 13px; color: var(--color-text); opacity: .75; }
