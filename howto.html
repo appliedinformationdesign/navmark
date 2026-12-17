@@ -45,12 +45,14 @@
 
 <ul>
   <li><b>Open Navmark</b> with a new tab (<b>Ctrl+T</b>), or the Navmark toolbar icon.</li>
-  <li><b>Click bookmark</b> to open. Right-click or stylus to edit. Drag to move.</li>
+  <li><b>Click bookmark</b> to open. Right-click or click its pencil to edit. Drag to move.</li>
   <li><b>Click a folder</b> for quick view; double-click it to open full view. Click breadcrumb bar at top to go back up.</li>
   <li><b>Drag</b> bookmarks and folders to reorder them.</li>
   <li><b>Drop</b> bookmarks and folders down into folders, or up into breadcrumb bar folders.</li>
   <li><b>Search</b> with the <b>Bookmarks</b>, <b>Folders</b>, <b>Tabs</b>, and <b>Recent</b> dropdowns.</li>
   <li>Use the <b>Tabs</b> dropdown to bookmark, pin protect, or close tabs without leaving Navmark.</li>
+  <li><b>Search the web</b> from the box at top right. Click the small logo ▾ beside it to choose Google, DuckDuckGo (the default), Bing, Brave, or your browser's default search engine.</li>
+  <li><b>Settings</b> (⚙ at top right) sets the theme, background, bookmark size, grid columns, folder placement, start folder, and more.</li>
   <li><b>Add new bookmark</b> with the <span class="chrome-only">Chrome star <img src="icons/chromestar.png" alt="Chrome bookmark star" class="inline-icon" style="height:18px; vertical-align:middle;"></span><span class="firefox-only" hidden>bookmark star</span> in the address bar, or with the Add Bookmark card.</li>
 </ul>
 
@@ -64,7 +66,7 @@
   <li><b>↑ ↓</b>: move through dropdown results; <b>Enter</b> opens the highlighted item</li>
   <li><b>Esc</b>: clear the search and close dropdowns</li>
   <li><b>Ctrl/Cmd-click</b> bookmarks: select several to move, open, or delete together</li>
-  <li><b>Right-click any web page or link</b>: bookmark the page or the link</li>
+  <li><b>Right-click any web page or link</b>: bookmark the page or the link, or search for selected text with your chosen search engine</li>
 </ul>
 
 
@@ -98,7 +100,6 @@
   <li><b>Close Unpinned Tabs</b>: closes every unpinned tab without saving. Use to clear tab clutter when you know that you don't need any of your unpinned tabs.</li>
 </ul>
 
-<p>The <b>Recent</b> dropdown searches your recent browsing history (up to 2,000 visits from the last 90 days), handy for finding a tab you closed by mistake. <b>Sites</b> groups visits by website; <b>Pages</b> lists each page.</p>
 </details>
 
 
@@ -107,7 +108,7 @@
 <details class="howto-details">
 <summary><h2>Recent</h2></summary>
 
-<p>The <b>Recent</b> dropdown shows the recent browsing history that is collected by all Chrome/Chromium browsers. Navmark displays up to 2,000 visits from the last 90 days. It is handy for finding a tab you closed by mistake. <b>Sites</b> groups visits by website; <b>Pages</b> lists each page. You can repoen a closed tab, or bookmark it for later. </p>
+<p>The <b>Recent</b> dropdown shows the browsing history your browser already keeps. Navmark displays up to 2,000 visits from the last 90 days. It is handy for finding a tab you closed by mistake. <b>Sites</b> groups visits by website; <b>Pages</b> lists each page. You can reopen a closed tab, or bookmark it for later.</p>
 </details>
 
 
@@ -117,8 +118,8 @@
 <summary><h2>Bookmarks</h2></summary>
 
 <ul>
-  <li><b>Add</b> <span class="chrome-only">using the Chrome star <img src="icons/chromestar.png" alt="Chrome bookmark star" class="inline-icon" style="height:18px; vertical-align:middle;"> in the address bar (best and recommended method!)</span><span class="firefox-only" hidden>using the bookmark star in the address bar (best and recommended method)</span></li>
-  <li><b>Add manually</b> with the Add Bookmark card in every folder, or by right-clicking any page and selecting the Navmark menu item → Save this page to Navmark .</li>
+  <li><b>Add</b> <span class="chrome-only">using the Chrome star <img src="icons/chromestar.png" alt="Chrome bookmark star" class="inline-icon" style="height:18px; vertical-align:middle;"> in the address bar (recommended)</span><span class="firefox-only" hidden>using the bookmark star in the address bar (recommended)</span></li>
+  <li><b>Add manually</b> with the Add Bookmark card in every folder, or by right-clicking any page and selecting <b>Navmark → Save this page to Navmark</b>.</li>
   <li><b>Reorder</b> by dragging within a folder.</li>
   <li><b>Drop</b> on a folder or a breadcrumb to move.</li>
   <li><b>Select several</b> with the checkmark icon or Ctrl/Cmd-click, then move, open, or delete them as a group.</li>
@@ -135,7 +136,7 @@
 
 <ul>
   <li><b>Add</b> a folder with the dashed <b>Add Folder</b> card.</li>
-  <li><b>Rename</b> by right-click or stylus-click a folder card. <b>Esc</b> to cancel.</li>
+  <li><b>Rename</b> by right-clicking a folder card or clicking its pencil. <b>Esc</b> to cancel.</li>
   <li><b>Placement:</b> in <b>Settings → Folders</b>, show folders below the bookmarks in A to Z order (the default), in the bookmark grid, or both.</li>
   <li>In the grid, drop a bookmark on the <b>middle</b> of a folder to put it inside, or on its <b>left or right edge</b> to place it next to the folder.</li>
   <li>Drag folders into other folders, or up onto the breadcrumb trail.</li>
@@ -144,13 +145,13 @@
 </details>
 
 
-<!-- ── DISCOVERY ──────────────────────────────────────────── -->
+<!-- ── DISCOVER ──────────────────────────────────────────── -->
 
 <details class="howto-details">
-<summary><h2>Discovery</h2></summary>
-<p>Use a folder to create a related collection of URLs, and submit the collection to an AI LLM.</p>
+<summary><h2>Discover</h2></summary>
+<p>Use a folder to create a related collection of URLs, and submit the collection to an AI assistant.</p>
 <p>Open a folder, then choose <b>⚙ Settings → Discover</b> to send the selected folder's bookmark titles and URLs to ChatGPT, Perplexity, or Claude and get suggestions for related sites.</p>
-<p>Alternatively, copy the prompt and submit the query and urls to any other LLM of your choosing</p>
+<p>Alternatively, copy the prompt and submit the query and URLs to any other AI assistant of your choosing.</p>
 <p>Review the prompt and be aware of AI provider privacy policies and your own privacy requirements before you send.</p>
 <p><small>The 4,000-character limit and sign-in requirements shown in Discover were correct as of January 2027. They are set by each AI provider, not by Navmark, and can change at any time.</small></p>
 
@@ -162,17 +163,15 @@
 <details class="howto-details">
 <summary><h2>My Bookmark Use (off unless you turn it on)</h2></summary>
 
-<p>My Bookmark Use empowers you to see your own use patterns: which bookmarks you open often, which you rarely use, and which you never open. That makes it easy to spot bookmarks that are no longer useful.</p> 
+<p>My Bookmark Use lets you see your own use patterns: which bookmarks you open often, which you rarely use, and which you never open. That makes it easy to spot bookmarks that are no longer useful.</p> 
 <p>Websites, search engines, and advertisers already keep track of what you click. Why shouldn't you have your own record?</p>
-<p>It is off when you install Navmark. To try it go to <b>⚙ Settings → My Bookmark Use</b> and turn it to <b>On</b>. Give it a month or two to collect data, then see what it tells you. Pause it or turn it off at any time.</p>
+<p>It is off when you install Navmark. To try it, go to <b>⚙ Settings → My Bookmark Use</b> and turn it to <b>On</b>. Give it a month or two to collect data, then see what it tells you. Pause it or turn it off at any time.</p>
 <ul>
   <li><b>What it records:</b> for each bookmark, <b>My Bookmark Use</b> records how many times you opened it from Navmark, and when. Not the pages you visit, not your searches, and not bookmarks opened from your browser's own bookmarks bar or menu.</li>
-  <li><b>Where it stays:</b> only on this computer, inside Navmark. Navmark never sends it anywhere, and your browser does not sync it to your other devices. Uninstalling Navmark erases it. All of this is verifiable via code inspection on the public Github listing.</li>
+  <li><b>Where it stays:</b> only on this computer, inside Navmark. Navmark never sends it anywhere, and your browser does not sync it to your other devices. Uninstalling Navmark erases it. All of this is verifiable via code inspection on the public GitHub listing.</li>
   <li><b>Who can see your Bookmark Use:</b> only someone using this same browser profile on this computer. Other computer accounts and other browser profiles have their own separate Navmark. If you share a browser profile, you can pause bookmark use for 24 hours, turn it off, or erase it completely.</li>
-  <li><b>Erasing:</b> In Settings → Bookmark use, you can permanently erase all bookmark use records.</li>
-  
-  <li><b>Erasing:</b> In My Bookmark Use you can also erase all click count records without erasing a bookmark, or you can erase a bookmark together with its click records.  </li>
-  <li><b>Sorting:</b>  Use the various sort functions to identify unused bookmarks that may no longer be wanted, or that might be transferred to an archive folder to clear away clutter.  It may also be interesting to see what links you visit most often, over time, or in a recent period of time. Explore how you use the web with Navmark.</li>
+  <li><b>Erasing:</b> In Settings → Bookmark use, you can permanently erase all bookmark use records. In My Bookmark Use you can also erase all click count records without erasing a bookmark, or you can erase a bookmark together with its click records.</li>
+  <li><b>Sorting:</b> Use the various sort functions to identify unused bookmarks that may no longer be wanted, or that might be transferred to an archive folder to clear away clutter. It may also be interesting to see what links you visit most often, over time, or in a recent period of time. Explore how you use the web with Navmark.</li>
 
 </ul>
 </details>
@@ -190,7 +189,7 @@
   <li>Navmark does not change your sync or account settings.</li>
   <li><b>Site icons</b> may be loaded from the websites themselves<span class="chrome-only"> or Google's favicon service</span>, which can see your IP address. Turn this off in Settings to use letter icons instead.</li>
   <li><b>My Bookmark Use</b> is off unless you turn it on, and stays on this computer. See the section above.</li>
-  <li><b>Discovery</b> sends titles and URLs to ChatGPT, Perplexity, or Claude only when you choose to. Their privacy policies apply.</li>
+  <li><b>Discover</b> sends titles and URLs to ChatGPT, Perplexity, or Claude only when you choose to. Their privacy policies apply.</li>
 </ul>
 
 <details class="howto-details howto-details-small">
@@ -215,10 +214,9 @@
 
 <h2>The Navmark Story</h2>
 
- <p><b>Navmark is free and open source.</b> Every feature is included. No license, account, or trial.</p>
+<p><b>Navmark is free and open source.</b> Every feature is included. No paid license, account, or trial is required. And Navmark is designed from the ground up to protect your privacy.</p>
 
-<p>I created Navmark to help the world get organized and to make it easy for people to get where they want to go online everyday.  Even in the age of AI, URLs and bookmarks are still useful.  Navmark is my contribution to the world under the GPL. If you like you can Buy Me a Coffee<!-- TODO: link Buy Me a Coffee once the tip account exists -->, I am grateful for your support for the project.</p>
-<p>If you have plaudits, suggestions, or complaints please send them <a href="https://appliedinformationdesign.com/contact/" target="_blank" class="option-page-link">here</a>. I can't respond to every note, but I read them all and appreciate them.</p>
+<p>I created Navmark to help the world get organized. I want to make it easy for people to get where they want to go online every day with as little stress as possible. Even in the age of AI, URLs and bookmarks are still useful. Navmark is my contribution to the world under the GPL. If you like, you can <!-- TODO: put the Buy Me a Coffee page address in href before the Chrome Web Store upload --><a href="#" target="_blank" class="option-page-link">buy me a coffee</a>. I'm grateful for your support for the project. If you have plaudits, suggestions, or complaints, please send them through my <a href="https://appliedinformationdesign.com/contact/" target="_blank" class="option-page-link">contact page</a>.</p>
 
 </section>
 
