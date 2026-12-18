@@ -112,14 +112,6 @@ function sendOpenTabsUpdate() {
      });
 }
 
-/**
- * Saves the last folder the user viewed (as lastFolderId).
- * Note: nothing calls this, and the page itself saves 'lastOpenFolderId'.
- */
-export async function persistCurrentFolderId(folderId) {
-     await chrome.storage.local.set({ lastFolderId: String(folderId) });
-}
-
 // ---------------------------------------------------------
 // 3. INSTALL / UPDATE DEFAULTS
 // ---------------------------------------------------------
