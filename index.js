@@ -2205,7 +2205,6 @@ watchBackgroundChanges();
 // Builds one bookmark card: favicon (or letter icon), title, select box and pencil,
 // then wires click-to-open, right-click manager, drag and drop, and the hover pop-up.
 // Returns the card; it is appended to bookmarkGrid only if one is passed in.
-// Note: the title is inserted as HTML, so < or & in a title is read as markup (log #13).
 function renderBookmarkCard(b, bookmarkGrid) {
      if (!b || !b.id || !b.url) {
           return null;
@@ -2262,7 +2261,7 @@ function renderBookmarkCard(b, bookmarkGrid) {
   <div class="bookmark-favicon-title">
     <div class="bookmark-favicon-row">
       <div class="favicon-only">
-        <img src="${finalIcon}" alt="Favicon" class="bookmark-favicon" />
+        <img src="${escapeHtml(finalIcon)}" alt="Favicon" class="bookmark-favicon" />
       </div>
 
       <div class="two-bookmark-controls">
@@ -2272,7 +2271,7 @@ function renderBookmarkCard(b, bookmarkGrid) {
     </div>
 
     <div class="bookmark-title-area">
-      <div class="bookmark-title">${b.title}</div>
+      <div class="bookmark-title">${escapeHtml(b.title)}</div>
     </div>
   </div>
 `;
@@ -2795,6 +2794,16 @@ function initHovercardPref() {
      });
 }
 
+// Makes any text safe to put inside HTML: turns & < > " ' into their HTML codes,
+// so a title like "Tom & Jerry <3" shows exactly as typed and can never add markup.
+// Use it for every title, URL or folder name that goes into innerHTML.
+function escapeHtml(text) {
+     return String(text ?? '').replace(
+          /[&<>"']/g,
+          (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]
+     );
+}
+
 // Makes a readable title for the hover pop-up: the bookmark title, or the site and
 // path when the title is empty or very short, cut to max characters.
 function shortTitle(title, url = '', max = 200) {
@@ -2853,7 +2862,6 @@ function usageStripFor(b) {
 // Builds and shows the bookmark hover pop-up: title, URL, open counts, Bookmark Manager
 // button, usage tips, and a button to hide the pop-up for good. Stays open while the
 // pointer moves between the card and the pop-up.
-// Note: title and URL go in as HTML (same issue as log #13).
 function buildPreview(b, anchorEl) {
      if (hideHovercard) return; //notice user pref for hide
      if (suppressHoverPreview) return; //stop hovercard on manage bookmarks open
@@ -2869,9 +2877,9 @@ function buildPreview(b, anchorEl) {
 
      el.innerHTML = `
 
-<div class="bm-hovercard__title">${titleLine}</div>
+<div class="bm-hovercard__title">${escapeHtml(titleLine)}</div>
 
-<div class="bm-hovercard__url">${urlLine}</div>
+<div class="bm-hovercard__url">${escapeHtml(urlLine)}</div>
 
 <div class="bm-hovercard__cta" role="button" tabindex="0">
   Open in Bookmark Manager   
@@ -5082,8 +5090,6 @@ async function wireCreateMode(modal, { title = '', url = '', suggestedFolderId }
 //------------------------------------------------------
 
 // Builds the Bookmark Manager (manage pop-up) body for one bookmark, ending with its open counts.
-// Note: title and URL go into the textareas as HTML (log #13), so an "&amp;" in a
-// title would come back as "&" on Save.
 function renderManageHtml(b) {
      return `
   <div class="bookmark-modal-body bm-manage">
@@ -5093,12 +5099,12 @@ function renderManageHtml(b) {
 
     <div class="bm-field">
       <label class="bm-label">Title (and optional note):</label>
-      <textarea id="bookmark-title" class="bm-input bm-textarea" rows="2">${b.title}</textarea>
+      <textarea id="bookmark-title" class="bm-input bm-textarea" rows="2">${escapeHtml(b.title)}</textarea>
     </div>
 
     <div class="bm-field">
       <label class="bm-label">URL:</label>
-      <textarea id="bookmark-url" class="bm-input bm-textarea" rows="4">${b.url}</textarea>
+      <textarea id="bookmark-url" class="bm-input bm-textarea" rows="4">${escapeHtml(b.url)}</textarea>
           <label class="bm-checkbox">
                <input type="checkbox" id="preserve-url-format">
                     Allow non-HTTPS URLs (advanced)
@@ -5148,12 +5154,12 @@ function renderCreateHtml({ title = '', url = '', suggestedFolderId = '' }) {
 
       <div class="bm-field">
         <label class="bm-label">Title:</label>
-        <textarea id="new-bm-title" class="bm-input bm-textarea" rows="2">${title}</textarea>
+        <textarea id="new-bm-title" class="bm-input bm-textarea" rows="2">${escapeHtml(title)}</textarea>
       </div>
 
       <div class="bm-field">
         <label class="bm-label">URL:</label>
-        <textarea id="new-bm-url" class="bm-input bm-textarea" rows="3">${url}</textarea>
+        <textarea id="new-bm-url" class="bm-input bm-textarea" rows="3">${escapeHtml(url)}</textarea>
           <label class="bm-checkbox">
                <input type="checkbox" id="preserve-url-format">
                     Allow non-HTTPS URLs (advanced)
@@ -5865,7 +5871,7 @@ function showExportModal(textContent) {
 
      dialog.innerHTML = `
     <div class="export-header">
-      <h3>${title.replace(/</g, '&lt;').replace(/>/g, '&gt;')}</h3>
+      <h3>${escapeHtml(title)}</h3>
     </div>
 
     <div class="export-body">
@@ -6669,16 +6675,27 @@ async function findBookmarks() {
      // Returns a function that wraps each match of q in <mark> for highlighting.
      function makeHighlighter(q) {
           const query = q.trim();
-          if (!query) return (txt) => txt || '';
+          if (!query) return (txt) => escapeHtml(txt);
           const re = new RegExp(query.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'ig');
-          return (txt) => (txt ? String(txt).replace(re, (m) => `<mark>${m}</mark>`) : '');
+          // Escape the text around and inside each match, so only our <mark> tags are HTML.
+          return (txt) => {
+               const s = String(txt ?? '');
+               let out = '';
+               let last = 0;
+               s.replace(re, (m, offset) => {
+                    out += escapeHtml(s.slice(last, offset)) + `<mark>${escapeHtml(m)}</mark>`;
+                    last = offset + m.length;
+                    return m;
+               });
+               return out + escapeHtml(s.slice(last));
+          };
      }
 
      // --- Helper: Render a "page" of results (lazy loading) -----------------
 
      // Draws the next 200 results into the dropdown (or starts over with reset).
      // Clicking the icon, title or URL opens the bookmark; clicking the folder path
-     // goes to that folder. Note: text goes in as HTML (log #13).
+     // goes to that folder. All text is escaped (escapeHtml) before it goes in.
      function renderBookmarkPage({ reset = false } = {}) {
           if (reset) {
                bookmarkBody.innerHTML = '';
@@ -6714,7 +6731,7 @@ async function findBookmarks() {
                const faviconUrl = getInitialIconSrc(b.title, b.url); // honors favicon/letter toggle
 
                item.innerHTML = `
-            <img src="${faviconUrl}" class="bookmark-search-result-favicon bookmark-click-url" />
+            <img src="${escapeHtml(faviconUrl)}" class="bookmark-search-result-favicon bookmark-click-url" />
             <div class="bookmark-search-main">
               <div class="bookmark-line">
                 <span class="bookmark-search-results-title bookmark-click-url-title">
@@ -6722,15 +6739,13 @@ async function findBookmarks() {
                 </span>
               </div>
               <div class="bookmark-line small url">
-                <a class="bookmark-click-url-link" href="${
-                     b.url
-                }" target="_blank" rel="noopener noreferrer">
+                <a class="bookmark-click-url-link" href="${escapeHtml(b.url)}" target="_blank" rel="noopener noreferrer">
                   ${hi(b.url)}
                 </a>
               </div>
             </div>
             <div class="bookmark-folder-path bookmark-click-folder" title="Go to folder">
-              ${folderPath}
+              ${escapeHtml(folderPath)}
             </div>
           `;
 
@@ -7996,7 +8011,7 @@ async function findTabs() {
 
      // Draws one row per tab: Bookmark and Close buttons, pin button, icon, title and
      // address. Rows for other windows say so on the Close button. Pinned tabs can't
-     // be closed here. Note: titles and addresses go in as HTML (log #13).
+     // be closed here.
      const renderTabs = (results) => {
           log('[renderTabs] called, results length =', results.length);
 
@@ -8073,9 +8088,9 @@ async function findTabs() {
   </div>
 
   <div class="tab-main" role="button" tabindex="0" data-tab-id="${tab.id}">
-    <img src="${iconSrc || ''}" class="tab-search-favicon" alt="">
-    <span class="tab-search-title">${tab.title || ''}</span>
-    <span class="tab-search-url">${tab.url || ''}</span>
+    <img src="${escapeHtml(iconSrc)}" class="tab-search-favicon" alt="">
+    <span class="tab-search-title">${escapeHtml(tab.title)}</span>
+    <span class="tab-search-url">${escapeHtml(tab.url)}</span>
   </div>
 `;
 
@@ -8709,12 +8724,8 @@ async function findHistorySearch() {
           });
      })();
 
-     // Escapes &, <, >, quotes so text can go safely into HTML.
-     const esc = (s = '') =>
-          s.replace(
-               /[&<>"']/g,
-               (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]
-          );
+     // Short name for the shared escapeHtml helper used throughout this dropdown.
+     const esc = escapeHtml;
 
      // "45s ago", "12m ago", "3h ago", "6d ago" for a visit time.
      const timeAgo = (t = 0) => {
@@ -10158,8 +10169,8 @@ window.openBookmarkSaveModal = async function openBookmarkSaveModal({ title, url
                          title: '',
                          message:
                               'Could not save bookmark.<br><br>' +
-                              `URL: <strong>${String(finalUrl).replace(/</g, '&lt;')}</strong><br><br>` +
-                              `Error: ${String(err?.message || err)}`,
+                              `URL: <strong>${escapeHtml(finalUrl)}</strong><br><br>` +
+                              `Error: ${escapeHtml(err?.message || err)}`,
                          okText: 'OK',
                     });
                }
@@ -10577,7 +10588,6 @@ async function findFolders() {
      }
 
      // Draw the Folders dropdown rows (duplicated top folders get account/device labels).
-     // Note: folder names go in as HTML (log #13).
      function renderFolder(results) {
           // 🔹 Clear only the scrolling/body area; leave header intact
           folderBody.innerHTML = '';
@@ -10601,7 +10611,7 @@ async function findFolders() {
                row.innerHTML = `
                <span class="folder-search-title">
                     <span class="folder-indent"></span>
-                    ${indent(f.depth)} &nbsp; ${folderDisplayTitle(f.title, f.id)}
+                    ${indent(f.depth)} &nbsp; ${escapeHtml(folderDisplayTitle(f.title, f.id))}
                </span>
 
                <span class="folder-search-stats">
