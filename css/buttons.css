@@ -225,12 +225,6 @@
 .recent-view-toggle button + button {
   border-left: 0;
 }
-/* The older dark-theme rule dims Cancel's text; keep it readable on the raised grey */
-:root[data-theme="dark"] #bm-cancel,
-:root[data-theme="dark"] #bm-cancel:hover {
-  color: var(--color-text, #eee);
-}
-
 /* Bookmark hover pop-up: green "Open in Bookmark Manager" and red "Hide
    pop-up". Same raised sheen; their hard black outline becomes the soft
    hairline the other raised buttons use (still 1px, so no size change). */

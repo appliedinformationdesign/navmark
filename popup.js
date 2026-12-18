@@ -7,9 +7,7 @@
 document.addEventListener('DOMContentLoaded', () => {
   const toggle = document.getElementById('toggle-newtab');
 
-  // If your popup.html still uses id="open-tabmark", keep it for now.
-  // Better: rename the HTML id to "open-navmark" and update this line.
-  const openBtn = document.getElementById('open-navmark') || document.getElementById('open-tabmark');
+  const openBtn = document.getElementById('open-tabmark'); // "Open Navmark" button (old id)
 
   if (!toggle || !openBtn) return;
 

@@ -151,18 +151,6 @@
   border-color: rgba(255, 255, 255, 0.12);
 }
 
-/* ── DARK: add-bookmark card ────────────────────────────────────────── */
-
-:root[data-theme="dark"] .bookmark-card-add {
-  border-color: rgba(255, 255, 255, 0.25);
-  color: rgba(255, 255, 255, 0.40);
-}
-
-:root[data-theme="dark"] .bookmark-card-add:hover {
-  border-color: var(--color-accent);
-  color: var(--color-accent);
-}
-
 
 /* ── 6. ADD BOOKMARK GHOST CARD (.add-refresh-bookmark) ─────────────
  *
@@ -256,19 +244,6 @@
     background-color  0.32s ease;   /* slightly slower than shadow/border — reads as a color blend */
 }
 
-/* Keep icon-side slots at a fixed width so the center folder icon stays
-   visually centered even when the pencil or delete button is absent. */
-.folder-card .icon-side {
-  min-width: 28px;
-}
-
-/* Remove the legacy manual left-shift that was compensating for an asymmetric
-   header layout. With equal-width icon-side slots the image is already centered
-   by text-align: center on .icon-center, so no translateX offset is needed. */
-.folder-card .folder-icon-image {
-  transform: none;
-}
-
 
 /* ── LIGHT: hover ────────────────────────────────────────────────── */
 /*
@@ -344,16 +319,3 @@
 
 
 /* ── ADD SUBFOLDER BUTTON ────────────────────────────────────────── */
-/*
- * Harmonize to design-system primary green #16a34a — matches #bm-save,
- * .bm-btn-primary, etc. Targeted by ID to avoid affecting other .add-item
- * elements. style.css used rgb(52,159,52) with a different hover.
- */
-
-#add-folder-btn {
-  background: #16a34a;
-  border-color: #15803d;
-}
-#add-folder-btn:hover {
-  background: #15803d;
-}
