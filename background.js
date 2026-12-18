@@ -28,8 +28,7 @@ const DEBUG_BOOKMARKS = false; // flip to true when debugging bookmarks.create
 
 const BG_DEV = false; // flip true in dev builds only
 // Background-only logging, silent unless BG_DEV is true.
-// Note: `log` calls itself instead of console.log, so turning BG_DEV on would loop forever.
-const log = (...a) => BG_DEV && log(...a);
+const log = (...a) => BG_DEV && console.log(...a);
 const debug = (...a) => BG_DEV && console.debug(...a);
 const warn  = (...a) => BG_DEV && console.warn(...a);
 
