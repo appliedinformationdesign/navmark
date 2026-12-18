@@ -319,8 +319,8 @@ chrome.storage.onChanged.addListener((changes, area) => {
      if (currentFolderId) refreshBookmarkTreeAndRender(currentFolderId);
 });
 
-//gets a favicon or a letter depending on user toggle
-//call in bookmarks, tabs, and history search dropdowns
+// The one place that picks a card or list icon: Google's site icon for http(s)
+// pages, or a letter icon when Site icons is off or the address isn't a web page.
 function getInitialIconSrc(title, url) {
      const label = title || url || '?';
 
@@ -552,9 +552,6 @@ let suppressMoveCount = 0; //candidate for delection - not used
 let currentFolderId = null;
 let currentFolder = null;
 let folderTitle = null;
-let pendingBookmarkId = null;
-let pendingBookmarkUrl = '';
-let pendingFolderId = null; //NEW
 let justDropped = false; // ✅ Prevent double render after drop
 let addBookmarkModal = null; // --- Add Bookmark Modal Logic ---
 let initialLoadComplete = false; //prevent double bookmark grid load at start
@@ -974,7 +971,7 @@ function updateTileContent(el, { title, url }) {
      if (url != null) {
           el.querySelector('.bm-link')?.setAttribute('href', url);
           const img = el.querySelector('.bm-favicon img');
-          if (img) img.src = getFaviconUrl(url);
+          if (img) img.src = getInitialIconSrc(title ?? el.querySelector('.bm-title')?.textContent, url);
      }
 }
 
@@ -1751,32 +1748,16 @@ function initDropdownAnchoring() {
 // ✅ DOM UTILITY COLLECTORS
 // --------------------
 // Looks up the page's main elements once and returns them by name (stored in the
-// global `ui`). Some ids belong to older pop-ups and may come back null.
+// global `ui`).
 function collectUIElements() {
      return {
           grid: document.getElementById('grid'),
           setDefaultButton: document.getElementById('set-default-button'),
           clearDefaultButton: document.getElementById('clear-default-button'),
           breadcrumbDiv: document.getElementById('breadcrumb'),
-          moveTopSelect: document.getElementById('modal-move-top-select'),
-          confirmModal: document.getElementById('confirm-modal'),
-          titleInput: document.getElementById('modal-title-input'),
-          urlInput: document.getElementById('modal-url-input'),
-          closeButton: document.getElementById('modal-close'),
-          deleteButton: document.getElementById('modal-delete'),
-          openLinkButton: document.getElementById('modal-open-link'),
-          copyUrlButton: document.getElementById('modal-copy-url'),
-          folderConfirmModal: document.getElementById('folder-confirm-modal'),
-          folderTitleInput: document.getElementById('folder-modal-title-input'),
-          folderCloseButton: document.getElementById('folder-modal-close'),
-          folderSaveButton: document.getElementById('folder-modal-save'),
-          folderDeleteButton: document.getElementById('folder-modal-delete'),
           bookmarkGrid: document.getElementById('bookmark-grid'),
           folderGrid: document.getElementById('folder-grid'),
           openBookmarkURL: document.getElementById('openBookmarkURL'),
-          modalMassActions: document.getElementById('modal-mass-actions'),
-          modalOpenAllMarked: document.getElementById('modal-open-all-marked'),
-          modalDeleteAllMarked: document.getElementById('modal-delete-all-marked'),
           bookmarkPositionSelect: document.getElementById('bookmark-position-select'),
      };
 }
@@ -2154,39 +2135,8 @@ function renderBookmarkCard(b, bookmarkGrid) {
      card.dataset.bmid = b.id;
      //card.title = b.url || '';
 
-     // 🔧 NEW: decide initial icon based on the toggle
-     let finalIcon;
-
-     if (!USE_FAVICON_SERVICE) {
-          // Privacy mode: never hit Google
-          finalIcon = generateLetterIcon(b.title);
-     } else {
-          // Existing favicon logic
-          let faviconUrl = '';
-          try {
-               faviconUrl = b.url
-                    ? `https://www.google.com/s2/favicons?sz=48&domain=${new URL(b.url).hostname}`
-                    : '';
-          } catch (e) {
-               faviconUrl = '';
-               //console.log('favicon request to google is empty.');
-          }
-
-          try {
-               if (
-                    !faviconUrl ||
-                    faviconUrl ===
-                         'https://www.google.com/s2/favicons?sz=48&domain=nonexistentdomainforsure12345.com'
-               ) {
-                    finalIcon = generateLetterIcon(b.title);
-               } else {
-                    finalIcon = faviconUrl;
-               }
-          } catch (e) {
-               console.warn('⚠️ Fallback to letter icon due to error:', e);
-               finalIcon = generateLetterIcon(b.title);
-          }
-     }
+     // Site icon or letter icon (honors the Site icons setting).
+     const finalIcon = getInitialIconSrc(b.title, b.url);
 
      card.innerHTML = `
   <div class="bookmark-favicon-title">
@@ -4531,41 +4481,6 @@ function openAddFolderModal(anchorEl = null) {
      });
 }
 
-// --------------------
-// ✅ MODAL LOGIC
-// Saves the old bookmark editor (title and URL boxes in the `ui` elements):
-// updates the bookmark being edited or creates a new one in the current folder.
-async function saveBookmarkFromModal() {
-     if (!ui) {
-          console.error('❌ ui is undefined at time of use in saveBookmarkFromModal');
-     }
-
-     const title = ui.titleInput.value.trim();
-     let url = ui.urlInput.value.trim();
-     if (!title || !url) {
-          nmNotice('Please enter both a title and a URL.');
-          return;
-     }
-     if (!/^https?:\/\//i.test(url)) {
-          url = 'https://' + url;
-     }
-     try {
-          new URL(url);
-     } catch (e) {
-          nmNotice('Please enter a valid URL (e.g., https://example.com)');
-          return;
-     }
-
-     //update or create the bookmark package
-     if (pendingBookmarkId) {
-          await updateBookmarkAndFavicon(pendingBookmarkId, title, url); //update letter immediately
-          ui.confirmModal.style.display = 'none';
-     } else {
-          await createBookmarkWithUserPosition({ parentId: currentFolderId, title, url });
-          ui.confirmModal.style.display = 'none';
-     }
-}
-
 // Creates the folder typed in the Add Folder pop-up inside the current folder,
 // refusing an empty or duplicate name, then redraws and flashes the new folder.
 // Returns true when the pop-up should close.
@@ -5865,8 +5780,8 @@ function updateBookmarkCardInGrid(bookmarkId, { title, url }) {
      }
      if (url != null) {
           if (linkEl) linkEl.setAttribute('href', url);
-          if (favImg && typeof getFaviconUrl === 'function') {
-               favImg.src = getFaviconUrl(url);
+          if (favImg) {
+               favImg.src = getInitialIconSrc(title ?? titleEl?.textContent, url);
           }
      }
 }
@@ -5922,88 +5837,6 @@ async function showFolderDeleteModal(folderOrId) {
      chrome.bookmarks.removeTree(folderId, () => {
           refreshTreeAndShowFolderById(currentFolderId);
      });
-}
-
-// Wires the OLD hidden bookmark editor pop-up (Save / Open / Delete / Copy URL).
-// That pop-up is a leftover kept so older code doesn't crash (log #41); the
-// Bookmark Manager users see is built by showBookmarkModal.
-function attachModalEventHandlers(ui) {
-     // Save button (was 'close')
-     ui.closeButton.textContent = 'Save XXX';
-     ui.closeButton.addEventListener('click', () => {
-          saveBookmarkFromModal();
-     });
-
-     //open link button
-     ui.openLinkButton.addEventListener('click', () => {
-          ui.confirmModal.style.display = 'none';
-          if (pendingBookmarkUrl) {
-               window.open(pendingBookmarkUrl, '_blank', 'noopener,noreferrer');
-          }
-     });
-
-     // Delete
-     ui.deleteButton.addEventListener('click', () => {
-          if (!pendingBookmarkId) {
-               console.warn('No bookmark ID to delete.');
-               return;
-          }
-
-          navmarkConfirm({ title: 'Delete Bookmark', messageText: 'Delete this bookmark?', okText: 'Yes, Delete', cancelText: 'No, Cancel', okDanger: true }).then((ok) => {
-          if (ok) {
-               chrome.bookmarks.remove(pendingBookmarkId, () => {
-                    
-
-                    ui.confirmModal.style.display = 'none';
-               });
-          }
-          });
-     });
-
-     //copy URL
-     // ✅ COPY URL BUTTON
-     ui.copyUrlButton.addEventListener('click', () => {
-          if (!pendingBookmarkUrl) {
-               nmNotice('No URL to copy.');
-               return;
-          }
-
-          navigator.clipboard
-               .writeText(pendingBookmarkUrl)
-               .then(() => {
-                    log('URL copied to clipboard:', pendingBookmarkUrl);
-                    // Optional: UI feedback
-                    nmNotice('URL copied to clipboard!');
-               })
-               .catch((err) => {
-                    console.error('Failed to copy:', err);
-                    nmNotice('Failed to copy URL.');
-               });
-     });
-
-     // --- Helper to detach and reattach live reload listeners ---
-     let liveReloadAttached = true;
-
-     // Call once on page load to sync state
-     updateMassActionsVisibility();
-}
-
-// Wires the OLD hidden folder editor pop-up (Close / Save). A leftover like the one above.
-function attachFolderModalHandlers(ui) {
-     
-
-     ui.folderCloseButton.addEventListener('click', () => {
-          ui.folderConfirmModal.style.display = 'none';
-     });
-
-     ui.folderSaveButton.addEventListener('click', () => {
-          if (!pendingFolderId) return;
-          const newTitle = ui.folderTitleInput.value;
-          chrome.bookmarks.update(pendingFolderId, { title: newTitle }, () => {
-               ui.folderConfirmModal.style.display = 'none';
-          });
-     });
-
 }
 
 // Wires the "new bookmarks go at the start or end" select, if the page has one,
@@ -9167,36 +9000,6 @@ async function updateFindFoldersButtonCount() {
      btn.textContent = `Folders(${count})`;
 }
 
-// Google favicon address for a page, with special icons for Gmail and Drive and
-// the plain Google icon for other google.com sites. Used when a card's address
-// changes. Note: renderBookmarkCard and getInitialIconSrc build the same address their own way.
-function getFaviconUrl(urlString) {
-     try {
-          const url = new URL(urlString);
-
-          if (url.hostname.includes('mail.google.com')) {
-               // Special case for Gmail
-               return 'https://ssl.gstatic.com/ui/v1/icons/mail/rfr/gmail.ico';
-          }
-
-          if (url.hostname.includes('drive.google.com')) {
-               // Example special case for Google Drive
-               return 'https://ssl.gstatic.com/images/branding/product/1x/drive_2020q4_48dp.png';
-          }
-
-          if (url.hostname.endsWith('google.com')) {
-               // For other Google services, default to root google.com
-               return 'https://www.google.com/s2/favicons?sz=48&domain=google.com';
-          }
-
-          // Standard case
-          return `https://www.google.com/s2/favicons?sz=48&domain=${url.hostname}`;
-     } catch (e) {
-          // Invalid URL, use fallback
-          return 'https://www.google.com/s2/favicons?sz=48&domain=nonexistentdomainforsure12345.com';
-     }
-}
-
 // Shows the time ("3:07 PM") and the date on two lines ("Saturday" / "August 30, 2025").
 function updateTimeAndDate() {
      const now = new Date();
@@ -9251,27 +9054,6 @@ async function setupVisibilityChangeWatcher() {
           } else {
                //console.log('✅ No changes on visibility — grid left as-is');
           }
-     });
-}
-
-// Greys out the Open/Delete All Selected buttons when nothing is selected.
-// Note: it finds the hidden legacy copies of these buttons, not the visible
-// Bookmark Manager ones (log #41); updateSelectedActionButtons does the real job.
-function updateMassActionsVisibility() {
-     chrome.storage.local.get(['markedBookmarks'], ({ markedBookmarks }) => {
-          const marked = markedBookmarks || {};
-          const markedCount = Object.keys(marked).length;
-          const openAllBtn = document.querySelector('#modal-open-all-marked');
-          const deleteAllBtn = document.querySelector('#modal-delete-all-marked');
-          const disabled = markedCount === 0;
-
-          [openAllBtn, deleteAllBtn].forEach((btn) => {
-               if (btn) {
-                    btn.disabled = disabled;
-                    btn.style.opacity = disabled ? '0.5' : '1';
-                    btn.style.pointerEvents = disabled ? 'none' : 'auto';
-               }
-          });
      });
 }
 
@@ -9751,18 +9533,6 @@ function openBookmarkSaveModal({ title = '', url = '', suggestedFolderId } = {})
 }
 
 ///////////////////////////////////////////
-
-// --- Patch confirm modal to close on outside click (no resize handle for confirm modal) ---
-(function patchConfirmModalCloseAndResize() {
-     const modal = document.getElementById('confirm-modal');
-     if (!modal) return;
-     window.addEventListener('mousedown', function (e) {
-          if (modal.style.display !== 'none' && !modal.contains(e.target)) {
-               modal.style.display = 'none';
-               modal.style.transform = '';
-          }
-     });
-})();
 
 // Returns the folder that contains targetId in Navmark's folder tree, or null.
 function findParentFolder(rootFolder, targetId) {
@@ -10511,55 +10281,6 @@ document.getElementById('ai-suggestions-btn')?.addEventListener('click', () => {
 // Optional: the dropdown/modal container could be created here instead,
 // but aipublic.js renders into <body> to mirror other dropdowns.
 
-//----------------------------------------------------------------
-/**
- * TEMPORARY SHIM BELOW - PRESERVE THIS UNTIL FULLY RECTIFIED
- * Creates invisible legacy confirm-modal elements so older code
- * that still queries these IDs doesn't crash at startup.
- *
- * TODO: Remove after all #confirm-modal / #modal-* references
- * are made conditional or deleted.
- */
-
-// Ensures the legacy confirm-modal controls exist (hidden, off screen) so older
-// code that looks up these ids at startup doesn't crash. See log #41.
-function ensureLegacyConfirmModalStubs() {
-     if (document.getElementById('confirm-modal')) return;
-
-     const wrap = document.createElement('div');
-     wrap.id = 'confirm-modal';
-     wrap.setAttribute('aria-hidden', 'true');
-     wrap.style.cssText = [
-          'position:fixed',
-          'left:-99999px',
-          'top:-99999px',
-          'width:0',
-          'height:0',
-          'overflow:hidden',
-          'pointer-events:none',
-          'visibility:hidden',
-          'z-index:-1',
-     ].join(';');
-
-     // THIS LEGACY CODE IS INCLUDED AS A SHIM SO WE CAN DELETE AN OLD VERSION OF THE MODAL FROM THE INDEX.HTML BUT NOT DISRUPT THE DEPENDENCIES ON <BUTTON> AND BREAK BOOKMARK GRID - target for future improvements
-     wrap.innerHTML = `
-    <div class="modal-card">
-      <div class="btn-row">
-        <button id="modal-open-link" class="btn"></button>
-        <button id="modal-copy-url" class="btn"></button>
-      </div>
-      <button id="modal-open-all-marked" class="btn btn-primary btn-block"></button>
-      <button id="modal-delete" class="btn btn-danger btn-block"></button>
-      <button id="modal-delete-all-marked" class="btn btn-danger btn-block"></button>
-      <div class="footer-row">
-        <select id="modal-move-top-select" class="select"></select>
-        <button id="modal-close" class="btn btn-primary"></button>
-      </div>
-    </div>
-  `;
-     document.body.appendChild(wrap);
-}
-
 //------------------------------------------------------
 //-- General alart modal
 //------------------------------------------------------
@@ -10696,9 +10417,6 @@ function stripHtml(html) {
 
 window.navmarkConfirm = navmarkConfirm;
 
-// Call this before any code that might query those IDs
-ensureLegacyConfirmModalStubs();
-
 window.selectedEngine = window.selectedEngine || 'google';
 Object.defineProperty(window, 'selectedEngine', {
      get: () => window.__engineKey ?? 'google',
@@ -10706,31 +10424,6 @@ Object.defineProperty(window, 'selectedEngine', {
           window.__engineKey = k || 'google';
      },
 });
-
-// Wires an old background color picker (#color-picker) if the page has one.
-// The Settings form in settingsForm.js handles backgrounds now.
-async function initColorPicker() {
-     // Only run on pages that actually have the control
-     const picker = document.getElementById('color-picker');
-     if (!picker) {
-          debug('[ui] color picker not present; skipping init');
-          return;
-     }
-
-     const { bgSolid, bgType } = await chrome.storage.local.get(['bgSolid', 'bgType']);
-
-     // set defaults before binding events
-     if (bgSolid) picker.value = bgSolid;
-
-     // bind change
-     picker.addEventListener('input', async (e) => {
-          await chrome.storage.local.set({ bgSolid: e.target.value, bgType: 'solid' });
-          applyBackground(e.target.value);
-     });
-
-     // apply once so initial state renders
-     if (bgType === 'solid' && bgSolid) applyBackground(bgSolid);
-}
 
 // Hides or shows the clock (body class hide-clock).
 function applyClockVisibility(hidden) {
@@ -10996,9 +10689,6 @@ async function onReady() {
      initClockVisibility();
      initFolderDotsVisibility();
 
-     //await hydrateBgSolidFromSyncOnce();// inject default on install
-     initColorPicker();
-
      // Measure the breadcrumb for the dropdown positions once layout settles
      // (this used to run inside the old Pro check).
      requestAnimationFrame(updateDropdownPositionVars);
@@ -11053,8 +10743,6 @@ async function onReady() {
      setupSaveDelegates('tab-switcher-dropdown');
      setupSaveDelegates('tab-history-dropdown', { closeDropdown: closeHistoryDropdown });
      initTabDropdown();
-     // 📩 Message router
-     setupMessageRouterHandlers(); // Respond to runtime messages (theme, settings)
 
      //update dropdown position relative to top
      updateDropdownPositionVars();
@@ -11084,11 +10772,7 @@ async function onReady() {
           }
      });
 
-     window.updateMassActionsVisibility = updateMassActionsVisibility;
-
-     attachModalEventHandlers(ui);
      attachGlobalEventHandlers(ui);
-     attachFolderModalHandlers(ui);
      initialFolderRender(ui, findBookmarks);
 
      // Reads the saved grid columns and applies them (one of several places that do this, log #11).
