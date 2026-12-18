@@ -7,7 +7,6 @@
 //   - answers 'GET_OPEN_URLS' (open tab addresses for the Recent badges)
 //   - adds the right-click menu items (open Navmark, save page/link, search selection)
 //   - opens a pinned Navmark tab at browser startup if none is open
-// Note: the Pro/license listener (section 6) is left over from the paid version.
 import { ensureUsageTrackingStarted, forgetBookmarkUsage } from './utils/usageStats.js';
 import { findBookmarksBarId } from './utils/bookmarkRoots.js';
 import { withBookmarkOrderLock } from './utils/bookmarkOrder.js';
@@ -143,8 +142,24 @@ async function resolveBookmarksBar() {
      return { startFolderId, startFolderLabel };
 }
 
+// Keys the old paid versions (2.x) stored: Pro flag, saved license, dev override,
+// a Pro display choice, and the trial start time. Navmark 3.0+ never reads them.
+const OLD_LICENSE_LOCAL_KEYS = ['isProUser', 'proLicense', 'proDevOverride', 'proDisplay'];
+const OLD_LICENSE_SYNC_KEYS = ['installTimestamp'];
+
+// Erases the paid version's license and trial data, so no license key is left behind.
+// Safe to run on every update: removing a missing key does nothing.
+async function removeOldLicenseData() {
+     try {
+          await chrome.storage.local.remove(OLD_LICENSE_LOCAL_KEYS);
+          await chrome.storage.sync.remove(OLD_LICENSE_SYNC_KEYS);
+     } catch (err) {
+          log('[update] could not remove old license data', err);
+     }
+}
+
 // On first install, seed default settings (start folder = Bookmarks Bar, DuckDuckGo search);
-// on update, backfill missing keys and keep the user's search engine.
+// on update, backfill missing keys, keep the user's search engine, and erase old license data.
 chrome.runtime.onInstalled.addListener(async ({ reason }) => {
      log('🛠️ onInstalled:', reason);
 
@@ -153,7 +168,6 @@ chrome.runtime.onInstalled.addListener(async ({ reason }) => {
           const seed = {
                ...DEFAULTS,
                ...resolved,
-               installTimestamp: Date.now(),
           };
           await chrome.storage.sync.set(seed);
           // The new-tab page reads the start folder from storage.local, so seed it there too
@@ -168,6 +182,8 @@ chrome.runtime.onInstalled.addListener(async ({ reason }) => {
      } else if (reason === 'update') {
           // Keep existing users on their engine (Google if never chosen); Yahoo -> DuckDuckGo.
           await migrateEngineOnUpdate();
+          // Coming from a paid version: erase its license and trial data.
+          await removeOldLicenseData();
           // Backfill only missing keys (don’t overwrite user choices)
           const current = await chrome.storage.sync.get(null);
           const patch = {};
@@ -294,39 +310,48 @@ chrome.tabs.onReplaced.addListener(() => {
 });
 
 // ---------------------------------------------------------
-// 6. STORAGE LISTENERS (e.g., Pro status)
+// 6. STARTUP BEHAVIOR
 // ---------------------------------------------------------
 
-chrome.storage.onChanged.addListener((changes, area) => {
-     if (area === 'local' && changes.isProUser) {
-          const newVal = !!changes.isProUser.newValue;
-          log('🔐 Pro status changed in background:', newVal);
-
-          safeSend({
-               type: 'proStatusChanged',
-               isProUser: newVal,
-          });
-     }
+// On browser startup, make sure there is exactly one pinned Navmark tab.
+// Chrome's own startup tab is a new tab, which Navmark shows (it reports as
+// chrome://newtab/, not as index.html). If there's no pinned Navmark tab yet,
+// that startup tab is pinned instead of opening a second one; only when there
+// is no Navmark tab at all is a new pinned one created.
+chrome.runtime.onStartup.addListener(() => {
+     ensurePinnedNavmarkTab().catch((err) => console.warn('[startup] pinned tab failed', err));
 });
 
-// ---------------------------------------------------------
-// 7. STARTUP BEHAVIOR
-// ---------------------------------------------------------
-
-// On browser startup, ensure a pinned, inactive Navmark tab exists
-chrome.runtime.onStartup.addListener(async () => {
-     const tabs = await chrome.tabs.query({ url: APP_URL });
-     if (tabs.length === 0) {
-          await chrome.tabs.create({
-               url: APP_URL,
-               pinned: true,
-               active: false,
-          });
+// Pins an existing Navmark tab, or opens a pinned one in the background, unless
+// a pinned Navmark tab is already there (for example restored by Chrome).
+async function ensurePinnedNavmarkTab() {
+     // Chrome may still be opening its startup windows: wait briefly for a tab.
+     for (let i = 0; i < 6 && (await chrome.tabs.query({})).length === 0; i++) {
+          await new Promise((r) => setTimeout(r, 500));
      }
-});
+
+     // New tabs show Navmark only while "Use Navmark on new tabs" is on.
+     const { useTabmarkOnNewTab = true } = await chrome.storage.sync.get('useTabmarkOnNewTab');
+     const isNavmarkTab = (t) => {
+          const url = t.url || t.pendingUrl || '';
+          if (url.startsWith(APP_URL)) return true;
+          return useTabmarkOnNewTab && /^(chrome|edge):\/\/newtab\/?$/.test(url);
+     };
+
+     const navmarkTabs = (await chrome.tabs.query({})).filter(isNavmarkTab);
+     if (navmarkTabs.some((t) => t.pinned)) return; // already there
+
+     if (navmarkTabs.length) {
+          await chrome.tabs.update(navmarkTabs[0].id, { pinned: true }); // pin the startup tab
+          return;
+     }
+
+     // ?source=startup makes the page show Navmark even if new tabs don't use it.
+     await chrome.tabs.create({ url: `${APP_URL}?source=startup`, pinned: true, active: false });
+}
 
 // ---------------------------------------------------------
-// 8. ACTION (TOOLBAR ICON) HANDLER
+// 7. ACTION (TOOLBAR ICON) HANDLER
 // ---------------------------------------------------------
 
 // Toolbar button click opens Navmark. Note: manifest.json gives the button a pop-up
@@ -336,7 +361,7 @@ chrome.action.onClicked.addListener(() => {
 });
 
 // ---------------------------------------------------------
-// 9. MESSAGE HANDLERS
+// 8. MESSAGE HANDLERS
 // ---------------------------------------------------------
 
  // Answers 'GET_OPEN_URLS' right away from the cache, then refreshes the cache.
@@ -369,7 +394,7 @@ chrome.action.onClicked.addListener(() => {
 
 
 // ---------------------------------------------------------
-// 10. DROPDOWN MENU OPTIONS
+// 9. DROPDOWN MENU OPTIONS
 // ---------------------------------------------------------
 
 // Creates Navmark's right-click menu items (once, on install or update).
