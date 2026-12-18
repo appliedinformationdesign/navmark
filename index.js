@@ -11101,39 +11101,6 @@ function updateDropdownAnchorVars(anchorEl = getDropdownAnchor()) {
      root.style.setProperty('--dropdown-max-h', belowSpace + 'px');
 }
 
-const DASHBOARD_URL = chrome.runtime.getURL('index.html');
-
-// Switches to an open Navmark tab, or opens one. Used by the Ctrl+Shift+Y
-// shortcut, which only reaches this page while a Navmark tab is already open.
-async function openOrFocusDashboard({ active = true, pinned = false } = {}) {
-     const tabs = await chrome.tabs.query({ url: DASHBOARD_URL });
-     if (tabs.length) {
-          await chrome.windows.update(tabs[0].windowId, { focused: true });
-          await chrome.tabs.update(tabs[0].id, { active: true });
-     } else {
-          await chrome.tabs.create({ url: DASHBOARD_URL, active, pinned });
-     }
-}
-
-chrome.commands.onCommand.addListener((cmd) => {
-     if (cmd === 'open-or-focus-dashboard') openOrFocusDashboard();
-     else if (cmd === 'bookmark-page') quickBookmark();
-});
-
-// helpers
-// Folder for quick bookmarks: the saved default start folder, else the Bookmarks Bar.
-async function getDefaultFolderId() {
-     const { defaultFolderId } = await chrome.storage.local.get('defaultFolderId');
-     return defaultFolderId || (await findBookmarksBarId());
-}
-
-// Bookmarks a page in the start folder. Reached only by a 'bookmark-page'
-// shortcut that manifest.json doesn't define, so it never runs.
-async function quickBookmark(title, url) {
-     const parentId = await getDefaultFolderId();
-     await chrome.bookmarks.create({ parentId, title, url });
-}
-
 // Old web search (log #2): results address for an engine. Not called; the live
 // code is in utils/searchEngines.js.
 function engineResultsUrl(engine, q) {

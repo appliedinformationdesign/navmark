@@ -41,14 +41,5 @@
   "background": {
     "service_worker": "background.js",
     "type": "module"
-  },
-
-
-"commands": {
-  "open-or-focus-dashboard": {
-    "suggested_key": { "default": "Ctrl+Shift+Y" },
-    "description": "Open or focus the dashboard"
   }
-} 
-
 }
