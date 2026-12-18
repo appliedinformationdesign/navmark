@@ -10980,22 +10980,31 @@ async function getFolderTitleSafe(id) {
      }
 }
 
-// Used when "Use Navmark on new tabs" is off: sends this tab to google.com instead.
-// Note: Google is hard-coded here, not the browser's own new tab page.
+// The browser's own New Tab page, used when "Use Navmark on new tabs" is off.
+// Chrome: chrome://new-tab-page/ (Google box and shortcut tiles). Not chrome://newtab,
+// which would just hand the tab back to Navmark. Edge: its own new tab content.
+// Firefox doesn't let extensions open its about: pages, so it keeps google.com.
+function browserNewTabUrl() {
+     const ua = navigator.userAgent;
+     if (/\bEdg\//.test(ua)) return 'https://ntp.msn.com/edge/ntp';
+     if (/Firefox\//.test(ua)) return 'https://www.google.com/';
+     return 'chrome://new-tab-page/';
+}
+
+// Used when "Use Navmark on new tabs" is off: sends this tab to the browser's
+// own New Tab page (above), so turning Navmark off feels like it's really off.
 function restoreDefaultNewTabPage() {
-     // Try to navigate this tab to a normal page instead of Navmark.
-     // We'll use Google as a safe visible default. We could change this later.
+     const url = browserNewTabUrl();
      try {
           chrome.tabs.getCurrent((tab) => {
                if (chrome.runtime.lastError || !tab) {
-                    // Fallback: just navigate the current window
-                    window.location.href = 'https://www.google.com/';
+                    window.location.href = url; // fallback: navigate this page itself
                     return;
                }
-               chrome.tabs.update(tab.id, { url: 'https://www.google.com/' });
+               chrome.tabs.update(tab.id, { url });
           });
      } catch (e) {
-          window.location.href = 'https://www.google.com/';
+          window.location.href = url;
      }
 }
 
