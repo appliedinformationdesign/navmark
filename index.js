@@ -956,24 +956,9 @@ chrome.runtime.onMessage.addListener(async (msg, sender, sendResponse) => {
           return;
      }
 
-     if (action === 'changed') {
-          const el = tileById(data.id);
-          if (el) updateTileContent(el, data); // see Step 3
-          return;
-     }
+     // 'changed' (title/URL edits) is handled by setupMessageRouterHandlers
+     // via updateBookmarkCardInGrid.
 });
-
-// Updates one grid card's title and icon after its bookmark changed elsewhere.
-// Note: it looks for .bm-title / .bm-link / .bm-favicon inside the card.
-function updateTileContent(el, { title, url }) {
-     if (title != null)
-          el.querySelector('.bm-title')?.replaceChildren(document.createTextNode(title));
-     if (url != null) {
-          el.querySelector('.bm-link')?.setAttribute('href', url);
-          const img = el.querySelector('.bm-favicon img');
-          if (img) img.src = getInitialIconSrc(title ?? el.querySelector('.bm-title')?.textContent, url);
-     }
-}
 
 /////////////////////////////////////////////
 // =====  Dropdown Manager   =====
@@ -1449,7 +1434,6 @@ const _addingNow = new Set();
 // without redrawing the whole page. Skips folders, cards already shown (checked
 // again after the async lookup), and repeat calls while the same id is being added.
 function addBookmarkCardToGrid(bookmarkId, insertIndex) {
-     //console.log('firing addBookmarkCardToGrid');
 
      if (_addingNow.has(bookmarkId)) return;
      _addingNow.add(bookmarkId);
@@ -1522,7 +1506,6 @@ function setupMessageRouterHandlers() {
      if (__routerBound) return;
      __routerBound = true;
 
-     //console.log('[router-bind] binding message router handlers');
 
      setupMessageRouter({
           // A bookmark changed somewhere in Chrome: update just the affected card when
@@ -1531,7 +1514,6 @@ function setupMessageRouterHandlers() {
                __bmIndexDirty = true; //for fast ached index
 
                const cur = typeof currentFolder === 'object' ? currentFolder.id : currentFolder;
-               //console.log('[router-cb] bookmarkChange:', action, data, 'currentFolder:', cur);
 
                if (action === 'moved') {
                     handleBookmarkMoved({
@@ -1585,16 +1567,6 @@ function setupMessageRouterHandlers() {
      });
 }
 
-// Wires the "new bookmarks go at the start or end" choice, if that control exists on the page.
-function setupBookmarkPositionSelect(ui) {
-     if (!ui) {
-          console.error('❌ ui is undefined at time of use in setupBoomkarkPositionSelect');
-     }
-     if (ui.bookmarkPositionSelect) {
-          attachBookmarkPositionHandlers({ bookmarkPositionSelect: ui.bookmarkPositionSelect });
-     }
-}
-
 
 //END SETUP FUNCTIONS
 
@@ -1613,7 +1585,6 @@ function mapChromeTreeToFolderTree(chromeNode) {
                children: (chromeNode.children || []).filter((c) => !isHiddenRootFolder(c.id)),
           };
      }
-     // console.log('mapping chrome tree to folder tree in mapChromeTreetoFolderTree');
 
      const folders = (chromeNode.children || [])
           .filter((childNode) => childNode.url === undefined)
@@ -1671,7 +1642,6 @@ function computePathToFolder(targetFolder, rootFolder) {
 
      // Depth-first search that keeps the current path; true once the target is found.
      function recurse(folder) {
-          //console.log('computePathToFolder INSIDE sez: ', folder);
 
           path.push(folder);
           if (folder.id === targetFolder.id) {
@@ -1751,14 +1721,9 @@ function initDropdownAnchoring() {
 // global `ui`).
 function collectUIElements() {
      return {
-          grid: document.getElementById('grid'),
-          setDefaultButton: document.getElementById('set-default-button'),
-          clearDefaultButton: document.getElementById('clear-default-button'),
           breadcrumbDiv: document.getElementById('breadcrumb'),
           bookmarkGrid: document.getElementById('bookmark-grid'),
           folderGrid: document.getElementById('folder-grid'),
-          openBookmarkURL: document.getElementById('openBookmarkURL'),
-          bookmarkPositionSelect: document.getElementById('bookmark-position-select'),
      };
 }
 
@@ -2248,7 +2213,6 @@ async function getCachedOrGeneratedLetterIcon(bookmarkId, title) {
 // Draws a square icon with the title's first letter on a color picked from that
 // letter (same letter, same color) and returns it as a data: URL image.
 function generateLetterIcon(title, size = 48) {
-     //console.log('begin generateLetterIcon');
 
      const canvas = document.createElement('canvas');
      canvas.width = size;
@@ -3994,7 +3958,6 @@ async function refreshCurrentFolderView(folder) {
 
 // Finds a folder by id in Navmark's folder tree (searching down from folder); null if absent.
 function findFolderInTree(folder, targetId) {
-     //console.log("incoming folder =", folder, "and incoming targetId = ", targetId);
 
      if (!folder || !folder.id) return null;
 
@@ -5839,29 +5802,6 @@ async function showFolderDeleteModal(folderOrId) {
      });
 }
 
-// Wires the "new bookmarks go at the start or end" select, if the page has one,
-// and saves the choice to local storage ('bookmarkPosition').
-function attachBookmarkPositionHandlers({ bookmarkPositionSelect }) {
-     // Load saved preference
-
-     log('💡 Setting up position change handler:', bookmarkPositionSelect);
-
-     chrome.storage.local.get('bookmarkPosition').then((result) => {
-          const position = result.bookmarkPosition || 'end'; // default to end
-          bookmarkPositionSelect.value = position;
-     });
-
-     // Save preference when changed
-     bookmarkPositionSelect.addEventListener('change', (e) => {
-          
-
-          const selectedValue = e.target.value;
-          chrome.storage.local.set({ bookmarkPosition: selectedValue }).then(() => {
-               log('📍 Bookmark position preference saved:', selectedValue);
-          });
-     });
-}
-
 // --------------------
 // ✅ EVENT HANDLERS & GLOBAL LISTENERS
 // --------------------
@@ -6995,7 +6935,6 @@ async function findTabs() {
      }
      window.__pfb_tabs_initialized = true;
 
-     //console.log('[findTabs] initializing...');
 
      const PIN_BLUE = chrome.runtime.getURL('icons/pin_blue_transparent.png');
      const PIN_GREY = chrome.runtime.getURL('icons/pin_blue_outline.png');
@@ -9050,9 +8989,6 @@ async function setupVisibilityChangeWatcher() {
           ) {
                bookmarksTree = updatedTree;
                await refreshCurrentFolderView(updatedCurrent);
-               //console.log('🔁 Grid auto-refreshed after visibilitychange');
-          } else {
-               //console.log('✅ No changes on visibility — grid left as-is');
           }
      });
 }
@@ -9403,7 +9339,6 @@ async function getDefaultFolderIdFromStorage() {
 // Goes to the folder with this id (does nothing if it's already showing): checks
 // it exists, remembers it, and draws it. A missing folder falls back to the top level.
 async function setCurrentFolderById(id) {
-     //console.log('[boot] setCurrentFolderById', id);
 
      const next = String(id);
      if (currentFolderId === next) return; // no-op if already selected
@@ -9511,7 +9446,6 @@ async function saveBookmarkOrderInFolder(folderId) {
      // ✅ Save the updated list back to local storage
      await chrome.storage.local.set({ [`bookmarkUserOrder${folderId}`]: cleaned });
 
-     //console.log('🧼 Sanitized + saved folder order for:', folderId, cleaned);
 }
 //end sanitize component of loadFolderOrder
 
@@ -9558,7 +9492,6 @@ async function getInsertionIndex(targetFolderId) {
 // Creates a bookmark honoring the start/end setting and records it in Navmark's
 // saved order. The message router adds the card to the grid; this doesn't.
 async function createBookmarkWithUserPosition({ parentId, title, url }, callback) {
-     //console.log('createBookmarkWithUserPosition begins ', parentId, title, url);
 
      const idx = await getInsertionIndex(parentId);
      const createOptions = { parentId, title, url };
@@ -10705,7 +10638,6 @@ async function onReady() {
      setupMessageRouterHandlers(); // Respond to runtime messages (theme, settings)
 
      setupGridLayout(); // Apply stored grid layout
-     setupBookmarkPositionSelect(ui); // enable user choice for new bookmark position
 
      setupBookmarkEventSync(); //prepare to update bookmark dropdown on change
 
@@ -10715,21 +10647,6 @@ async function onReady() {
 
      //HOVERCARD - get user pref for hovercard affordance visibility - default true - display it
      initHovercardPref();
-
-     //listen for change to hovercard visiblity, change immediately
-     chrome.storage.onChanged.addListener((changes, area) => {
-          if (area !== 'local') return;
-          if (!changes.settings) return;
-     });
-
-     let hideHovercard = false;
-
-     chrome.runtime.onMessage.addListener((msg) => {
-          if (msg?.type === 'HIDE_HOVERCARD_CHANGED') {
-               hideHovercard = !!msg.value;
-               if (hideHovercard) removePreview();
-          }
-     });
 
      await setupVisibilityChangeWatcher();
 
@@ -10747,19 +10664,6 @@ async function onReady() {
      //update dropdown position relative to top
      updateDropdownPositionVars();
      window.addEventListener('resize', updateDropdownPositionVars);
-
-     //search engine intitialize
-     document.addEventListener(
-          'DOMContentLoaded',
-          async () => {
-               try {
-                    await initSearchEnginesUI(); // call existing function
-               } catch (e) {
-                    console.error('initSearchEnginesUI failed', e);
-               }
-          },
-          { once: true }
-     );
 
      document.addEventListener('click', function (e) {
           if (
@@ -10815,7 +10719,6 @@ async function onReady() {
      document.addEventListener('visibilitychange', async () => {
           if (document.visibilityState !== 'visible' || !currentFolderId) return;
 
-          //console.log('👁️ Tab became visible — checking for bookmark/folder changes');
 
           try {
                const treeNodes = await chrome.bookmarks.getTree();
