@@ -318,7 +318,79 @@ chrome.storage.onChanged.addListener((changes, area) => {
      if (currentFolderId) refreshBookmarkTreeAndRender(currentFolderId);
 });
 
-// The one place that picks a card or list icon: Google's site icon for http(s)
+// Site icons. Chrome and Edge keep every visited site's icon on this computer, and
+// the "favicon" permission lets Navmark show those (crisp, the same icons as the
+// bookmarks bar, no request to anyone). Firefox has no such feature, so it uses
+// Google's icon service. A site the browser has no icon for falls back to Google
+// too (see the 'load' listener below).
+const BROWSER_FAVICONS = !!chrome.runtime.getManifest?.().permissions?.includes('favicon');
+const BROWSER_FAVICON_BASE = BROWSER_FAVICONS ? chrome.runtime.getURL('/_favicon/') : '';
+
+// Address of the browser's own saved icon for a page (Chrome/Edge only).
+function browserFaviconUrl(pageUrl) {
+     return `${BROWSER_FAVICON_BASE}?pageUrl=${encodeURIComponent(pageUrl)}&size=64`;
+}
+
+// Address of Google's icon for a site (Firefox, and sites the browser has no icon for).
+function googleFaviconUrl(hostname) {
+     return `https://www.google.com/s2/favicons?sz=48&domain=${hostname}`;
+}
+
+// True when an image is Google's small generic globe (its "no icon" answer), so
+// callers can show a letter icon instead. Only Google's answers are checked: the
+// browser's own icons can be a real 16 x 16 icon.
+function isGenericGoogleGlobe(img) {
+     return img.src.includes('/s2/favicons') && img.naturalWidth === 16 && img.naturalHeight === 16;
+}
+
+// A 16 x 16 pixel fingerprint of an icon, to compare it with the browser's default.
+function iconFingerprint(img) {
+     const c = document.createElement('canvas');
+     c.width = c.height = 16;
+     const ctx = c.getContext('2d', { willReadFrequently: true });
+     ctx.drawImage(img, 0, 0, 16, 16);
+     return ctx.getImageData(0, 0, 16, 16).data.join(',');
+}
+
+// Fingerprint of the default icon the browser gives for a page it has no icon for.
+const browserDefaultIcon = BROWSER_FAVICONS
+     ? new Promise((resolve) => {
+            const probe = new Image();
+            probe.onload = () => {
+                 try {
+                      resolve(iconFingerprint(probe));
+                 } catch {
+                      resolve(null);
+                 }
+            };
+            probe.onerror = () => resolve(null);
+            probe.src = browserFaviconUrl('https://no-icon.navmark.invalid/');
+       })
+     : Promise.resolve(null);
+
+// Watches every image on the page (load events reach document in the capture
+// phase): when the browser had no icon for a site, swap in Google's icon.
+if (BROWSER_FAVICONS) {
+     document.addEventListener(
+          'load',
+          async (e) => {
+               const img = e.target;
+               if (!(img instanceof HTMLImageElement)) return;
+               const src = img.src;
+               if (!src.startsWith(BROWSER_FAVICON_BASE)) return;
+               const defaultIcon = await browserDefaultIcon;
+               if (!defaultIcon || img.src !== src) return;
+               if (iconFingerprint(img) !== defaultIcon) return; // a real saved icon
+               try {
+                    const page = new URL(src).searchParams.get('pageUrl');
+                    img.src = googleFaviconUrl(new URL(page).hostname);
+               } catch {}
+          },
+          true
+     );
+}
+
+// The one place that picks a card or list icon: the site's icon for http(s)
 // pages, or a letter icon when Site icons is off or the address isn't a web page.
 function getInitialIconSrc(title, url) {
      const label = title || url || '?';
@@ -335,7 +407,7 @@ function getInitialIconSrc(title, url) {
                return generateLetterIcon(label);
           }
 
-          return `https://www.google.com/s2/favicons?sz=48&domain=${u.hostname}`;
+          return BROWSER_FAVICONS ? browserFaviconUrl(url) : googleFaviconUrl(u.hostname);
      } catch (e) {
           console.warn('Invalid URL while generating favicon:', url, e);
           return generateLetterIcon(label);
@@ -2085,7 +2157,7 @@ function renderBookmarkCard(b, bookmarkGrid) {
      if (USE_FAVICON_SERVICE) {
           // A 16x16 favicon is Google's generic globe: swap it for a letter icon.
           img.onload = () => {
-               if (img.naturalWidth === 16 && img.naturalHeight === 16) {
+               if (isGenericGoogleGlobe(img)) {
                     getCachedOrGeneratedLetterIcon(b.id, b.title).then((icon) => {
                          img.src = icon;
                     });
@@ -2951,7 +3023,7 @@ function setListRowIcon(img, b) {
                img.src = icon;
           });
      img.onload = () => {
-          if (img.naturalWidth === 16 && img.naturalHeight === 16) toLetter();
+          if (isGenericGoogleGlobe(img)) toLetter();
      };
      img.onerror = toLetter;
 }
@@ -6040,7 +6112,7 @@ async function findBookmarks() {
                     if (USE_FAVICON_SERVICE) {
                          // Generic globe (16x16) from Google: use a letter icon instead.
                          iconEl.onload = () => {
-                              if (iconEl.naturalWidth === 16 && iconEl.naturalHeight === 16) {
+                              if (isGenericGoogleGlobe(iconEl)) {
                                    getCachedOrGeneratedLetterIcon(b.id, b.title).then((icon) => {
                                         iconEl.src = icon;
                                    });
@@ -8282,7 +8354,7 @@ async function findHistorySearch() {
                          // Generic globe (16x16) from Google: use a letter icon instead.
                          icon.onload = () => {
                               // 16×16 is the  "generic globe" heuristic
-                              if (icon.naturalWidth === 16 && icon.naturalHeight === 16) {
+                              if (isGenericGoogleGlobe(icon)) {
                                    getCachedOrGeneratedLetterIcon(cacheKey, label).then(
                                         (dataUrl) => {
                                              icon.src = dataUrl;

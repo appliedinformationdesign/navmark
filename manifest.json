@@ -35,7 +35,8 @@
   "history",
   "clipboardWrite",
   "contextMenus",
-  "search"
+  "search",
+  "favicon"
 ],
 
   "background": {
