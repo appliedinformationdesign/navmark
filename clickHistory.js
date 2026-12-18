@@ -46,7 +46,7 @@ const COLUMNS = [
      {
           key: 'busyWeek',
           label: 'Last busy week',
-          tip: 'The most recent week (Monday to Sunday) in which you opened this bookmark 2 or more times. Single "just checking" opens don\'t count.',
+          tip: 'The most recent week (Sunday to Saturday) in which you opened this bookmark 3 or more times. One or two "just checking" opens don\'t count.',
      },
 ];
 // Periods for the Opened column (days).
