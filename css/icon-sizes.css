@@ -33,7 +33,7 @@
   --fav-size: 36px;
   --fav-gap: 6px;
   --title-fs: 11px;
-  --title-lines: 2;
+  --title-lines: 3;           /* 3 lines end ~81px down a 100px card; room to spare */
 }
 
 :root[data-icon-size="compact"] {
