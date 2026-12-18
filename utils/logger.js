@@ -1,4 +1,7 @@
-//logger.js
+// utils/logger.js — developer-only logging. dlog, dwarn and derr print only when
+// DEV is true (set it to true locally while debugging; it ships as false).
+// Use console.error directly for real errors that should always show.
+// (index.js has its own DEV switch: localStorage.DEV_LOGS = '1'.)
 
 
 export const DEV = false; // 🔒 shipping default (set true locally when debugging)

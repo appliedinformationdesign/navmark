@@ -258,6 +258,7 @@ function setupThemeButtons(root) {
           area: 'sync',
           key: 'theme',
           defaultValue: 'light',
+          // When the user picks a theme: apply it here and tell other Navmark pages.
           onChoose: (theme, { initial }) => {
                if (initial) return;
                applyThemeSetting(theme);
@@ -266,6 +267,8 @@ function setupThemeButtons(root) {
      });
 }
 
+// Wires the background color swatch and its Reset button. The color is kept in
+// localStorage ('customBackgroundColor'); Reset stops using it but remembers it.
 function setupColorPicker(root) {
      const picker = root.querySelector('#bg-color-picker');
      const resetBtn = root.querySelector('#reset-bg-color');
@@ -292,6 +295,7 @@ function setupColorPicker(root) {
      });
 }
 
+// True if a background image is saved.
 const hasBgImage = () => !!localStorage.getItem('backgroundImage');
 
 // Button label and file name follow whether an image is saved
@@ -307,6 +311,8 @@ function showImageState(root) {
      nameSpan.style.display = on ? 'inline' : 'none';
 }
 
+// Wires the Select / Remove Background Image button: reads the chosen file,
+// refuses ones over the size limit, saves it in localStorage and applies it.
 function setupBackgroundImage(root) {
      const btn = root.querySelector('#bg-image-toggle');
      const input = root.querySelector('#bg-image-input');
@@ -341,6 +347,7 @@ function setupBackgroundImage(root) {
           }
 
           const reader = new FileReader();
+          // File read: save the image (or explain it's too large), apply it and tell other pages.
           reader.onload = (e) => {
                try {
                     localStorage.setItem('backgroundImage', e.target.result);
@@ -429,6 +436,7 @@ function setupFolderPlacementButtons(root) {
           area: 'sync',
           key: 'folderPlacement',
           defaultValue: 'below',
+          // Updates the hint under the Folders setting for the chosen placement.
           onChoose: (value) => {
                hint.textContent = PLACEMENT_HINTS[value] || '';
           },
@@ -439,6 +447,7 @@ function setupFolderPlacementButtons(root) {
 // "Bookmarks bar › … › Recipes". Keeps the list about as wide as the panel.
 const PATH_SEPARATOR = ' › ';
 const PATH_MAX_CHARS = 48;
+// Shortens a long folder path in the middle (see the note above).
 function shortFolderLabel(parts) {
      const full = parts.join(PATH_SEPARATOR);
      if (full.length <= PATH_MAX_CHARS || parts.length < 2) return clipEnd(full, PATH_MAX_CHARS);

@@ -142,6 +142,7 @@ export function ensureUsageTrackingStarted() {
 // Purpose: drop counts for bookmarks that were deleted (a removed folder takes its whole subtree).
 export function forgetBookmarkUsage(removedNode, removedId) {
      const ids = [];
+     // Collects the ids of the removed item and everything inside it.
      const walk = (n) => {
           if (!n) return;
           if (n.id != null) ids.push(String(n.id));

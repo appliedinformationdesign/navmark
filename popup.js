@@ -1,5 +1,9 @@
-// Support user control of new tab functionality in Navmark
+// popup.js — the small window that opens from Navmark's toolbar button (popup.html).
+// It has a switch for "Use Navmark on new tabs" (saved in storage.sync under the
+// old key 'useTabmarkOnNewTab') and an "Open Navmark" button. index.js reads the
+// same key at startup to decide whether to show Navmark in a new tab.
 
+// Wires the switch and the button once the pop-up has loaded.
 document.addEventListener('DOMContentLoaded', () => {
   const toggle = document.getElementById('toggle-newtab');
 

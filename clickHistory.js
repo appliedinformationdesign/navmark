@@ -85,6 +85,7 @@ function hostOf(url) {
 async function loadAllBookmarks() {
      const [root] = await chrome.bookmarks.getTree();
      const out = [];
+     // Adds this folder's bookmarks, then goes into its subfolders with a longer path.
      const walk = (node, path) => {
           for (const c of node.children || []) {
                if (c.url) out.push({ id: c.id, title: c.title, url: c.url, dateAdded: c.dateAdded, path });
@@ -451,6 +452,7 @@ export async function openClickHistory() {
           if (e.target.closest?.('#nm-confirm-modal')) return;
           closeClickHistory();
      };
+     // Esc closes the pop-up, unless the delete confirmation is showing on top of it.
      onKeyDown = (e) => {
           if (e.key !== 'Escape') return;
           const confirmOpen = document.getElementById('nm-confirm-modal')?.style.display === 'flex';

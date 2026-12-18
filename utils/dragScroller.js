@@ -1,4 +1,9 @@
-// utils/dragScroller.js
+// utils/dragScroller.js — scrolls the page while you drag a card near the top or
+// bottom edge of the window, faster the closer you get to the edge.
+// index.js creates one and feeds it the pointer position during drags.
+
+// Returns { start, updatePointer, stop } for one auto-scroller. edgePx is how close
+// to the edge scrolling starts; minSpeed and maxSpeed are pixels per frame.
 export function createDragAutoScroller({
   edgePx = 140,
   maxSpeed = 28,
@@ -9,12 +14,15 @@ export function createDragAutoScroller({
   let active = false;
   let clientY = 0;
 
+  // Scrolls the page (or scrollEl) by deltaY pixels.
   function doScroll(deltaY) {
     if (!deltaY) return;
     if (scrollEl) scrollEl.scrollTop += deltaY;
     else window.scrollBy(0, deltaY);
   }
  
+  // How far to scroll this frame: negative near the top edge, positive near the
+  // bottom, 0 in the middle. Speed grows toward the edge.
   function computeDelta() {
     const vh = window.innerHeight;
     const distTop = clientY;
@@ -31,6 +39,7 @@ export function createDragAutoScroller({
     return 0;
   }
 
+  // Runs every animation frame while a drag is active.
   function loop() {
     if (!active) return;
 
@@ -41,6 +50,7 @@ export function createDragAutoScroller({
   }
 
   return {
+    // Begins scrolling frames (call on dragstart).
     start() {
       if (active) return;
       active = true;
@@ -48,9 +58,11 @@ export function createDragAutoScroller({
       clientY = clientY || Math.round(window.innerHeight / 2);
       rafId = requestAnimationFrame(loop);
     },
+    // Records the pointer's height on screen (call on dragover).
     updatePointer(e) {
       clientY = e.clientY;
     },
+    // Stops scrolling (call on dragend or drop).
     stop() {
       active = false;
       if (rafId) cancelAnimationFrame(rafId);
