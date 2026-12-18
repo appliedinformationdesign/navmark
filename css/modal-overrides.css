@@ -110,30 +110,6 @@
 
 /* ── CREATE NEW BOOKMARK modal (#tab-to-bookmark-modal) ──────────── */
 
-/* Save: green primary */
-#bm-save {
-  background: #16a34a;
-  border: 1px solid #15803d;
-  color: #fff;
-  font-weight: 600;
-}
-#bm-save:hover {
-  background: #15803d;
-}
-
-/* Cancel: neutral ghost — NOT red. Cancel is safe, not destructive. */
-#bm-cancel {
-  background: transparent;
-  border: 1.5px solid rgba(0, 0, 0, 0.20);
-  color: #6b7280;
-}
-#bm-cancel:hover {
-  background: rgba(0, 0, 0, 0.04);
-  border-color: rgba(0, 0, 0, 0.32);
-  color: #374151;
-  filter: none;
-}
-
 
 /* ══ DARK THEME OVERRIDES ════════════════════════════════════════════
  * Outlined and ghost buttons need inverted colors on dark surfaces.
@@ -150,16 +126,6 @@
 }
 :root[data-theme="dark"] .btn-export:hover {
   background: rgba(255, 255, 255, 0.06);
-}
-
-/* Cancel in Create New Bookmark modal on dark */
-:root[data-theme="dark"] #bm-cancel {
-  border-color: rgba(255, 255, 255, 0.18);
-  color: #9ca3af;
-}
-:root[data-theme="dark"] #bm-cancel:hover {
-  background: rgba(255, 255, 255, 0.06);
-  color: #d1d5db;
 }
 
 
