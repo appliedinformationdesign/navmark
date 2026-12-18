@@ -34,6 +34,7 @@ export function pickBookmarksBar(rootNode) {
           const device = bars.find((n) => !n.syncing);
           if (!account) return device;
           if (!device) return account;
+          // True if a folder has nothing in it.
           const isEmpty = (n) => !(n.children?.length);
           return isEmpty(account) && !isEmpty(device) ? device : account;
      }

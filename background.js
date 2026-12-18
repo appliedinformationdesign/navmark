@@ -1,4 +1,13 @@
-// background.js — Chrome MV3 service worker (module)
+// background.js — Navmark's background service worker (Chrome MV3, ES module).
+// It runs without any Navmark page open and:
+//   - seeds default settings on install and backfills new ones on update
+//   - keeps each folder's saved order (bookmarkUserOrder<id>) up to date when a
+//     bookmark is created, and tells open Navmark pages about bookmark and tab
+//     changes (runtime messages: 'bookmarkChanged', 'TAB_CLOSED', ...)
+//   - answers 'GET_OPEN_URLS' (open tab addresses for the Recent badges)
+//   - adds the right-click menu items (open Navmark, save page/link, search selection)
+//   - opens a pinned Navmark tab at browser startup if none is open
+// Note: the Pro/license listener (section 6) is left over from the paid version.
 import { ensureUsageTrackingStarted, forgetBookmarkUsage } from './utils/usageStats.js';
 import { findBookmarksBarId } from './utils/bookmarkRoots.js';
 import {
@@ -18,6 +27,8 @@ const APP_URL = chrome.runtime.getURL('index.html');
 const DEBUG_BOOKMARKS = false; // flip to true when debugging bookmarks.create
 
 const BG_DEV = false; // flip true in dev builds only
+// Background-only logging, silent unless BG_DEV is true.
+// Note: `log` calls itself instead of console.log, so turning BG_DEV on would loop forever.
 const log = (...a) => BG_DEV && log(...a);
 const debug = (...a) => BG_DEV && console.debug(...a);
 const warn  = (...a) => BG_DEV && console.warn(...a);
@@ -34,6 +45,7 @@ ensureUsageTrackingStarted();
 let OPEN_URLS_CACHE = [];
 let OPEN_URLS_CACHE_TS = 0;
 
+// Remembers the latest list of open tab addresses (answer for GET_OPEN_URLS).
 function setOpenUrlsCache(urls) {
   OPEN_URLS_CACHE = Array.isArray(urls) ? urls : [];
   OPEN_URLS_CACHE_TS = Date.now();
@@ -50,10 +62,12 @@ if (DEBUG_BOOKMARKS) {
      patchBookmarksCreate();
 }
 
+// Debug only (off): wraps chrome.bookmarks.create to log who creates bookmarks.
 function patchBookmarksCreate() {
      if (!chrome?.bookmarks?.create || chrome.bookmarks.__patchedCreate) return;
 
      const _origCreate = chrome.bookmarks.create;
+     // Logs the call and its stack, then calls the real create.
      chrome.bookmarks.create = function patchedCreate(options, cb) {
           const stack = new Error('bookmarks.create caller').stack;
           console.debug('[MONKEY] chrome.bookmarks.create CALLED with:', options, '\n', stack);
@@ -99,9 +113,8 @@ function sendOpenTabsUpdate() {
 }
 
 /**
- * Persist the last folder ID the user viewed.
- * Exported so you *could* import it from other modules in MV3,
- * but more commonly you’ll call it via a runtime message.
+ * Saves the last folder the user viewed (as lastFolderId).
+ * Note: nothing calls this, and the page itself saves 'lastOpenFolderId'.
  */
 export async function persistCurrentFolderId(folderId) {
      await chrome.storage.local.set({ lastFolderId: String(folderId) });
@@ -191,6 +204,8 @@ chrome.runtime.onInstalled.addListener(async ({ reason }) => {
 // 4. BOOKMARK LISTENERS
 // ---------------------------------------------------------
 
+// A bookmark was created anywhere: add it to the end of its folder's saved
+// Navmark order, then tell open Navmark pages.
 chrome.bookmarks.onCreated.addListener(async (id, node) => {
      log('📌 onCreated fired:', node);
      try {
@@ -229,6 +244,7 @@ chrome.bookmarks.onRemoved.addListener((id, removeInfo) => {
      });
 });
 
+// A bookmark was renamed or its URL changed: tell open Navmark pages.
 chrome.bookmarks.onChanged.addListener((id, changeInfo) => {
      safeSend({
           type: 'bookmarkChanged',
@@ -241,6 +257,7 @@ chrome.bookmarks.onChanged.addListener((id, changeInfo) => {
      });
 });
 
+// A bookmark was moved: tell open Navmark pages (they update their grids).
 chrome.bookmarks.onMoved.addListener((id, moveInfo) => {
      safeSend({
           type: 'bookmarkChanged',
@@ -253,7 +270,8 @@ chrome.bookmarks.onMoved.addListener((id, moveInfo) => {
 // 5. TAB LISTENERS
 // ---------------------------------------------------------
 
-// Basic "something about tabs changed" ping
+// Tab opened or closed or changed address: tell open Navmark pages so the Tabs and
+// Recent dropdowns can refresh. (No page listens for 'tabUpdate' any more.)
 chrome.tabs.onCreated.addListener(() => {
      safeSend({ type: 'tabUpdate' });
 });
@@ -316,6 +334,8 @@ chrome.runtime.onStartup.addListener(async () => {
 // 8. ACTION (TOOLBAR ICON) HANDLER
 // ---------------------------------------------------------
 
+// Toolbar button click opens Navmark. Note: manifest.json gives the button a pop-up
+// (popup.html), and Chrome doesn't send this event when a pop-up is set.
 chrome.action.onClicked.addListener(() => {
      chrome.tabs.create({ url: APP_URL });
 });
@@ -324,6 +344,9 @@ chrome.action.onClicked.addListener(() => {
 // 9. MESSAGE HANDLERS
 // ---------------------------------------------------------
 
+ // Answers 'GET_OPEN_URLS' right away from the cache, then refreshes the cache.
+ // Note: the cache is empty until the first refresh, so the first answer after the
+ // service worker starts can be an empty list.
  chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
   if (msg?.type === 'GET_OPEN_URLS') {
     log('[bg] GET_OPEN_URLS received', msg.requestId);
@@ -354,6 +377,7 @@ chrome.action.onClicked.addListener(() => {
 // 10. DROPDOWN MENU OPTIONS
 // ---------------------------------------------------------
 
+// Creates Navmark's right-click menu items (once, on install or update).
 chrome.runtime.onInstalled.addListener(() => {
      // 1) Open dashboard from anywhere
      chrome.contextMenus.create({
@@ -418,9 +442,8 @@ chrome.contextMenus.onClicked.addListener(async (info, tab) => {
      }
 });
 
-//---------------------------------------------------------
-// pin unpin tabs dropdown controls
-//---------------------------------------------------------
+// A second 'GET_OPEN_URLS' listener that answers with a fresh list. Its answer is
+// ignored because the listener above has already replied (see the cleanup notes).
 chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
      if (msg?.type === 'GET_OPEN_URLS') {
           log('[bg] GET_OPEN_URLS received');
@@ -439,7 +462,7 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
      }
 });
 
-// TEMP stub of openOrFocusDashboard so you see it works:
+// Switches to an open Navmark tab, or opens one (right-click "Open Navmark Dashboard").
 async function openOrFocusDashboard() {
      const url = chrome.runtime.getURL('index.html');
 
@@ -460,6 +483,8 @@ async function getDefaultFolderId() {
      return defaultFolderId || (await findBookmarksBarId());
 }
 
+// Saves a page or link as a bookmark in the start folder (right-click menu).
+// Does nothing without a URL.
 async function quickBookmark(title, url) {
      if (!url) {
           console.warn('[Navmark] quickBookmark called without a URL:', { title, url });

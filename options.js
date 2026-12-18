@@ -9,6 +9,7 @@ import { renderSettingsForm, watchBackgroundChanges } from './settingsForm.js';
 
 dlog('✅ options.js loaded'); // prints in dev, silent in production
 
+// Runs fn now if the page has loaded, or as soon as it has.
 const onReady = (fn) =>
      document.readyState === 'loading'
           ? document.addEventListener('DOMContentLoaded', fn, { once: true })

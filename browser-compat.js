@@ -8,8 +8,9 @@
  * specific issues are discovered during testing.
  */
 
-// Detect browser environment for conditional patches
-// (InstallTrigger is deprecated — use userAgent instead)
+// Detect Firefox (InstallTrigger is deprecated, so check the user agent) and
+// publish the answer as globalThis.NAVMARK_IS_FIREFOX for other scripts.
+// Note: build.js adds this file only to the Firefox build.
 const IS_FIREFOX = typeof navigator !== 'undefined' &&
   navigator.userAgent.includes('Firefox');
   

@@ -1,6 +1,9 @@
-//howto.js
+// howto.js — script for howto.html, the How-To / help page.
+// Shows the version number, wires the floating Back button, applies the saved
+// theme and background, and shows Chrome- or Firefox-specific text.
 import { applyThemeSetting, followSystemTheme } from './utils/theme.js';
 
+// Sets up the page once it has loaded.
 document.addEventListener('DOMContentLoaded', async () => {
   // Version label
   const versionLabel = document.getElementById('version-label');

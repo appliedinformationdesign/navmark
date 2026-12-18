@@ -48,6 +48,7 @@ const EXCLUDE_DOT = true;
 // File extensions to skip
 const EXCLUDE_EXTS = new Set(['.md', '.jsonl', '.log']);
 
+// True for files the build leaves out: listed names, dot-files, and .md/.jsonl/.log files.
 function shouldExclude(name) {
   if (EXCLUDE_NAMES.has(name)) return true;
   if (EXCLUDE_DOT && name.startsWith('.')) return true;
@@ -60,6 +61,7 @@ function shouldExclude(name) {
 let fileCount = 0;
 let byteCount = 0;
 
+// Copies a folder into the build folder, skipping excluded files, and counts files and bytes.
 function copyDir(src, dest) {
   fs.mkdirSync(dest, { recursive: true });
   for (const entry of fs.readdirSync(src, { withFileTypes: true })) {
@@ -80,6 +82,8 @@ function copyDir(src, dest) {
 
 const HTML_FILES = ['index.html', 'options.html', 'howto.html', 'popup.html'];
 
+// Firefox build only: adds browser-compat.js as the first script and
+// css/firefox-overrides.css as the last stylesheet in each extension page.
 function injectFirefoxExtras(destDir) {
   for (const htmlFile of HTML_FILES) {
     const filePath = path.join(destDir, htmlFile);
