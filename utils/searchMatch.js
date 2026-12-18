@@ -109,3 +109,28 @@ export function matchQueryWords(query, haystack, itemWords) {
      }
      return { exact, typo, all: qWords.length > 0 && exact + typo === qWords.length };
 }
+
+// Plain-text rank for short names such as folder titles (no typo help: names are
+// short and exact). Returns -1 when not every typed word appears in the text.
+// Lower is better: 0 the name starts with the whole query, 1 a word in the name
+// starts with it, 2 the name contains it, 3 all the words appear in any order.
+export function plainWordsRank(query, text) {
+     const q = String(query || '').trim().toLowerCase();
+     const t = String(text || '').toLowerCase();
+     if (!q) return 0;
+     if (t.startsWith(q)) return 0;
+     if (wordsOf(t).some((w) => w.startsWith(q))) return 1;
+     if (t.includes(q)) return 2;
+     const qWords = q.split(/\s+/).filter(Boolean);
+     return qWords.length > 1 && qWords.every((w) => t.includes(w)) ? 3 : -1;
+}
+
+// Sorts items by a rank function (skipping rank -1), keeping their original order
+// within the same rank (Array.prototype.sort is stable).
+export function filterByRank(items, rankOf) {
+     return items
+          .map((item, i) => ({ item, rank: rankOf(item), i }))
+          .filter((x) => x.rank >= 0)
+          .sort((a, b) => a.rank - b.rank || a.i - b.i)
+          .map((x) => x.item);
+}

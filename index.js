@@ -681,7 +681,7 @@ function updateRootBrandingGuard(currentFolderId) {
 
 import { createDragAutoScroller } from './utils/dragScroller.js';
 import { withBookmarkOrderLock } from './utils/bookmarkOrder.js';
-import { matchQueryWords, wordsOf } from './utils/searchMatch.js';
+import { matchQueryWords, wordsOf, plainWordsRank, filterByRank } from './utils/searchMatch.js';
 
 const dragAutoScroll = createDragAutoScroller({
      edgePx: 100,
@@ -6436,15 +6436,28 @@ async function getAllTabsMRU() {
      return tabs;
 }
 
-// Open tabs whose title or URL contains the query, most recently used first.
+// Open tabs matching the query, best matches first and most recently used first
+// within each group: 0 title/URL contains the whole query, 1 every word found
+// (any order), 2 every word found counting typos (utils/searchMatch.js).
 async function searchTabsMRU(query) {
      const all = await getAllTabsMRU();
      const q = (query || '').trim().toLowerCase();
      if (!q) return all;
-     return all.filter(
-          (t) =>
-               (t.title || '').toLowerCase().includes(q) || (t.url || '').toLowerCase().includes(q)
-     );
+     return filterByRank(all, (t) => tabMatchRank(q, t));
+}
+
+// Match rank of one tab for searchTabsMRU, or -1 if it doesn't match.
+function tabMatchRank(q, t) {
+     const title = (t.title || '').toLowerCase();
+     const url = (t.url || '').toLowerCase();
+     if (title.includes(q) || url.includes(q)) return 0;
+     let host = '';
+     try {
+          host = new URL(t.url).hostname.replace(/^www\./, '');
+     } catch {}
+     const { typo, all } = matchQueryWords(q, `${title} ${url}`, wordsOf(`${title} ${host}`));
+     if (!all) return -1;
+     return typo ? 2 : 1;
 }
 
 // Begin find Tabs
@@ -9560,11 +9573,12 @@ async function findFolders() {
           window.bookmarksTree = mapChromeTreeToFolderTree(treeNodes[0]);
      }
 
-     // Folders whose name contains the typed text (case ignored).
+     // Folders whose name has every typed word (any order, case ignored), best first:
+     // name starts with the query, then a word starts with it, then contains it,
+     // then all words in any order. No typo matching (plainWordsRank).
      function searchFolderTitles(query, all) {
           if (!query) return all;
-          const q = query.toLowerCase();
-          return all.filter((f) => (f.title || '').toLowerCase().includes(q));
+          return filterByRank(all, (f) => plainWordsRank(query, f.title));
      }
 
      const INDENT_ARROW_ICON_HTML =
