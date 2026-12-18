@@ -681,6 +681,7 @@ function updateRootBrandingGuard(currentFolderId) {
 
 import { createDragAutoScroller } from './utils/dragScroller.js';
 import { withBookmarkOrderLock } from './utils/bookmarkOrder.js';
+import { matchQueryWords, wordsOf } from './utils/searchMatch.js';
 
 const dragAutoScroll = createDragAutoScroller({
      edgePx: 100,
@@ -5980,6 +5981,7 @@ async function findBookmarks() {
                               url_lc,
                               host,
                               path: pathpart,
+                              words: wordsOf(`${title} ${host}`), // for typo matching
                               _folderPath: path,
                               parentId: folder.id,
                          });
@@ -5994,127 +5996,18 @@ async function findBookmarks() {
           __bmIndexDirty = false;
      }
 
-     //Levenshtein function  begin
-     // ===== Fuzzy search config (all the knobs) ======================
-     const FUZZY_CONFIG = {
-          // How long the query must be before we bother with typo-detection.
-          // Smaller → typo logic runs even for very short queries like "a", "to".
-          // Larger → typo logic only kicks in for slightly longer queries.
-          minQueryLenForDistance: 3,
+     // Typo help for the Bookmarks search: each typed word that isn't found as plain
+     // text may still match a title or site word within 1-2 typos (utils/searchMatch.js).
+     const FUZZY_MAX_SCORE = 4; // cap so typo/word hits never outrank a full-text hit
 
-          // Ignore distance calculations for queries longer than this.
-          // Larger → typo logic can run on long queries (slower).
-          // Smaller → distance calc limited to short-ish queries (faster).
-          maxQueryLenForDistance: 32,
-
-          // When comparing query vs title with Levenshtein, only look at
-          // the first N characters of the title.
-          // Larger → more accurate for long titles but slightly more CPU.
-          // Smaller → faster but may miss fine-grained differences.
-          maxTitleLenForDistance: 80,
-
-          // Maximum edit distance (number of single-character edits) we consider
-          // "close". If distance > this → no typo bonus.
-          // Larger → more tolerant of bad typos, but may surface odd matches.
-          // Smaller → only very close typos get rewarded.
-          typoDistanceThreshold: 2,
-
-          // Maximum fuzzy contribution added to the base score.
-          // Larger → fuzzy influence can rival exact substring matches.
-          // Smaller → fuzzy is only a small nudge.
-          maxFuzzyScore: 4,
-     };
-
-     // Levenshtein distance: how many single-letter edits turn a into b (for typo matching).
-     function levenshtein(a, b) {
-          const m = a.length;
-          const n = b.length;
-
-          // If one side is empty, distance is other side's length.
-          if (m === 0) return n;
-          if (n === 0) return m;
-
-          // dp[j] will hold distance between a[0..i] and b[0..j] as we iterate.
-          const dp = new Array(n + 1);
-          for (let j = 0; j <= n; j++) dp[j] = j; // cost of deleting all chars of b
-
-          for (let i = 1; i <= m; i++) {
-               let prev = dp[0]; // dp[i-1][0] from previous row
-               dp[0] = i; // cost of deleting all chars of a[0..i]
-
-               const ca = a.charCodeAt(i - 1); // current char of `a`
-
-               for (let j = 1; j <= n; j++) {
-                    const tmp = dp[j]; // store current dp[i-1][j] before we overwrite
-
-                    if (ca === b.charCodeAt(j - 1)) {
-                         // Same char → carry over diagonal (no cost)
-                         dp[j] = prev;
-                    } else {
-                         // Edit cost = 1 + min(substitution, deletion, insertion)
-                         dp[j] = Math.min(
-                              prev + 1, // substitution
-                              dp[j] + 1, // deletion
-                              dp[j - 1] + 1 // insertion
-                         );
-                    }
-
-                    prev = tmp; // move diagonal window
-               }
-          }
-          return dp[n];
-     }
-
-     // Extra score for loose matches: query words found in title, site or path, plus
-     // a bonus when the whole query is within 2 typos of the title. Capped by FUZZY_CONFIG.
+     // Word-level score for one bookmark: +1 per query word found as text, +1 per
+     // word found only as a typo, +1 more when every word was found. Capped.
      function fuzzyScore(q, b) {
-          const qStr = (q || '').trim().toLowerCase();
-          if (!qStr) return 0;
-
-          const tokens = qStr.split(/\s+/).filter(Boolean);
-          if (!tokens.length) return 0;
-
-          // "Haystack" = title + host + path (all lowercased already in index)
-          const hay = `${b.title_lc || ''} ${b.host || ''} ${b.path || ''}`.trim();
-          if (!hay) return 0;
-
-          let overlap = 0;
-          for (const t of tokens) {
-               // Simple substring overlap per token.
-               // we could swap this to startsWith/regex if we want stricter behavior.
-               if (hay.includes(t)) overlap++;
-          }
-
-          // Base fuzzy score is token overlap: more shared words → higher score.
-          let score = overlap;
-
-          // Optional Levenshtein-based typo help: only for mid-length queries.
-          if (
-               qStr.length >= FUZZY_CONFIG.minQueryLenForDistance &&
-               qStr.length <= FUZZY_CONFIG.maxQueryLenForDistance
-          ) {
-               // Look at only the first N chars of title to keep things fast.
-               const title = (b.title_lc || '').slice(0, FUZZY_CONFIG.maxTitleLenForDistance);
-               if (title) {
-                    const d = levenshtein(qStr, title);
-
-                    // Only treat small distances as "close"
-                    if (d <= FUZZY_CONFIG.typoDistanceThreshold) {
-                         // Distance 0 → +3, 1 → +2, 2 → +1.
-                         // can change this to something else if we like.
-                         score += 3 - d;
-                    }
-               }
-          }
-
-          // Cap total fuzzy influence so it doesn't overwhelm exact substring hits.
-          if (score > FUZZY_CONFIG.maxFuzzyScore) {
-               score = FUZZY_CONFIG.maxFuzzyScore;
-          }
-
-          return score;
+          const hay = `${b.title_lc || ''} ${b.host || ''} ${b.path || ''}`;
+          const { exact, typo, all } = matchQueryWords(q, hay, b.words || []);
+          const score = exact + typo + (all ? 1 : 0);
+          return Math.min(score, FUZZY_MAX_SCORE);
      }
-     //Levenshtein search end
 
      // Ranks every bookmark against the query: title hits score most, then site, then
      // path, plus the fuzzy bonus. Empty query returns all bookmarks.
@@ -6143,9 +6036,9 @@ async function findBookmarks() {
                if (b.title_lc.startsWith(q)) s += 1; // title starts with query
                if (b.host && b.host.startsWith(q)) s += 1; // host starts with query
 
-               // Fuzzy component: token overlap + small typo bonus.
+               // Word component: per-word text hits + typo matches (fuzzyScore).
                // If we ever want fuzzy weaker/stronger, we can:
-               //  - tweak FUZZY_CONFIG.maxFuzzyScore, or
+               //  - tweak FUZZY_MAX_SCORE, or
                //  - multiply this result by 0.5, 2, etc.
                s += fuzzyScore(q, b);
 
