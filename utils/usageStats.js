@@ -5,17 +5,24 @@
 //
 // Stored shape, one key:
 //   bookmarkUsage = {
-//     version: 2,
+//     version: 3,
 //     trackingSince: <ms>,              // when counting started on this computer
 //     items: { [bookmarkId]: {
 //       n: <opens>, last: <ms of last open>,
-//       w: { 'YYYY-MM-DD' (Monday of a week, local time): <opens that week> }
+//       w: { 'YYYY-MM-DD' (Sunday that starts the week, local time): <opens that week> }
 //     } }
 //   }
-// Weekly counts (added v2) feed "last busy week" (2+ opens in one week) and
-// "opens in the last 4 weeks". Only weeks with opens are stored.
+// Weekly counts feed "last busy week" (3+ opens in one Sunday-to-Saturday week)
+// and "opens in the last 4 weeks". Only weeks with opens are stored.
+// Version 2 keyed weeks by their Monday; reading a v2 record moves each week to
+// the Sunday just before it (version 3). Only that week's Sunday opens can land
+// one week early, which is harmless.
 
 const KEY = 'bookmarkUsage';
+const VERSION = 3;
+
+// A week counts as "busy" for a bookmark when it was opened this many times or more.
+export const BUSY_WEEK_MIN_OPENS = 3;
 
 // Privacy controls (chrome.storage.local, this computer only):
 //   clickHistoryMode: 'on' (default) | 'paused' | 'off'
@@ -41,23 +48,52 @@ function updateUsage(mutate) {
      return writeChain;
 }
 
-// Purpose: turn whatever is stored (or nothing) into a valid usage record.
+// Purpose: turn whatever is stored (or nothing) into a valid usage record,
+// moving older Monday-keyed weeks to Sunday keys on the way.
 function normalize(raw) {
      const data = raw && typeof raw === 'object' ? raw : {};
+     const items = data.items && typeof data.items === 'object' ? data.items : {};
+     if ((Number(data.version) || 0) < VERSION) {
+          for (const it of Object.values(items)) {
+               if (it && it.w && typeof it.w === 'object') it.w = mondayWeeksToSunday(it.w);
+          }
+     }
      return {
-          version: 2,
+          version: VERSION,
           trackingSince: Number(data.trackingSince) || Date.now(),
-          items: data.items && typeof data.items === 'object' ? data.items : {},
+          items,
      };
 }
 
-// Purpose: key for the week containing a time: the Monday's local date, 'YYYY-MM-DD'.
+// Purpose: re-key weekly counts from Monday dates (version 2) to the Sunday before each.
+function mondayWeeksToSunday(w) {
+     const out = {};
+     for (const [k, c] of Object.entries(w)) {
+          const [y, m, d] = k.split('-').map(Number);
+          const key = dateKey(new Date(y, m - 1, d - 1));
+          out[key] = (out[key] || 0) + (Number(c) || 0);
+     }
+     return out;
+}
+
+// Purpose: one bookmark's weekly counts, Sunday-keyed even if the record is still version 2.
+function weeksOf(data, it) {
+     const w = it?.w && typeof it.w === 'object' ? it.w : {};
+     return (Number(data?.version) || 0) < VERSION ? mondayWeeksToSunday(w) : w;
+}
+
+// Purpose: 'YYYY-MM-DD' for a local date.
+function dateKey(d) {
+     const pad = (x) => String(x).padStart(2, '0');
+     return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+}
+
+// Purpose: key for the week (Sunday to Saturday) containing a time: that Sunday's local date, 'YYYY-MM-DD'.
 export function weekKey(ms) {
      const d = new Date(ms);
      d.setHours(0, 0, 0, 0);
-     d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); // back to Monday
-     const pad = (x) => String(x).padStart(2, '0');
-     return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+     d.setDate(d.getDate() - d.getDay()); // back to Sunday
+     return dateKey(d);
 }
 
 // Purpose: current recording state: { mode: 'on'|'paused'|'off', pausedUntil }.
@@ -127,12 +163,13 @@ export async function recordBookmarkOpens(ids) {
      });
 }
 
-// Purpose: make sure the "counting started" date exists (called once at startup).
+// Purpose: make sure the "counting started" date exists and the record is the
+// current version (called once at startup).
 export function ensureUsageTrackingStarted() {
      writeChain = writeChain
           .then(async () => {
                const got = await chrome.storage.local.get(KEY);
-               if (got[KEY]?.trackingSince) return; // already started
+               if (got[KEY]?.trackingSince && Number(got[KEY].version) >= VERSION) return; // up to date
                await chrome.storage.local.set({ [KEY]: normalize(got[KEY]) });
           })
           .catch((err) => console.warn('[usage] start failed', err));
@@ -192,11 +229,11 @@ export function summarizeUsage(data, bookmark, now = Date.now()) {
           perMonth = opens / Math.max(1, (now - start) / MONTH_MS);
      }
 
-     // Weekly counts: last week with 2+ opens, and opens in the last 4 weeks (this week + 3 before).
-     const weeks = it?.w && typeof it.w === 'object' ? it.w : {};
+     // Weekly counts: last week with 3+ opens, and opens in the last 4 weeks (this week + 3 before).
+     const weeks = weeksOf(data, it);
      let lastBusyWeek = null;
      for (const [wk, c] of Object.entries(weeks)) {
-          if (Number(c) >= 2 && (!lastBusyWeek || wk > lastBusyWeek)) lastBusyWeek = wk;
+          if (Number(c) >= BUSY_WEEK_MIN_OPENS && (!lastBusyWeek || wk > lastBusyWeek)) lastBusyWeek = wk;
      }
      const recentKeys = new Set([0, 1, 2, 3].map((i) => weekKey(now - i * 7 * DAY_MS)));
      let recent4w = 0;
@@ -213,10 +250,11 @@ export function summarizeUsage(data, bookmark, now = Date.now()) {
 }
 
 // Purpose: opens in roughly the last `days` days, from the weekly counts
-// (a week counts if its Monday is within the period, so it's week-accurate).
+// (a week counts if its Sunday is within the period, so it's week-accurate).
 export function opensInLastDays(data, bookmarkId, days, now = Date.now()) {
-     const w = data?.items?.[String(bookmarkId)]?.w;
-     if (!w || typeof w !== 'object') return 0;
+     const it = data?.items?.[String(bookmarkId)];
+     if (!it?.w || typeof it.w !== 'object') return 0;
+     const w = weeksOf(data, it);
      const firstWeek = weekKey(now - (days - 1) * DAY_MS);
      let n = 0;
      for (const [wk, c] of Object.entries(w)) if (wk >= firstWeek) n += Number(c) || 0;
@@ -235,7 +273,7 @@ export function formatShortDate(ms) {
      return new Date(ms).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
 }
 
-// Purpose: "Dec 7" style label for a week key ('YYYY-MM-DD' Monday).
+// Purpose: "Dec 7" style label for a week key ('YYYY-MM-DD' Sunday).
 export function formatWeekLabel(wk) {
      if (!wk) return '';
      const [y, m, d] = wk.split('-').map(Number);
