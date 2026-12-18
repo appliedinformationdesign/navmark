@@ -3518,13 +3518,13 @@ async function changeFolderLocation(draggedFolderId, targetFolderId) {
           bookmarksTree = mapChromeTreeToFolderTree(treeNodes[0]);
           populateBookmarkMap(bookmarksTree);
 
-          // Remove folder from currentFolder.folders if present
-          currentFolder.folders = currentFolder.folders.filter((f) => f.id !== draggedFolderId);
-          //console.log('🧹 Removed moved-out folder:', draggedFolderId);
-
+          // Redraw from the fresh tree, not the old currentFolder object: its
+          // folder cards carry pre-move counts, so the target folder's
+          // "N folders" line would stay stale until a page refresh.
+          const updatedCurrent = findFolderInTree(bookmarksTree, currentFolderId) || currentFolder;
           const parentFolder = findParentFolder(bookmarksTree, currentFolderId);
 
-          await renderFolderView(currentFolder, parentFolder);
+          await renderFolderView(updatedCurrent, parentFolder); // waits for dragend first
      } catch (err) {
           console.error('❌ Failed to move folder:', err);
      }
