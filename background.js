@@ -309,17 +309,42 @@ chrome.storage.onChanged.addListener((changes, area) => {
 // 7. STARTUP BEHAVIOR
 // ---------------------------------------------------------
 
-// On browser startup, ensure a pinned, inactive Navmark tab exists
-chrome.runtime.onStartup.addListener(async () => {
-     const tabs = await chrome.tabs.query({ url: APP_URL });
-     if (tabs.length === 0) {
-          await chrome.tabs.create({
-               url: APP_URL,
-               pinned: true,
-               active: false,
-          });
-     }
+// On browser startup, make sure there is exactly one pinned Navmark tab.
+// Chrome's own startup tab is a new tab, which Navmark shows (it reports as
+// chrome://newtab/, not as index.html). If there's no pinned Navmark tab yet,
+// that startup tab is pinned instead of opening a second one; only when there
+// is no Navmark tab at all is a new pinned one created.
+chrome.runtime.onStartup.addListener(() => {
+     ensurePinnedNavmarkTab().catch((err) => console.warn('[startup] pinned tab failed', err));
 });
+
+// Pins an existing Navmark tab, or opens a pinned one in the background, unless
+// a pinned Navmark tab is already there (for example restored by Chrome).
+async function ensurePinnedNavmarkTab() {
+     // Chrome may still be opening its startup windows: wait briefly for a tab.
+     for (let i = 0; i < 6 && (await chrome.tabs.query({})).length === 0; i++) {
+          await new Promise((r) => setTimeout(r, 500));
+     }
+
+     // New tabs show Navmark only while "Use Navmark on new tabs" is on.
+     const { useTabmarkOnNewTab = true } = await chrome.storage.sync.get('useTabmarkOnNewTab');
+     const isNavmarkTab = (t) => {
+          const url = t.url || t.pendingUrl || '';
+          if (url.startsWith(APP_URL)) return true;
+          return useTabmarkOnNewTab && /^(chrome|edge):\/\/newtab\/?$/.test(url);
+     };
+
+     const navmarkTabs = (await chrome.tabs.query({})).filter(isNavmarkTab);
+     if (navmarkTabs.some((t) => t.pinned)) return; // already there
+
+     if (navmarkTabs.length) {
+          await chrome.tabs.update(navmarkTabs[0].id, { pinned: true }); // pin the startup tab
+          return;
+     }
+
+     // ?source=startup makes the page show Navmark even if new tabs don't use it.
+     await chrome.tabs.create({ url: `${APP_URL}?source=startup`, pinned: true, active: false });
+}
 
 // ---------------------------------------------------------
 // 8. ACTION (TOOLBAR ICON) HANDLER
