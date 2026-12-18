@@ -3349,6 +3349,8 @@ function bindGridGapDrops(gridEl) {
 }
 
 //DRAG AND DROP A FOLDER INTO A FOLDER
+// Wire a folder card's drag (start/end) and drop-target events: folders and
+// bookmarks dropped in its middle move inside it.
 async function bindFolderDragAndDrop(folderCard, folder) {
      folderCard.addEventListener('dragstart', (e) => {
           e.stopPropagation();
@@ -3371,7 +3373,16 @@ async function bindFolderDragAndDrop(folderCard, folder) {
      const inGrid = () => !!folderCard.closest('#bookmark-grid');
      const clearDropMarks = () => folderCard.classList.remove('drag-over');
 
+     // Highlight this card as a drop target while something is dragged over it.
+     // A folder over its own card (its twin in Both mode) gets no highlight and
+     // the "not allowed" cursor, since a folder can't go inside itself. Its
+     // subfolders never show as cards here, so the same-id check covers them.
      folderCard.addEventListener('dragover', (e) => {
+          if (currentDraggedFolderId && currentDraggedFolderId === String(folder.id)) {
+               clearDropMarks();
+               e.dataTransfer.dropEffect = 'none'; // no preventDefault: drop is refused
+               return;
+          }
           e.preventDefault();
           const inside = !inGrid() || dropZone(folderCard, e.clientX) === 'inside';
           folderCard.classList.toggle('drag-over', inside);
