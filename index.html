@@ -55,36 +55,35 @@
 
  
 
-  <!-- Middle: either Pro chips OR Upgrade banner -->
+  <!-- Middle: the four search pills and web search (the id "pro-tools" is a
+       name left from the old paid version; CSS still uses it) -->
   <div id="center-slot" class="top-slot center">
-    <!-- Pro tools (visible when isPro === true) -->
     <div id="pro-tools" class="pro-tools">
-      <!-- mark every Pro feature with .pro-only -->
       
   
 
-<div id="find-bookmarks-container" class="ctl ctl-find-bookmarks pro-only">
+<div id="find-bookmarks-container" class="ctl ctl-find-bookmarks">
   <input id="bookmark-search-input" data-cycle="find-input"
          class="find-search-input pill-input"
          type="text" placeholder="Bookmarks" />
   <div id="bookmark-search-dropdown" class="dropdown-panel"></div>
 </div>
 
-<div id="find-folders-container" class="ctl ctl-find-folders pro-only">
+<div id="find-folders-container" class="ctl ctl-find-folders">
   <input id="find-folders" data-cycle="find-input"
          class="find-search-input pill-input"
          type="text" placeholder="Folders" />
   <div id="folder-search-dropdown" class="dropdown-panel"></div>
 </div>
 
-<div id="find-tabs-container" class="ctl ctl-find-tabs pro-only">
+<div id="find-tabs-container" class="ctl ctl-find-tabs">
   <input id="tab-switcher-bar" data-cycle="find-input"
          class="find-search-input pill-input"
          type="text"  />
   <div id="tab-switcher-dropdown" class="dropdown-panel"></div>
 </div>
 
-<div id="find-tabs-closed" class="ctl ctl-find-tabs pro-only">
+<div id="find-tabs-closed" class="ctl ctl-find-tabs">
   <input id="tab-history-bar" data-cycle="find-input"
          class="find-search-input pill-input"
          type="text"   />
@@ -95,7 +94,7 @@
       
 
 <!-- Web Search  -->
-<div id="web-search-container"  class="ctl ctl-web-search pro-only">
+<div id="web-search-container"  class="ctl ctl-web-search">
   <div class="search-field">
     <div class="search-combo">
       <div class="search-combo-inner">

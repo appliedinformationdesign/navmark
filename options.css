@@ -37,7 +37,6 @@ body{
   --color-accent: #43a047;
   --color-marked: #388e3c;
   --color-shadow: rgba(0,0,0,0.1);
-  --activated-msg: #eaf4eb;
 }
 [data-theme="dark"] {
 
@@ -57,7 +56,6 @@ body{
   --color-accent: #43a047;
   --color-marked: #43a047;
   --color-shadow: rgba(0,0,0,0.5);
-  --activated-msg: #1e2e1e;
 }
 
 [data-theme="dark"] #breadcrumb {
@@ -87,42 +85,4 @@ body{
   border-radius: 15px;
   border: 2px solid var(--color-text);
   overflow-x: auto;
-}
-
-#license-activated-message {
-  display: none;
-  margin-top: 0.1em;
-  font-size: var(--fs-md);
-  color: var(--color-text);
-  font-weight: 500;
-  background: var(--activated-msg);
-  padding: 40px;
-  border-radius: 25px;
-}
-/* ...existing code... */
-
-/* ── Upgrade CTA button in options.html ────────────────────── */
-.upgrade-cta-para {
-  margin-top: 1.2em;
-  margin-bottom: 1.2em;
-}
-
-.upgrade-cta-btn {
-  display: inline-block;
-  background: #16a34a;
-  color: #fff;
-  font-weight: 600;
-  font-size: 1.05rem;
-  padding: 10px 24px;
-  border-radius: 8px;
-  text-decoration: none;
-}
-
-.upgrade-cta-btn:hover {
-  background: #15803d;
-}
-
-.upgrade-note {
-  font-size: 0.9rem;
-  color: #6b7280;
 }

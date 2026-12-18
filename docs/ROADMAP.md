@@ -344,7 +344,7 @@ Cleanup items that don't change what Navmark does but make the code cleaner and 
 | 2 | Web search engines (`index.js`) | Engine list defined in three places | Low | Minor | Small | Scheduled with feature 10 |
 | 3 | Discover (`aiEngines.js`, `aipublic.js`) | ChatGPT and Perplexity character limits repeated in several places instead of read from the engine list | Low | Minor | Small | With Discover review (backlog) |
 | 4 | Grid columns (`applyGridColumns()` vs `css/style.css`) | Grid math assumes 120 px cards; the card CSS says 100 px wide | Medium | Noticeable | Small | Scheduled with feature 1 |
-| 5 | Leftover Pro and trial code | After licensing was removed, 3.0 still has about 5 references in `index.js` and 29 in `style.css` (is-pro, trial banner, upgrade banner, "Discover is a Pro feature" message) | Medium | Noticeable in an open source repo | Small | Open |
+| 5 | Leftover Pro and trial code | After licensing was removed, 3.0 still has about 5 references in `index.js` and 29 in `style.css` (is-pro, trial banner, upgrade banner, "Discover is a Pro feature" message) | Medium | Noticeable in an open source repo | Small | Done (PR 67) |
 | 6 | CSS layering | `style.css` is about 7,200 lines, with override files on top; about 140 `!important` rules settle conflicts | Medium | Noticeable | Large; do gradually | Open |
 | 7 | `index.js` size | About 10,700 lines in one file | Medium | The first thing a reviewer notices | Large; split into modules gradually as features touch each area | Open |
 
