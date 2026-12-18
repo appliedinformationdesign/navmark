@@ -360,7 +360,14 @@ window.__bmReturn = 'none';
  * @param {boolean} [opts.log=false]   If true, prints what changed to the console.
  * @returns {Promise<{before: string[], after: string[], added: string[], removed: string[], deduped: string[]}>}
  */
-async function syncUserOrderWithChrome(folderId, opts = {}) {
+function syncUserOrderWithChrome(folderId, opts = {}) {
+     // Inside the order lock so a repair can't overwrite a bookmark the background
+     // is adding at the same moment (utils/bookmarkOrder.js).
+     return withBookmarkOrderLock(() => syncUserOrderWithChromeNow(folderId, opts));
+}
+
+// The repair work for syncUserOrderWithChrome; call only inside the order lock.
+async function syncUserOrderWithChromeNow(folderId, opts = {}) {
      const { appendMode = 'end', write = true, log = false } = opts;
      const fid = String(folderId);
      const key = `bookmarkUserOrder${fid}`;
@@ -677,6 +684,7 @@ function updateRootBrandingGuard(currentFolderId) {
 //----------------------------------------------------
 
 import { createDragAutoScroller } from './utils/dragScroller.js';
+import { withBookmarkOrderLock } from './utils/bookmarkOrder.js';
 
 const dragAutoScroll = createDragAutoScroller({
      edgePx: 100,
@@ -1448,8 +1456,8 @@ function handleBookmarkMoved({ id, parentId, oldParentId, index, oldIndex }) {
 //TEMP HERE THEN MOVE UP
 const _addingNow = new Set();
 // Adds one bookmark card to the grid (at insertIndex, or before the Add ghost)
-// without redrawing the whole page. Skips folders, cards already shown, and repeat
-// calls while the same id is still being added.
+// without redrawing the whole page. Skips folders, cards already shown (checked
+// again after the async lookup), and repeat calls while the same id is being added.
 function addBookmarkCardToGrid(bookmarkId, insertIndex) {
      //console.log('firing addBookmarkCardToGrid');
 
@@ -1473,6 +1481,13 @@ function addBookmarkCardToGrid(bookmarkId, insertIndex) {
           // 🚫 Skip folder / non-bookmark nodes
           if (!node || !node.url) {
                debug?.('addBookmarkCardToGrid: skipping non-URL node', node);
+               _addingNow.delete(bookmarkId);
+               return;
+          }
+
+          // A full folder redraw may have drawn this card while we waited for Chrome
+          // (happens when many bookmarks are saved at once): don't add a second copy.
+          if (cardById(bookmarkId)) {
                _addingNow.delete(bookmarkId);
                return;
           }
@@ -1984,6 +1999,10 @@ async function renderFolderViewInner(targetFolder, parentFolder, folderId) {
           const folderCard = renderFolderCard(subfolder);
           folderGrid.appendChild(folderCard);
      }
+
+     // Empty the grid again: while this redraw was waiting above, a "bookmark
+     // created" message may have added cards here, which would show twice.
+     bookmarkGrid.innerHTML = '';
 
      // Render bookmarks in user-defined order
      for (const b of targetFolder.bookmarks) {
@@ -4855,15 +4874,18 @@ async function wireCreateMode(modal, { title = '', url = '', suggestedFolderId }
                     url: norm.url,
                });
 
-               // Keep your app-specific order consistent (same approach you used before)
+               // Keep your app-specific order consistent (same approach you used before).
+               // Inside the order lock so it can't overwrite the background's update.
                try {
                     const key = `bookmarkUserOrder${chosenFolderId}`;
-                    const saved = await chrome.storage.local.get(key);
-                    const order = Array.isArray(saved[key])
-                         ? saved[key].filter((id) => id !== node.id)
-                         : [];
-                    order.push(node.id);
-                    await chrome.storage.local.set({ [key]: order });
+                    await withBookmarkOrderLock(async () => {
+                         const saved = await chrome.storage.local.get(key);
+                         const order = Array.isArray(saved[key])
+                              ? saved[key].filter((id) => id !== node.id)
+                              : [];
+                         order.push(node.id);
+                         await chrome.storage.local.set({ [key]: order });
+                    });
                } catch (err) {
                     console.warn('[create bookmark] order update failed', err);
                }
@@ -9674,8 +9696,14 @@ async function getUserDefinedBookmarkOrder(folderId) {
 }
 
 // Adds one bookmark id to a folder's saved order (at insertIndex, or the end),
-// removing any earlier copy of it.
-async function upsertBookmarkUserOrder(folderId, id, insertIndex = null) {
+// removing any earlier copy of it. Runs inside the order lock (utils/bookmarkOrder.js)
+// so it takes turns with the background's update for the same new bookmark.
+function upsertBookmarkUserOrder(folderId, id, insertIndex = null) {
+     return withBookmarkOrderLock(() => upsertBookmarkUserOrderNow(folderId, id, insertIndex));
+}
+
+// The read, change and write for upsertBookmarkUserOrder; call only inside the lock.
+async function upsertBookmarkUserOrderNow(folderId, id, insertIndex) {
      const fid = String(folderId);
      const key = `bookmarkUserOrder${fid}`;
 

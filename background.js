@@ -10,6 +10,7 @@
 // Note: the Pro/license listener (section 6) is left over from the paid version.
 import { ensureUsageTrackingStarted, forgetBookmarkUsage } from './utils/usageStats.js';
 import { findBookmarksBarId } from './utils/bookmarkRoots.js';
+import { withBookmarkOrderLock } from './utils/bookmarkOrder.js';
 import {
      ENGINE_STORAGE_KEY,
      DEFAULT_ENGINE_KEY,
@@ -196,19 +197,22 @@ chrome.runtime.onInstalled.addListener(async ({ reason }) => {
 // ---------------------------------------------------------
 
 // A bookmark was created anywhere: add it to the end of its folder's saved
-// Navmark order, then tell open Navmark pages.
+// Navmark order, then tell open Navmark pages. The lock makes many creates at once
+// (Save tabs, "Bookmark all tabs") take turns, so no entry is lost.
 chrome.bookmarks.onCreated.addListener(async (id, node) => {
      log('📌 onCreated fired:', node);
      try {
           const key = `bookmarkUserOrder${node.parentId}`;
-          const got = await chrome.storage.local.get(key);
-          const arr = Array.isArray(got[key]) ? got[key].slice() : [];
+          await withBookmarkOrderLock(async () => {
+               const got = await chrome.storage.local.get(key);
+               const arr = Array.isArray(got[key]) ? got[key].slice() : [];
 
-          if (!arr.includes(id)) {
-               arr.push(id); // append at end by default
-               await chrome.storage.local.set({ [key]: arr });
-              debug('[BG upsert after CREATE]', key, arr.length, arr);
-          }
+               if (!arr.includes(id)) {
+                    arr.push(id); // append at end by default
+                    await chrome.storage.local.set({ [key]: arr });
+                    debug('[BG upsert after CREATE]', key, arr.length, arr);
+               }
+          });
      } catch (e) {
           warn('BG upsert failed:', e);
      }
