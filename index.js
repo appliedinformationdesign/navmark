@@ -536,7 +536,6 @@ function seenCreated(id) {
 // -- Global State (mutable/shared across functions) --
 let _siblingNavRenderToken = 0; //sibling sort
 let ui; //make this global so assignment in onReady available everywhere.
-let isProUser = false; // ✅ Declare *before* any function might use it
 let beginEditParentFolder = null; //preserves parentValue of subfolder after edit title
 let justDroppedBookmark = false;
 let justDroppedFolder = true; //CANDIDATE FOR DELETION - NOT USED
@@ -763,12 +762,6 @@ function markBookmarksDirty() {
      window.bookmarksTree = null;
 }
 
-const PRO_KEYS = {
-     isPro: 'isProUser',
-     devOverride: 'proDevOverride',
-};
-
-const DEFAULT_TRIAL_DAYS = 7;
 const KEY_HIDE_CLOCK = 'hideClock';
 const KEY_HIDE_FOLDER_DOTS = 'hideFolderDots';
 
@@ -1574,7 +1567,6 @@ function setupMessageRouterHandlers() {
           },
 
           // and these are added to satisfy the router type
-          onProStatusChange: () => {},
           onBgColorUpdate: () => {},
           onBgColorReset: () => {},
           onOther: () => {},
@@ -1591,14 +1583,6 @@ function setupBookmarkPositionSelect(ui) {
      }
 }
 
-
-// Navmark is now free and open source: every feature is always on.
-// The old Pro/Free/Trial body classes are kept so existing CSS keeps working.
-function applyProUI() {
-     document.body.classList.remove('is-not-pro', 'is-trial');
-     document.body.classList.add('is-pro');
-     requestAnimationFrame(updateDropdownPositionVars);
-}
 
 //END SETUP FUNCTIONS
 
@@ -1716,7 +1700,7 @@ async function getFolderNodeById(id) {
 }
 
 // --------------------
-// ✅ THEME & LICENSE SETUP
+// ✅ THEME SETUP
 // --------------------
 
 //THEME SELECTOR
@@ -9273,23 +9257,6 @@ function updateMassActionsVisibility() {
 // MAIN ENTRY POINT
 //----------------------------------------------------------------
 
-// Leftover from the paid version: just applies the always-on "Pro" body class (log #5).
-async function applyProFromStorage() {
-     applyProUI();
-}
-
-// Seed + react to changes
-
-chrome.storage.onChanged.addListener((changes, area) => {
-     if (area !== 'local') return;
-     if (changes[PRO_KEYS.isPro] || changes[PRO_KEYS.devOverride]) {
-          applyProFromStorage();
-     }
-});
-
-
-//END LICENSE MANAGEMENT IN INDEX.JS
-
 //----------------------------------------------------------------
 //BEGIN SEARCH ENGINE SELECTOR
 // ---------------------------------------------------------------------
@@ -9893,18 +9860,6 @@ document.addEventListener('DOMContentLoaded', () => {
      chrome.bookmarks.onChanged.addListener(updateFolderCountUI);
 });
 
-// react to license re-writes
-chrome.storage.onChanged.addListener((changes, areaName) => {
-     if (
-          areaName === 'local' &&
-          (changes.proLicense || changes.isProUser || changes.proDevOverride)
-     ) {
-          decideProUI();
-     }
-     if (areaName === 'sync' && changes.installTimestamp) {
-          decideProUI();
-     }
-});
 /////////end folder count functions
 
 //----------------------------------------------------------------
@@ -10488,12 +10443,10 @@ document.getElementById('engine-button')?.addEventListener('pointerdown', (e) =>
 });
 
 // Stores the breadcrumb's position in CSS variables for the dropdowns, on load and
-// resize. Also measures the old trial banner, which no longer exists (log #5).
-// Overlaps with updateDropdownAnchorVars above.
+// resize. Overlaps with updateDropdownAnchorVars above.
 function updateDropdownPositionVars() {
      const root = document.documentElement;
      const breadcrumb = document.getElementById('breadcrumb');
-     const banner = document.getElementById('trial-banner');
 
      if (!breadcrumb) return;
 
@@ -10502,14 +10455,6 @@ function updateDropdownPositionVars() {
      root.style.setProperty('--breadcrumb-top', `${bcRect.top}px`);
      root.style.setProperty('--breadcrumb-left', `${bcRect.left}px`);
      root.style.setProperty('--breadcrumb-width', `${bcRect.width}px`);
-
-     // This is optional now (see CSS change below),
-     // but I'd keep it in case we want it elsewhere:
-     let bannerHeight = 0;
-     if (banner && !banner.hidden) {
-          bannerHeight = banner.getBoundingClientRect().height;
-     }
-     root.style.setProperty('--trial-banner-h', `${bannerHeight}px`);
 }
 
 // ---- dropdown registry ----
@@ -10733,12 +10678,6 @@ Object.defineProperty(window, 'selectedEngine', {
           window.__engineKey = k || 'google';
      },
 });
-
-// Leftover from the paid version (log #5): just applies the always-on "Pro" class.
-async function decideProUI() {
-     // No license or trial checks: Navmark is free and open source.
-     applyProUI();
-}
 
 // Wires an old background color picker (#color-picker) if the page has one.
 // The Settings form in settingsForm.js handles backgrounds now.
@@ -11021,7 +10960,6 @@ async function onReady() {
 
      window.__navmarkBooting = true;
 
-     document.body.classList.add('pro-loading');
 
      //prepare for clearing selected bookmarks with background click
      bindBackgroundClickToClearSelection();
@@ -11033,8 +10971,9 @@ async function onReady() {
      //await hydrateBgSolidFromSyncOnce();// inject default on install
      initColorPicker();
 
-     await decideProUI();
-     document.body.classList.remove('pro-loading');
+     // Measure the breadcrumb for the dropdown positions once layout settles
+     // (this used to run inside the old Pro check).
+     requestAnimationFrame(updateDropdownPositionVars);
 
      initSearchEnginesUI();
      initDropdownAnchoring();
@@ -11045,7 +10984,7 @@ async function onReady() {
      applyStoredTheme(); // Apply saved theme (light, dark)
 
      // 📩 Message router
-     setupMessageRouterHandlers(); // Respond to runtime messages (theme, license, settings)
+     setupMessageRouterHandlers(); // Respond to runtime messages (theme, settings)
 
      setupGridLayout(); // Apply stored grid layout
      setupBookmarkPositionSelect(ui); // enable user choice for new bookmark position
@@ -11087,7 +11026,7 @@ async function onReady() {
      setupSaveDelegates('tab-history-dropdown', { closeDropdown: closeHistoryDropdown });
      initTabDropdown();
      // 📩 Message router
-     setupMessageRouterHandlers(); // Respond to runtime messages (theme, license, settings)
+     setupMessageRouterHandlers(); // Respond to runtime messages (theme, settings)
 
      //update dropdown position relative to top
      updateDropdownPositionVars();

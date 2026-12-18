@@ -61,24 +61,11 @@ body {
   background-color: unset !important; /* let html paint the page background */
 }
 
-body.pro-user {
-  background-color: var(--background-color);
-}
-
-html.is-pro-user #pro-upgrade-advert { display: none; }
-
- 
-
-body.pro-user {
-    background-color: var(--background-color);
-}
 
 
 /* app.css (top) */
 :root{
 
- /* default: no banner - value increases during trial or unlicensed status to keep dropdowns starting in same relative location */
-  --trial-banner-h: 0px;
   /* One place to rule all text sizes */
   --font-base: 16px;          /* baseline */
   --lh-tight: 1.2;
@@ -145,7 +132,6 @@ body.pro-user {
   --focus-ring: color-mix(in srgb, var(--color-primary) 35%, transparent);
   --color-input: #fff; /* input bg */
 
-  --activated-msg: rgb(208, 197, 255);  /* activation notification in options.html*/
 
 }
 
@@ -276,7 +262,6 @@ body.pro-user {
   --color-input: #3a3a3a;
  --tab-row-selected: rgb(0,0,0,0.8);
 
-  --activated-msg: #333; 
 }
 
 
@@ -320,71 +305,8 @@ flex: 0 0 auto;
 .ctl-find-tabs       { order: 4; }
 .ctl-web-search      { order: 5;  }
 .ctl-ai-suggest      { order: 6; }
-.ctl-upgrade         { order: 7; }
 .ctl-settings        { order: 8; }
 
-/* Hide pro-only by default */
-.pro-only { display: none; }
-
-/* Grey out pro-only menu items when not a pro user */
-body.is-not-pro .engine-item[data-pro-only] {
-  opacity: 0.45;
-  cursor: default;
-}
-body.is-not-pro .engine-item[data-pro-only]::after {
-  content: ' (Pro)';
-  font-size: 0.8em;
-}
-:root[data-theme="dark"] body.is-not-pro .engine-item[data-pro-only] {
-  opacity: 0.35;
-}
-
-/* Show pro-only when user is pro */
-.is-pro-user .pro-only { display: inline-flex; }
-/* Hide upgrade ad when pro */
-
-.is-pro-user #pro-upgrade-advert { display: none; }
-
-/* Default: hide pro items */
-.pro-only  {display: none;}
-.free-only {display: block;}
-
-/* Pro → show pro-only, hide free-only */
-html.is-pro-user .pro-only { display: inline-flex; } /* or block if you prefer */
-html.is-pro-user .free-only { display: none; }
-
-/* Optional, if you keep a specific banner id */
-#pro-upgrade-advert { 
-  display: block;
-background:yellow; }
-
-
-/* When <html> has .is-pro-user, show pro items */
-.is-pro-user .pro-only { display: inline-flex !important; } /* or block, whatever fits */
-
-/* Free-only things (e.g., upgrade banner) */
-.free-only { 
-  display: block !important; 
-}
-.is-pro-user .free-only { 
-  display: none !important; }
-
-#get-pro-user-license{}
-
-#license-activated-message{
-display: none;
-margin-top: 0.1em;
-font-size:var(--fs-md);
-color: var(--color-text);
-font-weight:500;
-background: var(--activated-msg);  
-padding: 40px; 
-border-radius: 25px;
-}
-
-#license-activated-message.is-visible {
-  display: block;
-}
 
  
   #bookmark-url,
@@ -1831,18 +1753,6 @@ border-radius:8px;
  
  
 
-  #ai-suggest.pro-only,
-  #ai-suggestions-dropdown.pro-only,
-  .pro-only {
-    display: none !important;
-  }
-
-  .is-pro-user .pro-only {
-    display: inline-flex !important; /* use block if you prefer */
-  }
-
-.free-only { display: inline-flex !important; }
-.is-pro-user .free-only { display: none !important; }
 
 
 /* Also cover link pseudo-classes just in case */
@@ -2196,7 +2106,7 @@ border-radius:8px;
   opacity: 1;
 }
 
-/* --- Pro Search (Find Bookmark) Dropdown Styles --- */
+/* --- Find Bookmarks dropdown styles --- */
 
 #find-bookmarks-container, 
 #find-tabs-container, 
@@ -2211,19 +2121,6 @@ border-radius:8px;
 
 }
 
-#pro-upgrade-advert{
-  width: 700px;
-  color: var(--color-bg-alt);
-  padding:1px;
-  background: white;
-  font-size: 1rem;
-}
-
-#pro-search-bar-container {
- max-width: 900px; 
- position: relative;
- margin-top: 0px;
-}
 
  
 /* ========== Bookmark dropdown row layout ========== */
@@ -4309,7 +4206,7 @@ background-color: var(--background-color-alt);
 .top-slot.right { justify-self: end; }
 
 
-/* Pro chips row (middle) */
+/* Search pills row (middle) */
 /* Make every chip inside the pro-tools row behave the same */
 #pro-tools > * {
   display: inline-flex;            /* anchors and divs render the same */
@@ -4317,9 +4214,9 @@ background-color: var(--background-color-alt);
   gap: 8px;
 }
 
-/* Give the basic chip look to anchors (AI, upgrade, etc.) */
+/* The search pills row */
 
-#pro-tools { display: flex; 
+#pro-tools { display: inline-flex; 
   flex-wrap: 
   wrap; gap: 4px 8px; 
   }
@@ -4344,17 +4241,6 @@ background-color: var(--background-color-alt);
 }
 
 
-#upgrade-banner {
-  display: inline-flex;
-  align-items: center;
-  padding: 4px 10px;
-  border-radius: 999px;
-  text-decoration: none;
-  background: color-mix(in oklab, var(--color-accent, #2563eb) 12%, transparent);
-  border: 1px solid color-mix(in oklab, var(--color-accent, #2563eb) 50%, transparent);
-  color: var(--color-text);
-  box-shadow: 0 1px 4px color-mix(in oklab, var(--color-shadow, #000) 12%, transparent);
-}
 
 
 /* Input “chips” (your search containers) should not blow up the row */
@@ -4365,97 +4251,13 @@ background-color: var(--background-color-alt);
 }
 
 
-/* Upgrade banner (middle) — visible when not pro */
-.upgrade-banner {
-  display: inline-flex;
-  align-items: center;
-  padding: 8px 12px;
-  border-radius: 999px;
-  font-size: .9rem;
-  text-decoration: none;
-  background: color-mix(in oklab, var(--color-accent, #2563eb) 12%, transparent);
-  border: 1px solid color-mix(in oklab, var(--color-accent, #2563eb) 50%, transparent);
-  color: var(--color-text);
-  box-shadow: 0 1px 4px color-mix(in oklab, var(--color-shadow, #000) 12%, transparent);
-}
 
  
 
-.trial-msg
-{background: yellow;
-color: var(--color-alt);}
-
-/* Thin trial banner (row above) */
-.trial-banner {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  border-radius: 6px;
-  font-size: .9rem;
-  padding: 2px 5px;
-  
-  margin-bottom: 10px;
-  /*background: color-mix(in oklab, var(--color-accent, #2563eb) 10%, transparent);*/
-  border: 1px solid var(--color-border);
-
-  background: yellow;
-  color: var(--color-alt);
-
-  text-decoration: none;
-}
-
-/* Only this middle phrase gets an underline */
-#trial-banner .trial-link-text {
-  text-decoration: underline;
-}
-
-/* Explicitly no underline on days text (belt & suspenders) */
-#trial-banner .trial-days {
-  text-decoration: none;
-}
-
-
-.trial-banner .trial-link {
-  text-decoration: underline;
-  font-weight: 600;
-}
 
 /* Hide helpers driven by JS */
 .hidden { display: none !important; }
 
-/* Optional: when not pro, you could also hide .pro-only by container class:
-   .is-not-pro .pro-only { display: none !important; }
-*/
-
-/* Defaults */
-#trial-banner { display: none; }
-#upgrade-banner { display: none;
-background: yellow;
-color: var(--color-alt);
-}
-
-/* Pro active */
-body.is-pro     #pro-tools      { display: inline-flex; }
-body.is-pro     #upgrade-banner { display: none; }
-body.is-pro.is-trial #trial-banner { display: flex; }
-
-/* Not Pro */
-body.is-not-pro #pro-tools      { display: none; }
-body.is-not-pro #upgrade-banner { display: inline-flex; }
-body.is-not-pro #trial-banner   { display: none; }
-
-
-/* Pro-only controls */
-body.is-pro .pro-only        { display: initial; } /* or flex/inline-flex as needed */
-body.is-not-pro .pro-only    { display: none; }
-
-/* Center-slot upgrade banner swap */
-body.is-pro     #upgrade-banner { display:none; }
-body.is-not-pro #upgrade-banner { display:flex; } /* or block */
-
-/* Thin trial ribbon (if/when you add a stored flag) */
-body.is-trial #trial-banner { display:block; }
 
  /* ===== Export Modal ===== */
 .export-backdrop {
