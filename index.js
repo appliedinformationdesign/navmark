@@ -5495,9 +5495,8 @@ async function wireMoveControls({ modal, bookmark }) {
 }
 
 // Moves bookmarks to the end of the target folder, clears their selection marks,
-// redraws and closes the pop-up.
-// Note: it resets the target folder's saved Navmark order to Chrome's order, so a
-// custom drag order in that folder is lost (see the cleanup notes).
+// redraws and closes the pop-up. The target folder keeps its own drag order; the
+// moved bookmarks are added at its end (same rule as dropping a card on a folder).
 async function doMoveBookmarks(ids, targetFolderId, { modal } = {}) {
      if (!ids?.length || !targetFolderId) return;
 
@@ -5510,10 +5509,19 @@ async function doMoveBookmarks(ids, targetFolderId, { modal } = {}) {
                await chrome.bookmarks.move(String(id), { parentId: fid, index: endIndex++ });
           }
 
-          // Normalize app order for target folder
-          const kidsAfter = await chrome.bookmarks.getChildren(fid);
-          const chromeOrder = kidsAfter.filter((n) => !!n.url).map((n) => n.id);
-          await chrome.storage.local.set({ [`bookmarkUserOrder${fid}`]: chromeOrder });
+          // Keep the target folder's saved Navmark order and add the moved bookmarks at
+          // its end. Only a folder with no saved order yet starts from Chrome's order.
+          const orderKey = `bookmarkUserOrder${fid}`;
+          const saved = (await chrome.storage.local.get(orderKey))[orderKey];
+          let order;
+          if (Array.isArray(saved) && saved.length > 0) {
+               const movedIds = ids.map(String);
+               order = saved.filter((id) => !movedIds.includes(String(id))).concat(movedIds);
+          } else {
+               const kidsAfter = await chrome.bookmarks.getChildren(fid);
+               order = kidsAfter.filter((n) => !!n.url).map((n) => n.id);
+          }
+          await chrome.storage.local.set({ [orderKey]: order });
 
           // Clear marks we just moved (await it)
           const { markedBookmarks } = await chrome.storage.local.get(['markedBookmarks']);
