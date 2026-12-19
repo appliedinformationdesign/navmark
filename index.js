@@ -3630,25 +3630,18 @@ async function renderBreadcrumb(folder, bookmarksTree) {
                               el?.classList.add('fading-away');
                          });
 
-                         // honor start/end preference (your helper returns 0 or undefined)
-                         const idx = await getInsertionIndex(ancestorFolder.id);
-
-                         // if inserting at start, reverse move order to preserve visual order
-                         const idsToMove = idx === 0 ? [...movedIds].reverse() : movedIds;
-
-                         for (const movedId of idsToMove) {
-                              const moveOpts = { parentId: String(ancestorFolder.id) };
-                              if (idx === 0) moveOpts.index = 0; // force start; omit index means append
-                              await chrome.bookmarks.move(String(movedId), moveOpts);
+                         // New arrivals go at the end of the folder (no index = append)
+                         for (const movedId of movedIds) {
+                              await chrome.bookmarks.move(String(movedId), {
+                                   parentId: String(ancestorFolder.id),
+                              });
                          }
 
                          log(
                               '📥 Moved MULTI bookmarks',
                               movedIds.length,
                               'to ancestor',
-                              ancestorFolder.id,
-                              'at index',
-                              idx
+                              ancestorFolder.id
                          );
 
                          // keep custom order in sync
@@ -3685,18 +3678,14 @@ async function renderBreadcrumb(folder, bookmarksTree) {
                     );
                     card?.classList.add('fading-away');
 
-                    const idx = await getInsertionIndex(ancestorFolder.id);
-                    const moveOpts = { parentId: String(ancestorFolder.id) };
-                    if (idx === 0) moveOpts.index = 0;
-                    await chrome.bookmarks.move(String(movedId), moveOpts);
+                    // Goes at the end of the folder (no index = append)
+                    await chrome.bookmarks.move(String(movedId), { parentId: String(ancestorFolder.id) });
 
                     log(
                          '📥 Moved bookmark',
                          movedId,
                          'to ancestor',
-                         ancestorFolder.id,
-                         'at index',
-                         idx
+                         ancestorFolder.id
                     );
 
                     await saveBookmarkOrderInFolder(ancestorFolder.id);
@@ -9301,13 +9290,6 @@ function findParentFolder(rootFolder, targetId) {
           if (found) return found;
      }
      return null;
-}
-
-// Where a new or dropped bookmark goes in Chrome's order: 0 for the start if the
-// "new bookmarks at start" setting is on, otherwise undefined (meaning the end).
-async function getInsertionIndex(targetFolderId) {
-     const { bookmarkPosition = 'end' } = await chrome.storage.local.get('bookmarkPosition');
-     return bookmarkPosition === 'start' ? 0 : undefined;
 }
 
 // Click outside add modal closes it
