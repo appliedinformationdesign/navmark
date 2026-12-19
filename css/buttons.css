@@ -4,160 +4,158 @@
    add nm-btn-danger for destructive actions. */
 
 :root {
-  --nm-btn-top: #ffffff;
-  --nm-btn-bottom: #eeeef2;
-  --nm-btn-hover-top: #ffffff;
-  --nm-btn-hover-bottom: #e4e4ea;
-  --nm-btn-border: rgba(0, 0, 0, 0.24);
-  --nm-btn-shadow: 0 1px 2px rgba(0, 0, 0, 0.12), inset 0 1px 0 rgba(255, 255, 255, 0.9);
-  --nm-btn-pressed-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.18);
+     --nm-btn-top: #ffffff;
+     --nm-btn-bottom: #eeeef2;
+     --nm-btn-hover-top: #ffffff;
+     --nm-btn-hover-bottom: #e4e4ea;
+     --nm-btn-border: rgba(0, 0, 0, 0.24);
+     --nm-btn-shadow: 0 1px 2px rgba(0, 0, 0, 0.12), inset 0 1px 0 rgba(255, 255, 255, 0.9);
+     --nm-btn-pressed-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.18);
 }
 
-[data-theme="dark"] {
-  --nm-btn-top: #5b5b60;
-  --nm-btn-bottom: #46464a;
-  --nm-btn-hover-top: #66666c;
-  --nm-btn-hover-bottom: #505055;
-  --nm-btn-border: rgba(255, 255, 255, 0.2);
-  --nm-btn-shadow: 0 1px 2px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.12);
-  --nm-btn-pressed-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.5);
+[data-theme='dark'] {
+     --nm-btn-top: #5b5b60;
+     --nm-btn-bottom: #46464a;
+     --nm-btn-hover-top: #66666c;
+     --nm-btn-hover-bottom: #505055;
+     --nm-btn-border: rgba(255, 255, 255, 0.2);
+     --nm-btn-shadow: 0 1px 2px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+     --nm-btn-pressed-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.5);
 }
-
 
 /* Named button colors, one place to change them. Navmark still has two
    families: the Bookmark Manager's newer palette (mgr-*) and the older one
    used by the Tabs/Recent rows, the hover pop-up and the confirm dialogs. */
 :root {
-  --mgr-green: #16a34a;       /* Save and Close, Move */
-  --mgr-green-dark: #15803d;  /* its border and hover */
-  --mgr-blue: #2563eb;        /* Open, Open All Selected, notice OK */
-  --mgr-blue-dark: #1d4ed8;
-  --mgr-red: #dc2626;         /* Delete All Selected */
-  --mgr-red-dark: #b91c1c;
-  --btn-green: rgb(0, 148, 57);  /* row Bookmark, Save tabs, "Open in Bookmark Manager" */
-  --btn-green-hover: #007139;
-  --btn-red: #ac1323;            /* row Close, Close unpinned tabs */
-  --btn-red-hover: #ab0c26;      /* Close, Delete and Hide pop-up hover */
-  --btn-delete: #dd192c;         /* Bookmark Manager Delete (one bookmark) */
-  --btn-danger: #b00020;         /* Delete folder / confirm OK */
-  --btn-danger-hover: #cd0707;
+     --mgr-green: #16a34a; /* Save and Close, Move */
+     --mgr-green-dark: #15803d; /* its border and hover */
+     --mgr-blue: #2563eb; /* Open, Open All Selected, notice OK */
+     --mgr-blue-dark: #1d4ed8;
+     --mgr-red: #dc2626; /* Delete All Selected */
+     --mgr-red-dark: #b91c1c;
+     --btn-green: rgb(0, 148, 57); /* row Bookmark, Save tabs, "Open in Bookmark Manager" */
+     --btn-green-hover: #007139;
+     --btn-red: #ac1323; /* row Close, Close unpinned tabs */
+     --btn-red-hover: #ab0c26; /* Close, Delete and Hide pop-up hover */
+     --btn-delete: #dd192c; /* Bookmark Manager Delete (one bookmark) */
+     --btn-danger: #b00020; /* Delete folder / confirm OK */
+     --btn-danger-hover: #cd0707;
 }
-
 
 /* ----- Button base styles -----
    Each button's own look, in one place. These used to be spread over
-   style.css, modal-overrides.css and recent-tabs.css, often two or three
+   style.css, modal-overrides.css (now dialogs.css) and recent-tabs.css, two or three
    copies each. The shared raised sheen further down is layered on top. */
 
 /* Tabs and Recent rows: red Close button (pinned tabs get .is-disabled) */
 .tab-close-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  padding: 3px 5px;
-  padding-top: 4px;
-  background: var(--btn-red);
-  color: #fff;
-  font-size: var(--fs-sm);
-  line-height: 1;
-  cursor: pointer;
-  user-select: none;
-  min-width: 80px;
-  min-height: 26px;
-  opacity: 1 !important;
+     display: inline-flex;
+     align-items: center;
+     gap: 8px;
+     padding: 3px 5px;
+     padding-top: 4px;
+     background: var(--btn-red);
+     color: #fff;
+     font-size: var(--fs-sm);
+     line-height: 1;
+     cursor: pointer;
+     user-select: none;
+     min-width: 80px;
+     min-height: 26px;
+     opacity: 1 !important;
 }
 .tab-close-btn:hover {
-  background: var(--btn-red-hover);
+     background: var(--btn-red-hover);
 }
 /* Pinned tab: can't close. Ghost outline instead of the solid red. */
 .tab-close-btn.is-disabled {
-  cursor: not-allowed;
-  background: transparent !important;
-  border: 1.5px solid rgba(172, 19, 35, 0.38);
-  color: rgba(172, 19, 35, 0.50);
-  filter: none !important;
+     cursor: not-allowed;
+     background: transparent !important;
+     border: 1.5px solid rgba(172, 19, 35, 0.38);
+     color: rgba(172, 19, 35, 0.5);
+     filter: none !important;
 }
 .tab-close-btn.is-disabled:hover {
-  background: transparent !important;
-  border-color: rgba(172, 19, 35, 0.55);
-  filter: none !important;
+     background: transparent !important;
+     border-color: rgba(172, 19, 35, 0.55);
+     filter: none !important;
 }
 
 /* Tabs and Recent rows: green "Bookmark ★" button. The icons are drawn
    with a mask so they take the text color. */
 .tab-to-bookmark-save {
-  --save-icon-size: 16px;
-  display: inline-flex;
-  align-items: center;
-  padding: 3px 5px;
-  background: var(--btn-green);
-  color: #fff;
-  font-size: var(--fs-sm);
-  cursor: pointer;
-  user-select: none;
-  min-width: 80px;
+     --save-icon-size: 16px;
+     display: inline-flex;
+     align-items: center;
+     padding: 3px 5px;
+     background: var(--btn-green);
+     color: #fff;
+     font-size: var(--fs-sm);
+     cursor: pointer;
+     user-select: none;
+     min-width: 80px;
 }
 .tab-to-bookmark-save:hover {
-  background: var(--btn-green-hover);
+     background: var(--btn-green-hover);
 }
 .tab-to-bookmark-save::before,
 .tab-to-bookmark-save::after {
-  display: inline-block !important;
-  width: var(--save-icon-size) !important;
-  height: var(--save-icon-size) !important;
-  box-sizing: content-box !important;
-  margin: 0 !important;
-  padding: 0 !important;
-  border: 0 !important;
-  line-height: 0 !important;
-  content: "" !important;
-  background-color: currentColor !important;
-  -webkit-mask-repeat: no-repeat !important;
-          mask-repeat: no-repeat !important;
-  -webkit-mask-position: center !important;
-          mask-position: center !important;
-  -webkit-mask-size: 100% 100% !important;
-          mask-size: 100% 100% !important;
-  flex: 0 0 var(--save-icon-size) !important;
+     display: inline-block !important;
+     width: var(--save-icon-size) !important;
+     height: var(--save-icon-size) !important;
+     box-sizing: content-box !important;
+     margin: 0 !important;
+     padding: 0 !important;
+     border: 0 !important;
+     line-height: 0 !important;
+     content: '' !important;
+     background-color: currentColor !important;
+     -webkit-mask-repeat: no-repeat !important;
+     mask-repeat: no-repeat !important;
+     -webkit-mask-position: center !important;
+     mask-position: center !important;
+     -webkit-mask-size: 100% 100% !important;
+     mask-size: 100% 100% !important;
+     flex: 0 0 var(--save-icon-size) !important;
 }
 /* Leading plus sign (same path as the Add Bookmark ghost card) */
 .tab-to-bookmark-save::before {
-  margin-right: 2px !important;
-  -webkit-mask-image: url("data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%2024%2024%27%3E%3Cpath%20d%3D%27M11%2011V5h2v6h6v2h-6v6h-2v-6H5v-2z%27%2F%3E%3C%2Fsvg%3E") !important;
-          mask-image: url("data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%2024%2024%27%3E%3Cpath%20d%3D%27M11%2011V5h2v6h6v2h-6v6h-2v-6H5v-2z%27%2F%3E%3C%2Fsvg%3E") !important;
+     margin-right: 2px !important;
+     -webkit-mask-image: url('data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%2024%2024%27%3E%3Cpath%20d%3D%27M11%2011V5h2v6h6v2h-6v6h-2v-6H5v-2z%27%2F%3E%3C%2Fsvg%3E') !important;
+     mask-image: url('data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%2024%2024%27%3E%3Cpath%20d%3D%27M11%2011V5h2v6h6v2h-6v6h-2v-6H5v-2z%27%2F%3E%3C%2Fsvg%3E') !important;
 }
 /* Trailing outline star: Material Symbols "star" (weight 700 so it reads
    white on green), Apache 2.0. Same star as the Add Bookmark ghost card. */
 .tab-to-bookmark-save::after {
-  -webkit-mask-image: url("data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%20-960%20960%20960%27%3E%3Cpath%20d%3D%27m337.07-265.04%20142.97-85.16L623-264l-39-161%20126-110-166-14-64-152-64%20152-166%2013%20126.37%20109.02-39.3%20161.94ZM196-68l75-324L19-610l331.6-27.79L480-944l129.4%20306.21L941-610%20689-392l76%20324-285-173L196-68Zm284-405Z%27%2F%3E%3C%2Fsvg%3E") !important;
-          mask-image: url("data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%20-960%20960%20960%27%3E%3Cpath%20d%3D%27m337.07-265.04%20142.97-85.16L623-264l-39-161%20126-110-166-14-64-152-64%20152-166%2013%20126.37%20109.02-39.3%20161.94ZM196-68l75-324L19-610l331.6-27.79L480-944l129.4%20306.21L941-610%20689-392l76%20324-285-173L196-68Zm284-405Z%27%2F%3E%3C%2Fsvg%3E") !important;
-  width: 20px !important;
-  height: 20px !important;
-  flex: 0 0 20px !important;
-  margin-left: 3px !important;
+     -webkit-mask-image: url('data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%20-960%20960%20960%27%3E%3Cpath%20d%3D%27m337.07-265.04%20142.97-85.16L623-264l-39-161%20126-110-166-14-64-152-64%20152-166%2013%20126.37%20109.02-39.3%20161.94ZM196-68l75-324L19-610l331.6-27.79L480-944l129.4%20306.21L941-610%20689-392l76%20324-285-173L196-68Zm284-405Z%27%2F%3E%3C%2Fsvg%3E') !important;
+     mask-image: url('data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%20-960%20960%20960%27%3E%3Cpath%20d%3D%27m337.07-265.04%20142.97-85.16L623-264l-39-161%20126-110-166-14-64-152-64%20152-166%2013%20126.37%20109.02-39.3%20161.94ZM196-68l75-324L19-610l331.6-27.79L480-944l129.4%20306.21L941-610%20689-392l76%20324-285-173L196-68Zm284-405Z%27%2F%3E%3C%2Fsvg%3E') !important;
+     width: 20px !important;
+     height: 20px !important;
+     flex: 0 0 20px !important;
+     margin-left: 3px !important;
 }
 /* Inside the Tabs and Recent rows: text + star only (no plus), a little
    smaller, wide enough that the star never touches the edge. */
 .tab-actions .tab-to-bookmark-save::before,
 #tab-history-dropdown .tab-to-bookmark-save::before {
-  display: none !important;
+     display: none !important;
 }
 .tab-actions .tab-to-bookmark-save,
 #tab-history-dropdown .tab-to-bookmark-save {
-  --save-icon-size: 13px;
-  padding: 2px 4px !important;
-  font-size: 0.82rem !important;
-  min-height: 26px !important;
-  border: none !important;   /* hide Chrome's default button border */
-  min-width: 98px !important;
-  padding-right: 7px !important;
-  justify-content: center;
-  flex-shrink: 0;
+     --save-icon-size: 13px;
+     padding: 2px 4px !important;
+     font-size: 0.82rem !important;
+     min-height: 26px !important;
+     border: none !important; /* hide Chrome's default button border */
+     min-width: 98px !important;
+     padding-right: 7px !important;
+     justify-content: center;
+     flex-shrink: 0;
 }
 .tab-actions .tab-close-btn {
-  font-size: 0.82rem !important;
-  border: none !important;
-  min-width: 80px !important;
+     font-size: 0.82rem !important;
+     border: none !important;
+     min-width: 80px !important;
 }
 
 /* Tabs dropdown header: "Bookmark & Close Unpinned" (green) and
@@ -165,283 +163,315 @@
 .tabs-save-close-unpinned-btn,
 .tabs-save-close-all-btn,
 .tabs-close-unpinned-btn {
-  margin-left: 10px;
-  font-weight: 400;
-  font-size: var(--fs-sm);
-  color: white;
-  padding: 3px 10px;
-  border-radius: 5px;
-  border: none;
-  cursor: pointer;
+     margin-left: 10px;
+     font-weight: 400;
+     font-size: var(--fs-sm);
+     color: white;
+     padding: 3px 10px;
+     border-radius: 5px;
+     border: none;
+     cursor: pointer;
 }
 .tabs-save-close-unpinned-btn:hover,
 .tabs-save-close-all-btn:hover,
 .tabs-close-unpinned-btn:hover {
-  filter: brightness(1.2);
-  font-weight: 400;
+     filter: brightness(1.2);
+     font-weight: 400;
 }
 .tabs-save-close-unpinned-btn,
 .tabs-save-close-all-btn {
-  background: var(--btn-green);
+     background: var(--btn-green);
 }
 .tabs-close-unpinned-btn {
-  background: var(--btn-red);
+     background: var(--btn-red);
 }
 
 /* Recent rows: Active badge, and Sites | Pages switch (chosen side) */
 .badge-active {
-  background: var(--color-accent-openflag, #1976d2);
-  color: #fff;
+     background: var(--color-accent-openflag, #1976d2);
+     color: #fff;
 }
 .recent-view-toggle button:hover:not(.is-active) {
-  background: rgba(127, 127, 127, 0.18);
+     background: rgba(127, 127, 127, 0.18);
 }
 .recent-view-toggle button.is-active {
-  background: var(--color-accent-openflag, #1976d2);
-  color: #fff;
-  font-weight: 600;
-  cursor: default;
+     background: var(--color-accent-openflag, #1976d2);
+     color: #fff;
+     font-weight: 600;
+     cursor: default;
 }
 
 /* Bookmark Manager buttons. .bm-btn is the shape; the color classes and
    ids below give each its color (green save, blue open, red delete). */
 .bm-btn {
-  appearance: none;
-  border: 0px solid var(--color-border);
-  background: var(--color-card-alt);
-  color: white;
-  border-radius: 8px;
-  padding: 8px 10px;
-  margin-bottom: 10px;
-  font-size: var(--fs-sm);
-  cursor: pointer;
-  transition: background .15s, filter .15s, transform .05s;
-  white-space: nowrap;
-  font-weight: 500;
+     appearance: none;
+     border: 0px solid var(--color-border);
+     background: var(--color-card-alt);
+     color: white;
+     border-radius: 8px;
+     padding: 8px 10px;
+     margin-bottom: 10px;
+     font-size: var(--fs-sm);
+     cursor: pointer;
+     transition:
+          background 0.15s,
+          filter 0.15s,
+          transform 0.05s;
+     white-space: nowrap;
+     font-weight: 500;
 }
-.bm-btn:hover { filter: brightness(1.08); }
-.bm-btn:active { transform: translateY(1px); }
-.bm-btn-block { width: 100%; }
+.bm-btn:hover {
+     filter: brightness(1.08);
+}
+.bm-btn:active {
+     transform: translateY(1px);
+}
+.bm-btn-block {
+     width: 100%;
+}
 
 /* Save and Close, Move */
 .bm-btn-primary {
-  background: var(--mgr-green);
-  border-color: var(--mgr-green-dark);
-  color: #fff;
-  font-weight: 600;
+     background: var(--mgr-green);
+     border-color: var(--mgr-green-dark);
+     color: #fff;
+     font-weight: 600;
 }
 .bm-btn-primary:hover {
-  background: var(--mgr-green-dark);
-  filter: none;
+     background: var(--mgr-green-dark);
+     filter: none;
 }
 
 /* Open, Open All Selected */
 #bookmark-open,
 #modal-open-all-marked {
-  background: var(--mgr-blue);
-  border-color: var(--mgr-blue-dark);
-  color: #fff;
-  font-weight: 600;
+     background: var(--mgr-blue);
+     border-color: var(--mgr-blue-dark);
+     color: #fff;
+     font-weight: 600;
 }
 #bookmark-open:hover,
 #modal-open-all-marked:hover {
-  background: var(--mgr-blue-dark);
-  filter: none;
+     background: var(--mgr-blue-dark);
+     filter: none;
 }
 
 /* Delete All Selected. (Delete, #bookmark-delete, has its own older red.) */
 .bm-btn-danger {
-  background: var(--mgr-red);
-  border-color: var(--mgr-red-dark);
-  color: #fff;
-  font-weight: 600;
+     background: var(--mgr-red);
+     border-color: var(--mgr-red-dark);
+     color: #fff;
+     font-weight: 600;
 }
 .bm-btn-danger:hover {
-  background: var(--mgr-red-dark);
-  filter: none;
+     background: var(--mgr-red-dark);
+     filter: none;
 }
 #bookmark-delete {
-  background: var(--btn-delete);
-  color: #fff;
+     background: var(--btn-delete);
+     color: #fff;
 }
 #bookmark-delete:hover {
-  background: var(--btn-red-hover);
+     background: var(--btn-red-hover);
 }
 
 /* Export: outlined neutral (the raised grey look is applied further down) */
 .btn-export {
-  background: transparent;
-  border: 1.5px solid rgba(0, 0, 0, 0.45);
-  color: #374151;
+     background: transparent;
+     border: 1.5px solid rgba(0, 0, 0, 0.45);
+     color: #374151;
 }
 .btn-export:hover {
-  background: rgba(0, 0, 0, 0.06);
-  border-color: rgba(0, 0, 0, 0.60);
-  filter: none;
+     background: rgba(0, 0, 0, 0.06);
+     border-color: rgba(0, 0, 0, 0.6);
+     filter: none;
 }
-:root[data-theme="dark"] .btn-export {
-  border-color: rgba(255, 255, 255, 0.22);
-  color: #9ca3af;
+:root[data-theme='dark'] .btn-export {
+     border-color: rgba(255, 255, 255, 0.22);
+     color: #9ca3af;
 }
-:root[data-theme="dark"] .btn-export:hover {
-  background: rgba(255, 255, 255, 0.06);
+:root[data-theme='dark'] .btn-export:hover {
+     background: rgba(255, 255, 255, 0.06);
 }
 
 /* Delete-folder and confirm dialogs: red OK, neutral Cancel on the left */
 #folder-delete-cancel {
-  border-radius: 8px;
-  padding: 8px 12px;
-  margin-right: 230px;
-  font-weight: 700;
+     border-radius: 8px;
+     padding: 8px 12px;
+     margin-right: 230px;
+     font-weight: 700;
 }
 #folder-delete-confirm {
-  border: 1px solid var(--btn-danger);
-  background: var(--btn-danger);
-  color: #fff;
-  border-radius: 8px;
-  padding: 8px 12px;
-  font-weight: 800;
+     border: 1px solid var(--btn-danger);
+     background: var(--btn-danger);
+     color: #fff;
+     border-radius: 8px;
+     padding: 8px 12px;
+     font-weight: 800;
 }
 #nm-confirm-ok {
-  background: var(--btn-danger);
-  color: #fff;
-  font-weight: 800;
-  border-radius: 8px;
-  padding: 10px;
+     background: var(--btn-danger);
+     color: #fff;
+     font-weight: 800;
+     border-radius: 8px;
+     padding: 10px;
 }
 #nm-confirm-ok:hover {
-  background: var(--btn-danger-hover);
+     background: var(--btn-danger-hover);
 }
 #nm-confirm-cancel {
-  border-radius: 8px;
-  margin-right: auto;
-  padding: 10px;
+     border-radius: 8px;
+     margin-right: auto;
+     padding: 10px;
 }
 
 /* Bookmark hover pop-up: green "Open in Bookmark Manager" and small red
    "Hide pop-up" */
 .bm-hovercard__cta {
-  display: block;
-  width: 90%;
-  padding: 9px 10px;
-  border-radius: 10px;
-  border: 1px solid var(--color-border);
-  background: var(--btn-green);
-  color: #fff;
-  cursor: pointer;
-  user-select: none;
-  font-size: var(--fs-sm);
-  font-weight: 600;
-  line-height: 1.2;
-  text-align: center;
-  transition: background 120ms ease, border-color 120ms ease, transform 120ms ease;
+     display: block;
+     width: 90%;
+     padding: 9px 10px;
+     border-radius: 10px;
+     border: 1px solid var(--color-border);
+     background: var(--btn-green);
+     color: #fff;
+     cursor: pointer;
+     user-select: none;
+     font-size: var(--fs-sm);
+     font-weight: 600;
+     line-height: 1.2;
+     text-align: center;
+     transition:
+          background 120ms ease,
+          border-color 120ms ease,
+          transform 120ms ease;
 }
 .bm-hovercard__cta:hover {
-  background: var(--btn-green-hover);
+     background: var(--btn-green-hover);
 }
 .bm-hovercard__cta:active {
-  transform: translateY(1px);
+     transform: translateY(1px);
 }
 .bm-hovercard__cta:focus {
-  outline: none;
+     outline: none;
 }
 .bm-hovercard__cta:focus-visible,
 .bm-hovercard__dismiss:focus-visible {
-  outline: 2px solid var(--color-accent, #4f86ff);
-  outline-offset: 2px;
+     outline: 2px solid var(--color-accent, #4f86ff);
+     outline-offset: 2px;
 }
 .bm-hovercard__dismiss {
-  margin-top: 8px;
-  font-size: 0.6875rem; /* 11px */
-  opacity: 1;
-  text-align: center;
-  cursor: pointer;
-  user-select: none;
-  padding: 4px 0px;
-  border-radius: 8px;
-  border: 1px solid rgba(127,127,127,.25);
-  background-color: #b00101;
-  color: white;
+     margin-top: 8px;
+     font-size: 0.6875rem; /* 11px */
+     opacity: 1;
+     text-align: center;
+     cursor: pointer;
+     user-select: none;
+     padding: 4px 0px;
+     border-radius: 8px;
+     border: 1px solid rgba(127, 127, 127, 0.25);
+     background-color: #b00101;
+     color: white;
 }
 .bm-hovercard__dismiss:hover {
-  opacity: 1;
-  background: var(--btn-red-hover);
+     opacity: 1;
+     background: var(--btn-red-hover);
 }
 
 .nm-btn {
-  border: 1px solid var(--nm-btn-border);
-  border-radius: 8px;
-  background: linear-gradient(var(--nm-btn-top), var(--nm-btn-bottom));
-  box-shadow: var(--nm-btn-shadow);
-  color: var(--color-text, #222);
-  font: inherit;
-  font-size: var(--fs-sm, 14px);
-  font-weight: 600;
-  line-height: 1.2;
-  padding: 6px 14px;
-  cursor: pointer;
+     border: 1px solid var(--nm-btn-border);
+     border-radius: 8px;
+     background: linear-gradient(var(--nm-btn-top), var(--nm-btn-bottom));
+     box-shadow: var(--nm-btn-shadow);
+     color: var(--color-text, #222);
+     font: inherit;
+     font-size: var(--fs-sm, 14px);
+     font-weight: 600;
+     line-height: 1.2;
+     padding: 6px 14px;
+     cursor: pointer;
 }
-.nm-btn:hover:not(:disabled) { background: linear-gradient(var(--nm-btn-hover-top), var(--nm-btn-hover-bottom)); }
-.nm-btn:active:not(:disabled) { box-shadow: var(--nm-btn-pressed-shadow); transform: translateY(1px); }
-.nm-btn:focus-visible { outline: 2px solid #1976d2; outline-offset: 2px; }
-.nm-btn:disabled { opacity: .5; cursor: default; box-shadow: none; }
+.nm-btn:hover:not(:disabled) {
+     background: linear-gradient(var(--nm-btn-hover-top), var(--nm-btn-hover-bottom));
+}
+.nm-btn:active:not(:disabled) {
+     box-shadow: var(--nm-btn-pressed-shadow);
+     transform: translateY(1px);
+}
+.nm-btn:focus-visible {
+     outline: 2px solid #1976d2;
+     outline-offset: 2px;
+}
+.nm-btn:disabled {
+     opacity: 0.5;
+     cursor: default;
+     box-shadow: none;
+}
 
 /* Destructive: same shape and shadow, red gradient */
 .nm-btn-danger:not(:disabled) {
-  --nm-btn-top: #e0453d;
-  --nm-btn-bottom: #b3261e;
-  --nm-btn-hover-top: #d1372f;
-  --nm-btn-hover-bottom: #9c1f18;
-  --nm-btn-border: rgba(90, 0, 0, 0.6);
-  --nm-btn-shadow: 0 1px 2px rgba(0, 0, 0, 0.25), inset 0 1px 0 rgba(255, 255, 255, 0.25);
-  color: #fff;
+     --nm-btn-top: #e0453d;
+     --nm-btn-bottom: #b3261e;
+     --nm-btn-hover-top: #d1372f;
+     --nm-btn-hover-bottom: #9c1f18;
+     --nm-btn-border: rgba(90, 0, 0, 0.6);
+     --nm-btn-shadow: 0 1px 2px rgba(0, 0, 0, 0.25), inset 0 1px 0 rgba(255, 255, 255, 0.25);
+     color: #fff;
 }
 
 /* ----- Bookmark Manager / Add New Bookmark pop-up -----
    Same raised treatment as .nm-btn, but each button keeps its own color
    (green Save/Move, blue Open, red Delete): a soft light-to-dark sheen is
    layered over the existing color, plus the hairline border and shadow.
-   Loaded after style.css and modal-overrides.css so it wins on equal weight. */
+   Loaded after style.css and dialogs.css so it wins on equal weight. */
 #bookmark-modal .bm-btn,
 #bookmark-modal .bm-btn:hover {
-  background-image: linear-gradient(rgba(255, 255, 255, 0.22), rgba(255, 255, 255, 0) 55%, rgba(0, 0, 0, 0.10));
+     background-image: linear-gradient(
+          rgba(255, 255, 255, 0.22),
+          rgba(255, 255, 255, 0) 55%,
+          rgba(0, 0, 0, 0.1)
+     );
 }
 #bookmark-modal .bm-btn {
-  border: 1px solid rgba(0, 0, 0, 0.28);
-  border-radius: 8px;
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.28);
+     border: 1px solid rgba(0, 0, 0, 0.28);
+     border-radius: 8px;
+     box-shadow:
+          0 1px 2px rgba(0, 0, 0, 0.22),
+          inset 0 1px 0 rgba(255, 255, 255, 0.28);
 }
 #bookmark-modal .bm-btn:active {
-  box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.3);
+     box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.3);
 }
-[data-theme="dark"] #bookmark-modal .bm-btn {
-  border-color: rgba(255, 255, 255, 0.18);
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.18);
+[data-theme='dark'] #bookmark-modal .bm-btn {
+     border-color: rgba(255, 255, 255, 0.18);
+     box-shadow:
+          0 1px 2px rgba(0, 0, 0, 0.55),
+          inset 0 1px 0 rgba(255, 255, 255, 0.18);
 }
 
 /* Export (was outline-only): the neutral grey .nm-btn look, like My Bookmark Use */
 #bookmark-modal .bm-btn.btn-export,
 #bookmark-modal .bm-btn.btn-export:hover {
-  background: linear-gradient(var(--nm-btn-top), var(--nm-btn-bottom));
-  border: 1px solid var(--nm-btn-border);
-  box-shadow: var(--nm-btn-shadow);
-  color: var(--color-text, #222);
-  filter: none;
+     background: linear-gradient(var(--nm-btn-top), var(--nm-btn-bottom));
+     border: 1px solid var(--nm-btn-border);
+     box-shadow: var(--nm-btn-shadow);
+     color: var(--color-text, #222);
+     filter: none;
 }
 #bookmark-modal .bm-btn.btn-export:hover {
-  background: linear-gradient(var(--nm-btn-hover-top), var(--nm-btn-hover-bottom));
+     background: linear-gradient(var(--nm-btn-hover-top), var(--nm-btn-hover-bottom));
 }
 
 /* Primary "go" action (e.g. Send in Discover): same shape, green gradient,
    matching the green Save button in the Bookmark Manager. */
 .nm-btn-primary:not(:disabled) {
-  --nm-btn-top: #22b35a;
-  --nm-btn-bottom: #15803d;
-  --nm-btn-hover-top: #1fa552;
-  --nm-btn-hover-bottom: #126d34;
-  --nm-btn-border: rgba(0, 60, 20, 0.6);
-  --nm-btn-shadow: 0 1px 2px rgba(0, 0, 0, 0.25), inset 0 1px 0 rgba(255, 255, 255, 0.25);
-  color: #fff;
+     --nm-btn-top: #22b35a;
+     --nm-btn-bottom: #15803d;
+     --nm-btn-hover-top: #1fa552;
+     --nm-btn-hover-bottom: #126d34;
+     --nm-btn-border: rgba(0, 60, 20, 0.6);
+     --nm-btn-shadow: 0 1px 2px rgba(0, 0, 0, 0.25), inset 0 1px 0 rgba(255, 255, 255, 0.25);
+     color: #fff;
 }
 
 /* ----- Raised sheen for every other colored button -----
@@ -455,13 +485,21 @@
    :hover selectors are listed too, because older hover rules use the
    "background" shorthand, which would wipe the sheen. */
 :root {
-  --nm-sheen: linear-gradient(rgba(255, 255, 255, 0.24), rgba(255, 255, 255, 0) 55%, rgba(0, 0, 0, 0.10));
-  --nm-raised-shadow: 0 1px 2px rgba(0, 0, 0, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.30), inset 0 0 0 1px rgba(0, 0, 0, 0.16);
-  --nm-raised-pressed: inset 0 1px 3px rgba(0, 0, 0, 0.32);
+     --nm-sheen: linear-gradient(
+          rgba(255, 255, 255, 0.24),
+          rgba(255, 255, 255, 0) 55%,
+          rgba(0, 0, 0, 0.1)
+     );
+     --nm-raised-shadow:
+          0 1px 2px rgba(0, 0, 0, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.3),
+          inset 0 0 0 1px rgba(0, 0, 0, 0.16);
+     --nm-raised-pressed: inset 0 1px 3px rgba(0, 0, 0, 0.32);
 }
-[data-theme="dark"] {
-  --nm-raised-shadow: 0 1px 2px rgba(0, 0, 0, 0.6), inset 0 1px 0 rgba(255, 255, 255, 0.20), inset 0 0 0 1px rgba(255, 255, 255, 0.10);
-  --nm-raised-pressed: inset 0 1px 3px rgba(0, 0, 0, 0.55);
+[data-theme='dark'] {
+     --nm-raised-shadow:
+          0 1px 2px rgba(0, 0, 0, 0.6), inset 0 1px 0 rgba(255, 255, 255, 0.2),
+          inset 0 0 0 1px rgba(255, 255, 255, 0.1);
+     --nm-raised-pressed: inset 0 1px 3px rgba(0, 0, 0, 0.55);
 }
 
 .tabs-save-close-unpinned-btn,
@@ -483,8 +521,8 @@
 .export-actions .btn-copy:hover,
 .export-actions .btn-close,
 .export-actions .btn-close:hover {
-  background-image: var(--nm-sheen);
-  box-shadow: var(--nm-raised-shadow);
+     background-image: var(--nm-sheen);
+     box-shadow: var(--nm-raised-shadow);
 }
 
 /* Slightly softer corners on the small row and header buttons */
@@ -492,7 +530,7 @@
 .tabs-close-unpinned-btn,
 .tab-to-bookmark-save,
 .tab-close-btn {
-  border-radius: 7px;
+     border-radius: 7px;
 }
 
 /* Press: sink in, like the other raised buttons */
@@ -506,19 +544,21 @@
 #nm-confirm-ok:active,
 .export-actions .btn-copy:active,
 .export-actions .btn-close:active {
-  box-shadow: var(--nm-raised-pressed);
+     box-shadow: var(--nm-raised-pressed);
 }
 
 /* Reopen badge was a flat translucent grey: give it the neutral raised
    grey of .nm-btn so it reads as clickable in both themes. */
 .badge-reopen {
-  background-color: var(--nm-btn-bottom);
-  background-image: linear-gradient(var(--nm-btn-top), var(--nm-btn-bottom));
-  color: var(--color-text, #222);
-  box-shadow: var(--nm-btn-shadow), inset 0 0 0 1px var(--nm-btn-border);
+     background-color: var(--nm-btn-bottom);
+     background-image: linear-gradient(var(--nm-btn-top), var(--nm-btn-bottom));
+     color: var(--color-text, #222);
+     box-shadow:
+          var(--nm-btn-shadow),
+          inset 0 0 0 1px var(--nm-btn-border);
 }
 .badge-reopen:hover {
-  background-image: linear-gradient(var(--nm-btn-hover-top), var(--nm-btn-hover-bottom));
+     background-image: linear-gradient(var(--nm-btn-hover-top), var(--nm-btn-hover-bottom));
 }
 
 /* Neutral "Cancel" buttons in dialogs (were flat outline or flat grey):
@@ -527,50 +567,50 @@
 #folder-delete-cancel:hover,
 #nm-confirm-cancel,
 #nm-confirm-cancel:hover {
-  background: linear-gradient(var(--nm-btn-top), var(--nm-btn-bottom));
-  border: 1px solid var(--nm-btn-border);
-  box-shadow: var(--nm-btn-shadow);
-  color: var(--color-text, #222);
-  filter: none;
+     background: linear-gradient(var(--nm-btn-top), var(--nm-btn-bottom));
+     border: 1px solid var(--nm-btn-border);
+     box-shadow: var(--nm-btn-shadow);
+     color: var(--color-text, #222);
+     filter: none;
 }
 #folder-delete-cancel:hover,
 #nm-confirm-cancel:hover {
-  background: linear-gradient(var(--nm-btn-hover-top), var(--nm-btn-hover-bottom));
+     background: linear-gradient(var(--nm-btn-hover-top), var(--nm-btn-hover-bottom));
 }
 #folder-delete-cancel:active,
 #nm-confirm-cancel:active {
-  box-shadow: var(--nm-btn-pressed-shadow);
+     box-shadow: var(--nm-btn-pressed-shadow);
 }
 
 /* Recent's Sites | Pages switch: same sunken track with a raised choice as
    the segmented buttons in Settings; the chosen side keeps its accent color. */
 .recent-view-toggle {
-  display: inline-flex;
-  gap: 2px;
-  padding: 2px;
-  border: 0;
-  border-radius: 9px;
-  overflow: visible;
-  background: rgba(0, 0, 0, 0.07);
-  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.12);
+     display: inline-flex;
+     gap: 2px;
+     padding: 2px;
+     border: 0;
+     border-radius: 9px;
+     overflow: visible;
+     background: rgba(0, 0, 0, 0.07);
+     box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.12);
 }
-[data-theme="dark"] .recent-view-toggle {
-  background: rgba(255, 255, 255, 0.10);
-  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.6);
+[data-theme='dark'] .recent-view-toggle {
+     background: rgba(255, 255, 255, 0.1);
+     box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.6);
 }
 .recent-view-toggle button {
-  font: inherit;
-  font-size: var(--fs-sm, 0.85rem);
-  padding: 3px 12px;
-  border: none;
-  background: transparent;
-  color: var(--color-text, #222);
-  cursor: pointer;
-  white-space: nowrap;
-  border-radius: 7px;
+     font: inherit;
+     font-size: var(--fs-sm, 0.85rem);
+     padding: 3px 12px;
+     border: none;
+     background: transparent;
+     color: var(--color-text, #222);
+     cursor: pointer;
+     white-space: nowrap;
+     border-radius: 7px;
 }
 .recent-view-toggle button + button {
-  border-left: 0;
+     border-left: 0;
 }
 /* Bookmark hover pop-up: green "Open in Bookmark Manager" and red "Hide
    pop-up". Same raised sheen; their hard black outline becomes the soft
@@ -579,18 +619,22 @@
 .bm-hovercard__cta:hover,
 .bm-hovercard__dismiss,
 .bm-hovercard__dismiss:hover {
-  background-image: var(--nm-sheen);
-  border-color: rgba(0, 0, 0, 0.28);
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.30);
+     background-image: var(--nm-sheen);
+     border-color: rgba(0, 0, 0, 0.28);
+     box-shadow:
+          0 1px 2px rgba(0, 0, 0, 0.22),
+          inset 0 1px 0 rgba(255, 255, 255, 0.3);
 }
-[data-theme="dark"] .bm-hovercard__cta,
-[data-theme="dark"] .bm-hovercard__dismiss {
-  border-color: rgba(255, 255, 255, 0.16);
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.6), inset 0 1px 0 rgba(255, 255, 255, 0.20);
+[data-theme='dark'] .bm-hovercard__cta,
+[data-theme='dark'] .bm-hovercard__dismiss {
+     border-color: rgba(255, 255, 255, 0.16);
+     box-shadow:
+          0 1px 2px rgba(0, 0, 0, 0.6),
+          inset 0 1px 0 rgba(255, 255, 255, 0.2);
 }
 .bm-hovercard__cta:active,
 .bm-hovercard__dismiss:active {
-  box-shadow: var(--nm-raised-pressed);
+     box-shadow: var(--nm-raised-pressed);
 }
 
 /* Bookmark Manager: a button that can't act yet (nothing selected, no folder
@@ -598,27 +642,27 @@
    color once it can act. */
 #bookmark-modal .bm-btn:disabled,
 #bookmark-modal .bm-btn:disabled:hover {
-  opacity: 0.45;
-  filter: grayscale(0.6);
-  box-shadow: none;
-  cursor: not-allowed;
-  transform: none;
+     opacity: 0.45;
+     filter: grayscale(0.6);
+     box-shadow: none;
+     cursor: not-allowed;
+     transform: none;
 }
 
 /* Navmark notices (navmarkAlert / nmNotice, which replaced the browser's
    alert boxes): a calm thin frame and a blue OK instead of the red
    confirm-to-delete look. */
 #nm-confirm-modal.notice .modal-card {
-  border: 2px solid var(--color-border, #ccc);
+     border: 2px solid var(--color-border, #ccc);
 }
 #nm-confirm-modal.notice .modal-actions {
-  justify-content: flex-end;
+     justify-content: flex-end;
 }
 #nm-confirm-modal.notice #nm-confirm-ok,
 #nm-confirm-modal.notice #nm-confirm-ok:hover {
-  background-color: #2563eb;
-  min-width: 72px;
+     background-color: #2563eb;
+     min-width: 72px;
 }
 #nm-confirm-modal.notice #nm-confirm-ok:hover {
-  background-color: #1d4ed8;
+     background-color: #1d4ed8;
 }
