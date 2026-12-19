@@ -158,7 +158,6 @@
 .grid-folder .edit-pencil,
 .grid-folder .folder-delete-btn {
   position: absolute;
-  top: 2px;
   padding: 0 4px;
   border: none;
   background: transparent;
