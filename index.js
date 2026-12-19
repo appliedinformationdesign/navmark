@@ -353,20 +353,25 @@ function iconFingerprint(img) {
 }
 
 // Fingerprint of the default icon the browser gives for a page it has no icon for.
-const browserDefaultIcon = BROWSER_FAVICONS
-     ? new Promise((resolve) => {
-            const probe = new Image();
-            probe.onload = () => {
-                 try {
-                      resolve(iconFingerprint(probe));
-                 } catch {
-                      resolve(null);
-                 }
-            };
-            probe.onerror = () => resolve(null);
-            probe.src = browserFaviconUrl('https://no-icon.navmark.invalid/');
-       })
-     : Promise.resolve(null);
+// Made on first use only (never runs while Site icons is off: no icon is loaded then).
+let browserDefaultIcon = null;
+function getBrowserDefaultIcon() {
+     if (!browserDefaultIcon) {
+          browserDefaultIcon = new Promise((resolve) => {
+               const probe = new Image();
+               probe.onload = () => {
+                    try {
+                         resolve(iconFingerprint(probe));
+                    } catch {
+                         resolve(null);
+                    }
+               };
+               probe.onerror = () => resolve(null);
+               probe.src = browserFaviconUrl('https://no-icon.navmark.invalid/');
+          });
+     }
+     return browserDefaultIcon;
+}
 
 // Watches every image on the page (load events reach document in the capture
 // phase): when the browser had no icon for a site, swap in Google's icon.
@@ -378,7 +383,7 @@ if (BROWSER_FAVICONS) {
                if (!(img instanceof HTMLImageElement)) return;
                const src = img.src;
                if (!src.startsWith(BROWSER_FAVICON_BASE)) return;
-               const defaultIcon = await browserDefaultIcon;
+               const defaultIcon = await getBrowserDefaultIcon();
                if (!defaultIcon || img.src !== src) return;
                if (iconFingerprint(img) !== defaultIcon) return; // a real saved icon
                try {
