@@ -318,23 +318,31 @@ chrome.storage.onChanged.addListener((changes, area) => {
      if (currentFolderId) refreshBookmarkTreeAndRender(currentFolderId);
 });
 
-// Site icons. Chrome and Edge keep every visited site's icon on this computer, and
-// the "favicon" permission lets Navmark show those (crisp, the same icons as the
-// bookmarks bar, no request to anyone). Firefox has no such feature, so it uses
-// Google's icon service. A site the browser has no icon for falls back to Google
-// too (see the 'load' listener below).
+// Site icons (only while Settings > Site icons is on; off = letter icons, nothing loaded).
+// Google's icon service comes first: it keeps large, sharp icons for most sites.
+// When Google only has a small or generic icon (under 48 px, e.g. a blurry "G" for
+// some Google apps, or its 16 px globe for "no icon"), Chrome and Edge offer a
+// backup: the icon the browser saved when you visited the site ("favicon"
+// permission, read on this computer). Firefox has no such store and keeps Google's
+// answer as before.
 const BROWSER_FAVICONS = !!chrome.runtime.getManifest?.().permissions?.includes('favicon');
 const BROWSER_FAVICON_BASE = BROWSER_FAVICONS ? chrome.runtime.getURL('/_favicon/') : '';
+const GOOGLE_ICON_SIZE = 64; // ask Google for its largest common size
+const SMALL_ICON_PX = 48; // a Google answer smaller than this tries the browser's icon
 
 // Address of the browser's own saved icon for a page (Chrome/Edge only).
 function browserFaviconUrl(pageUrl) {
      return `${BROWSER_FAVICON_BASE}?pageUrl=${encodeURIComponent(pageUrl)}&size=64`;
 }
 
-// Address of Google's icon for a site (Firefox, and sites the browser has no icon for).
+// Address of Google's icon for a site.
 function googleFaviconUrl(hostname) {
-     return `https://www.google.com/s2/favicons?sz=48&domain=${hostname}`;
+     return `https://www.google.com/s2/favicons?sz=${GOOGLE_ICON_SIZE}&domain=${hostname}`;
 }
+
+// Google icon address -> the page and title it was made for, so the backup can ask
+// the browser for that exact page (only the site name ever goes to Google).
+const iconPages = new Map();
 
 // True when an image is Google's small generic globe (its "no icon" answer), so
 // callers can show a letter icon instead. Only Google's answers are checked: the
@@ -353,7 +361,7 @@ function iconFingerprint(img) {
 }
 
 // Fingerprint of the default icon the browser gives for a page it has no icon for.
-// Made on first use only (never runs while Site icons is off: no icon is loaded then).
+// Made on first use only.
 let browserDefaultIcon = null;
 function getBrowserDefaultIcon() {
      if (!browserDefaultIcon) {
@@ -373,8 +381,14 @@ function getBrowserDefaultIcon() {
      return browserDefaultIcon;
 }
 
-// Watches every image on the page (load events reach document in the capture
-// phase): when the browser had no icon for a site, swap in Google's icon.
+// What each icon image tried: { googleSrc, googleWidth } while the backup is shown.
+const iconTries = new WeakMap();
+
+// Watches every image on the page (load events reach document in the capture phase,
+// before the image's own onload):
+// 1) Google answered with a small icon -> try the browser's saved icon instead.
+// 2) The browser had no icon either (its default) -> back to Google's icon, or a
+//    letter icon if Google's answer was its "no icon" globe.
 if (BROWSER_FAVICONS) {
      document.addEventListener(
           'load',
@@ -382,14 +396,29 @@ if (BROWSER_FAVICONS) {
                const img = e.target;
                if (!(img instanceof HTMLImageElement)) return;
                const src = img.src;
+
+               if (src.includes('/s2/favicons')) {
+                    const page = iconPages.get(src);
+                    if (!page || img.naturalWidth >= SMALL_ICON_PX) return; // big enough
+                    iconTries.set(img, { googleSrc: src, googleWidth: img.naturalWidth });
+                    img.src = browserFaviconUrl(page.url);
+                    return;
+               }
+
                if (!src.startsWith(BROWSER_FAVICON_BASE)) return;
+               const tried = iconTries.get(img);
+               if (!tried) return;
                const defaultIcon = await getBrowserDefaultIcon();
                if (!defaultIcon || img.src !== src) return;
-               if (iconFingerprint(img) !== defaultIcon) return; // a real saved icon
-               try {
-                    const page = new URL(src).searchParams.get('pageUrl');
-                    img.src = googleFaviconUrl(new URL(page).hostname);
-               } catch {}
+               if (iconFingerprint(img) !== defaultIcon) return; // a real saved icon: keep it
+               iconTries.delete(img);
+               if (tried.googleWidth === 16) {
+                    const page = iconPages.get(tried.googleSrc);
+                    img.src = generateLetterIcon(page?.title || page?.url || '?');
+               } else {
+                    iconPages.delete(tried.googleSrc); // so it isn't swapped again
+                    img.src = tried.googleSrc;
+               }
           },
           true
      );
@@ -412,7 +441,9 @@ function getInitialIconSrc(title, url) {
                return generateLetterIcon(label);
           }
 
-          return BROWSER_FAVICONS ? browserFaviconUrl(url) : googleFaviconUrl(u.hostname);
+          const googleSrc = googleFaviconUrl(u.hostname);
+          if (BROWSER_FAVICONS) iconPages.set(googleSrc, { url, title: label });
+          return googleSrc;
      } catch (e) {
           console.warn('Invalid URL while generating favicon:', url, e);
           return generateLetterIcon(label);
