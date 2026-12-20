@@ -2,7 +2,7 @@
    Copyright (C) 2025-2027 Miles Hochstein
    Navmark by Applied Information Design · https://appliedinformationdesign.com */
 
-/* usage-stats.css: the Opens | per month | Since last strip shown at the
+/* usage-stats.css: the Opens | per week | Since last strip shown at the
    bottom of the bookmark hover pop-up and of the Bookmark Manager pop-up. */
 
 .nm-usage {
@@ -30,7 +30,7 @@
   line-height: 1.3;
 }
 
-/* Per month before 30 days of counting: a quiet dash with a tooltip */
+/* Per week before 7 days of counting: a quiet dash with a tooltip */
 .nm-usage__pending {
   opacity: 0.45;
   cursor: help;

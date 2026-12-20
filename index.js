@@ -2658,14 +2658,14 @@ function initUsageCache() {
 }
 initUsageCache();
 
-// The Bookmark Manager's one small usage line ("12 opens · 3 per month · last
-// opened 5 days ago"), or '' while bookmark use is off.
+// The Bookmark Manager's one small usage line ("12 opens · Rate: 0.7 per week · Days since
+// last opened: 5"), or '' while bookmark use is off.
 function usageLineFor(b) {
      if (!usageCache || !b || usageOff) return '';
      return usageLineHtml(summarizeUsage(usageCache, b));
 }
 
-// Purpose: the Opens | Per month | Since last strip for one bookmark ('' until counts load or while off).
+// Purpose: the Opens | Per week | Since last strip for one bookmark ('' until counts load or while off).
 function usageStripFor(b) {
      if (!usageCache || !b || usageOff) return ''; // hidden while click history is off
      return usageStatsHtml(summarizeUsage(usageCache, b));
