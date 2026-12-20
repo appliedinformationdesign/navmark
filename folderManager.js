@@ -97,7 +97,8 @@ function renderFolderManagerHtml(folder, { topLevel, name, parentName }) {
       <select id="folder-manager-move" class="bm-select" aria-label="Destination folder">
         <option value="">Select folder…</option>
       </select>
-    </div>`
+    </div>
+    <div id="folder-manager-move-summary" class="fm-move-summary" hidden></div>`
     }
 
     <div class="bm-field bm-usage-field fm-footer">
@@ -220,11 +221,28 @@ async function wireMoveRow(modal, folder, close) {
           blocked.add(String(n.id));
           (n.children || []).forEach(addFolders);
      };
+     // Totals for a multi-folder move: every folder (nested ones too) and every bookmark.
+     let movingFolders = 0;
+     let movingBookmarks = 0;
+     // Counts a subtree's folders and bookmarks into the totals.
+     const count = (n) => {
+          if (n.url) movingBookmarks++;
+          else movingFolders++;
+          (n.children || []).forEach(count);
+     };
      for (const id of ids) {
           const [node] = await chrome.bookmarks.getSubTree(id).catch(() => []);
           if (!node) continue;
           blocked.add(String(node.parentId || ''));
           addFolders(node);
+          count(node);
+     }
+     // Several folders: say what the whole move takes along, right under Move
+     // (the footer still describes only the folder that was right-clicked).
+     const summary = modal.querySelector('#folder-manager-move-summary');
+     if (summary && ids.length > 1) {
+          summary.innerHTML = `This action will move <b>${plural(movingFolders, 'folder')}</b> and <b>${plural(movingBookmarks, 'bookmark')}</b>.`;
+          summary.hidden = false;
      }
      for (const opt of select.options) {
           if (opt.value && blocked.has(opt.value)) opt.disabled = true;

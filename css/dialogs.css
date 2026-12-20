@@ -765,6 +765,11 @@ html[data-theme='light'] .bm-select,
 .fm-manage .fm-footer {
      line-height: 1.5;
 }
+.fm-manage .fm-move-summary {      /* "This action will move N folders and N bookmarks." */
+     margin-top: -2px;
+     font-size: 14px;
+     text-align: center;
+}
 .fm-manage .fm-footer .bm-usage-off {
      font-size: 14px;
 }
