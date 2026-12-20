@@ -209,6 +209,39 @@
 .grid-folder:hover .gf-mark-btn,
 .grid-folder.gf-marked .gf-mark-btn { opacity: 1 !important; }
 
+/* Pencil: top-left corner, mirroring the select box, same look as the bookmark
+   card's pencil (css/icon-sizes.css). Opens the Folder Manager. Hover only. */
+.grid-folder .gf-edit-btn {
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: var(--gf-mark);
+  height: var(--gf-mark);
+  padding: 0;
+  margin: 0;
+  border: none;
+  border-radius: 4px;
+  background: var(--color-alt, #f0f7ff);
+  color: var(--color-text-light);
+  font: inherit;
+  font-size: 15px;
+  line-height: var(--gf-mark);
+  text-align: center;
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity 0.15s ease;
+  z-index: 2;
+}
+:root[data-theme="light"] .grid-folder .gf-edit-btn { background: var(--color-panel); }
+:root[data-icon-size="medium"] .grid-folder .gf-edit-btn { font-size: 13px; }
+:root[data-icon-size="compact"] .grid-folder .gf-edit-btn {
+  top: 2px;
+  left: 2px;
+  font-size: 11px;
+}
+.grid-folder:hover .gf-edit-btn { opacity: 1; }
+.grid-folder .gf-edit-btn:hover { box-shadow: 0 0 0 2px rgba(0, 120, 255, 0.25); }
+
 /* Selected: the same blue outline as a selected bookmark card */
 .grid-folder.gf-marked .gf-tab,
 .grid-folder.gf-marked .gf-body { border-color: rgba(0, 120, 255, 0.75); }
