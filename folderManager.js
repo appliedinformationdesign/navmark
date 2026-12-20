@@ -7,7 +7,7 @@
 // the Bookmark Manager (same frame, same button styles, css/buttons.css and
 // css/dialogs.css):
 //   Folder name (cursor placed there)  → Save and Close (Enter does the same)
-//   Open Folder | Delete Folder…       → delete asks first (showFolderDeleteModal)
+//   Open This Folder, Delete This Folder…→ delete asks first (showFolderDeleteModal)
 //   Export the Bookmarks in This Folder
 //   Move This Folder to… [folder list]  → its own subfolders can't be picked
 //     ("Move N Selected Folders to…" when it is selected with other folders)
@@ -77,9 +77,9 @@ function renderFolderManagerHtml(folder, { topLevel, name, parentName }) {
 
     ${
          topLevel
-              ? '<button id="folder-manager-open" class="bm-btn bm-btn-open bm-btn-block">Open Folder</button>'
-              : `<button id="folder-manager-open" class="bm-btn bm-btn-open bm-btn-block">Open Folder</button>
-    <button id="folder-manager-delete" class="bm-btn bm-btn-danger bm-btn-block">Delete Folder…</button>`
+              ? '<button id="folder-manager-open" class="bm-btn bm-btn-open bm-btn-block">Open This Folder</button>'
+              : `<button id="folder-manager-open" class="bm-btn bm-btn-open bm-btn-block">Open This Folder</button>
+    <button id="folder-manager-delete" class="bm-btn bm-btn-danger bm-btn-block">Delete This Folder…</button>`
     }
 
     <button id="folder-manager-export" class="bm-btn bm-btn-block btn-export">

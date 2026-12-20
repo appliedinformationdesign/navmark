@@ -748,6 +748,26 @@ html[data-theme='light'] .bm-select,
 .bm-manage .bm-usage-head {
      justify-content: center;
 }
+/* Bookmark Manager sections by scope (renderManageHtml): buttons stacked with
+   the usual gap, a thin white line and a little space between sections. */
+.bm-manage .bm-section {
+     display: flex;
+     flex-direction: column;
+     gap: 12px;
+}
+.bm-manage .bm-section + .bm-section {
+     margin-top: 6px;
+     padding-top: 16px;
+     border-top: 1px solid #ffffff;
+}
+:root[data-theme='dark'] .bm-manage .bm-section + .bm-section {
+     border-top-color: rgba(255, 255, 255, 0.45);
+}
+.bm-manage .bm-usage-head .nm-btn {     /* My Bookmark Use: full width */
+     width: 100%;
+     padding: 7px 12px;
+     font-size: 15px;
+}
 .bm-manage .bm-usage-field .nm-usage,
 .bm-manage .bm-usage-off {
      text-align: center;

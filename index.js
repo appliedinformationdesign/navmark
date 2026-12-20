@@ -4833,7 +4833,7 @@ function renderManageHtml(b) {
 
     <div class="bm-field">
       <label class="bm-label">URL:</label>
-      <textarea id="bookmark-url" class="bm-input bm-textarea" rows="4">${escapeHtml(b.url)}</textarea>
+      <textarea id="bookmark-url" class="bm-input bm-textarea" rows="3">${escapeHtml(b.url)}</textarea>
           <label class="bm-checkbox">
                <input type="checkbox" id="preserve-url-format">
                     Allow non-HTTPS URLs (advanced)
@@ -4841,29 +4841,36 @@ function renderManageHtml(b) {
           </label>
     </div>
 
-    <button id="bookmark-save" class="bm-btn bm-btn-primary bm-btn-block">Save and Close</button>
-
-    <div class="bm-row-two">
-      <button id="bookmark-open" class="bm-btn">Open</button>
-      <button id="modal-open-all-marked" class="bm-btn">Open All Selected</button>
-      <button id="bookmark-delete" class="bm-btn bm-btn-danger">Delete</button>
-      <button id="modal-delete-all-marked" class="bm-btn bm-btn-danger">Delete All Selected</button>
+    <!-- Sections by scope, divided by thin lines: this bookmark, the selected
+         bookmarks, every bookmark in this folder, all bookmarks (My Bookmark Use). -->
+    <div class="bm-section bm-section-this">
+      <button id="bookmark-save" class="bm-btn bm-btn-primary bm-btn-block">Save and Close</button>
+      <button id="bookmark-open" class="bm-btn bm-btn-block">Open This Bookmark</button>
+      <button id="bookmark-delete" class="bm-btn bm-btn-danger bm-btn-block">Delete This Bookmark</button>
     </div>
 
-    <button id="modal-export-folder" class="bm-btn bm-btn-block btn-export">
-      Export All Bookmarks in This Folder (to plain text)
-    </button>
+    <div class="bm-section bm-section-selected">
+      <div class="bm-row-two">
+        <button id="modal-open-all-marked" class="bm-btn">Open All Selected</button>
+        <button id="modal-delete-all-marked" class="bm-btn bm-btn-danger">Delete All Selected</button>
+      </div>
+      <div class="bm-row-two bm-move-row">
+        <button id="bookmark-move-btn" class="bm-btn bm-btn-primary">
+          Move This Bookmark to…
+        </button>
+        <select id="bookmark-move-combined" class="bm-select" aria-label="Destination folder">
+          <option value="">Select folder...</option>
+        </select>
+      </div>
+    </div>
 
-    <div class="bm-row-two bm-move-row">
-      <button id="bookmark-move-btn" class="bm-btn bm-btn-primary">
-        Move This Bookmark to…
+    <div class="bm-section">
+      <button id="modal-export-folder" class="bm-btn bm-btn-block btn-export">
+        Export All Bookmarks in This Folder (to plain text)
       </button>
-      <select id="bookmark-move-combined" class="bm-select" aria-label="Destination folder">
-        <option value="">Select folder...</option>
-      </select>
     </div>
 
-    <div class="bm-field bm-usage-field">
+    <div class="bm-section bm-field bm-usage-field">
       <div class="bm-usage-head">
         <button type="button" id="bookmark-click-history" class="nm-btn" title="See every bookmark's use, sorted">My Bookmark Use</button>
       </div>
@@ -5183,6 +5190,10 @@ async function wireMoveControls({ modal, bookmark }) {
           } else {
                moveBtn.textContent = 'Move This Bookmark to…';
                moveBtn.dataset._ids = JSON.stringify([bookmark.id]);
+               // Moving only this bookmark: the row belongs with the other
+               // this-bookmark actions, above the selected-bookmarks line.
+               const row = moveBtn.closest('.bm-move-row');
+               modal.querySelector('.bm-section-this')?.appendChild(row);
           }
 
           // After label/ids are set, update enabled state
