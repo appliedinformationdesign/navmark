@@ -369,3 +369,8 @@
 }
 .grid-folder.folder-empty.moved-here .gf-tab,
 .grid-folder.folder-empty.moved-here .gf-body { opacity: 1; }
+
+/* Part of a group being dragged (index.js startGroupDrag): dimmed, like the
+   selected bookmark cards that travel with it */
+.grid-folder.drag-selected .gf-tab,
+.grid-folder.drag-selected .gf-body { opacity: 0.5; }
