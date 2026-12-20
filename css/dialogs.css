@@ -310,6 +310,26 @@ html[data-theme='light'] .bm-select,
      font-weight: 600;
 }
 
+/* "This folder only | Include subfolders" (showExportModal in index.js): the
+   Settings segmented buttons (css/settings-form.css .seg), centered under the title.
+   .settings-form is only borrowed for those button styles. */
+.export-header .export-choice {
+     display: flex;
+     justify-content: center;
+     margin: 10px 0 0;
+     padding: 0;
+     background: none;
+     border: 0;
+     box-shadow: none;
+     font-size: 14px;
+}
+.export-header .export-choice .seg button:disabled {
+     opacity: 0.45;
+     cursor: default;
+     background: transparent;
+     box-shadow: none;
+}
+
 .export-body {
      padding: 12px;
      background: var(--color-card, #fff);
@@ -728,7 +748,107 @@ html[data-theme='light'] .bm-select,
 .bm-manage .bm-usage-head {
      justify-content: center;
 }
+/* Bookmark Manager sections by scope (renderManageHtml): buttons stacked with
+   the usual gap, a thin white line and a little space between sections. */
+.bm-manage .bm-section {
+     display: flex;
+     flex-direction: column;
+     gap: 12px;
+}
+.bm-manage .bm-section + .bm-section {
+     margin-top: 6px;
+     padding-top: 16px;
+     border-top: 1px solid #ffffff;
+}
+:root[data-theme='dark'] .bm-manage .bm-section + .bm-section {
+     border-top-color: rgba(255, 255, 255, 0.45);
+}
+/* Usage line under Delete: not shown for now (consider for future implementation, see usageLineFor in index.js) */
+.bm-manage .bm-usage-line {           /* "12 opens · Rate: 0.7 per week · …" under Delete */
+     margin: -4px 0 0;
+     font-size: 13px;
+     text-align: center;
+     color: var(--color-text);
+     opacity: 0.75;
+}
+.bm-manage .bm-usage-head .nm-btn {     /* My Bookmark Use: full width */
+     width: 100%;
+     padding: 7px 12px;
+     font-size: 15px;
+}
 .bm-manage .bm-usage-field .nm-usage,
 .bm-manage .bm-usage-off {
      text-align: center;
+}
+
+/* ══ FOLDER MANAGER (folderManager.js) ══
+ * Uses the Bookmark Manager's layout above (.bm-manage); only these differ. */
+.fm-manage .fm-name-fixed {          /* top-level folder: name shown, not editable */
+     padding: 8px 10px;
+     font-size: 18px;
+     font-weight: 600;
+     border-radius: 6px;
+     background: var(--color-panel, rgba(0, 0, 0, 0.05));
+}
+.fm-manage .fm-footer {
+     line-height: 1.5;
+}
+.fm-manage .fm-multi,
+.fm-manage .fm-move-summary {
+     color: var(--color-text);      /* readable in dark mode too */
+}
+.fm-manage .fm-multi {             /* "3 folders selected" under the title */
+     margin-top: 4px;
+     font-size: 15px;
+     font-weight: 600;
+     text-align: center;
+}
+/* A thin line and a little space between the one-folder actions (save, open,
+   delete, export, move this folder) and Move N Selected Folders. */
+.fm-manage .fm-selected-section {
+     display: flex;
+     flex-direction: column;
+     gap: 12px;
+     margin-top: 6px;
+     padding-top: 16px;
+     border-top: 1px solid #ffffff;
+}
+:root[data-theme='dark'] .fm-manage .fm-selected-section {
+     border-top-color: rgba(255, 255, 255, 0.45);
+}
+.fm-manage .fm-move-summary {      /* "This action will move N folders and N bookmarks." */
+     margin-top: -2px;
+     font-size: 14px;
+     text-align: center;
+}
+.fm-manage .fm-footer .bm-usage-off {
+     font-size: 14px;
+}
+.fm-manage .fm-footer .fm-tip {
+     font-size: 12px;
+     opacity: 0.8;
+}
+
+/* Paragraphs inside the Navmark confirm dialog (e.g. the folder delete warning) */
+#nm-confirm-message .nm-confirm-para {
+     margin: 0 0 10px;
+}
+
+/* Delete confirms: the item being deleted (title, then address), and the list
+   of selected bookmarks (first five names). */
+#nm-confirm-message .nm-confirm-item {
+     margin: 8px 0;
+     padding: 8px 10px;
+     border-radius: 6px;
+     background: var(--color-panel, rgba(127, 127, 127, 0.12));
+     overflow-wrap: anywhere;
+}
+#nm-confirm-message .nm-confirm-item span {
+     font-size: 0.85em;
+     opacity: 0.8;
+}
+#nm-confirm-message .nm-confirm-list {
+     margin: 6px 0;
+     padding-left: 20px;
+     overflow-wrap: anywhere;
 }

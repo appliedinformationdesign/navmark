@@ -212,9 +212,9 @@ export async function getBookmarkUsage() {
 // ----- reading the numbers (shared by the pop-ups and My Click History) -----
 
 const DAY_MS = 24 * 60 * 60 * 1000;
-const MONTH_MS = 30.44 * DAY_MS;
-// Per-month rates stay hidden until counting has run this long (too noisy before).
-export const PER_MONTH_MIN_DAYS = 30;
+const WEEK_MS = 7 * DAY_MS;
+// Per-week rates stay hidden until counting has run this long (too noisy before).
+export const PER_WEEK_MIN_DAYS = 7;
 
 // Purpose: turn one bookmark's raw counts into the numbers people see.
 // `data` = getBookmarkUsage() result; `bookmark` needs id and dateAdded.
@@ -224,13 +224,14 @@ export function summarizeUsage(data, bookmark, now = Date.now()) {
      const opens = Number(it?.n) || 0;
      const last = Number(it?.last) || 0;
 
-     // Per month: opens over the months since the later of "saved" and "counting started",
-     // never less than one month so a brand-new bookmark doesn't read as a huge rate.
+     // Per week: opens over the COMPLETE weeks since start (the later of "saved" and
+     // "counting started"), never less than one week so a brand-new bookmark doesn't
+     // read as a huge rate.
      const countingDays = (now - since) / DAY_MS;
-     let perMonth = null;
-     if (countingDays >= PER_MONTH_MIN_DAYS) {
+     let perWeek = null;
+     if (countingDays >= PER_WEEK_MIN_DAYS) {
           const start = Math.max(since, Number(bookmark?.dateAdded) || 0);
-          perMonth = opens / Math.max(1, (now - start) / MONTH_MS);
+          perWeek = opens / Math.max(1, Math.floor((now - start) / WEEK_MS));
      }
 
      // Weekly counts: last week with 3+ opens, and opens in the last 4 weeks (this week + 3 before).
@@ -245,7 +246,7 @@ export function summarizeUsage(data, bookmark, now = Date.now()) {
 
      return {
           opens,
-          perMonth,
+          perWeek,
           daysSinceLast: last ? Math.floor((startOfDay(now) - startOfDay(last)) / DAY_MS) : null,
           lastBusyWeek,
           recent4w,
@@ -286,26 +287,26 @@ export function formatWeekLabel(wk) {
      return dt.toLocaleDateString(undefined, sameYear ? { month: 'short', day: 'numeric' } : { month: 'short', day: 'numeric', year: 'numeric' });
 }
 
-// Purpose: per-month number as text ("6.1", "12", "0"); null = not enough counting yet.
-export function formatPerMonth(v) {
+// Purpose: per-week number as text, always one decimal ("0.0", "1.4", "12.0");
+// null = not enough counting yet.
+export function formatPerWeek(v) {
      if (v == null) return null;
-     if (v === 0) return '0';
-     if (v >= 10) return String(Math.round(v));
-     const t = v.toFixed(1);
-     return t.endsWith('.0') ? t.slice(0, -2) : t; // "9" not "9.0"
+     return v.toFixed(1);
 }
 
-// Purpose: tooltip that explains why per-month is still blank.
-export function perMonthPendingTip(trackingSince) {
-     return `Appears after ${PER_MONTH_MIN_DAYS} days of counting (started ${formatShortDate(trackingSince)}).`;
+// Purpose: tooltip that explains why per-week is still blank.
+export function perWeekPendingTip(trackingSince) {
+     return `Appears after ${PER_WEEK_MIN_DAYS} days of counting (started ${formatShortDate(trackingSince)}).`;
 }
 
-// Purpose: the three-number stats strip (Opens | Per month | Since last) as HTML.
+// NOT USED for now (hover strip removed Dec 20, 2026; consider for future
+// implementation, see usageStripFor in index.js).
+// Purpose: the three-number stats strip (Opens | Per week | Since last) as HTML.
 // Only numbers and fixed words go in, so no escaping is needed.
 export function usageStatsHtml(s) {
-     const pm = formatPerMonth(s.perMonth);
+     const pm = formatPerWeek(s.perWeek);
      const pmCell = pm == null
-          ? `<b class="nm-usage__pending" title="${perMonthPendingTip(s.trackingSince)}">–</b>`
+          ? `<b class="nm-usage__pending" title="${perWeekPendingTip(s.trackingSince)}">–</b>`
           : `<b>${pm}</b>`;
      let lastVal;
      let lastLbl = 'days since last';
@@ -313,11 +314,35 @@ export function usageStatsHtml(s) {
      else if (s.daysSinceLast === 0) { lastVal = 'today'; lastLbl = 'last opened'; }
      else if (s.daysSinceLast === 1) { lastVal = '1'; lastLbl = 'day since last'; }
      else lastVal = String(s.daysSinceLast);
-     const pmTitle = pm == null ? perMonthPendingTip(s.trackingSince) : 'Opens per month since saved (or since counting started)';
+     const pmTitle = pm == null ? perWeekPendingTip(s.trackingSince) : 'Bookmark opens divided by complete weeks since start';
      return `
 <div class="nm-usage" title="Opens from Navmark on this computer, counted since ${formatShortDate(s.trackingSince)}">
   <div class="nm-usage__cell"><b>${s.opens}</b><span>${s.opens === 1 ? 'open' : 'opens'}</span></div>
-  <div class="nm-usage__cell" title="${pmTitle}">${pmCell}<span>per month</span></div>
+  <div class="nm-usage__cell" title="${pmTitle}">${pmCell}<span>per week</span></div>
   <div class="nm-usage__cell"><b>${lastVal}</b><span>${lastLbl}</span></div>
 </div>`;
+}
+
+// NOT USED for now (Bookmark Manager line removed Dec 20, 2026; consider for future
+// implementation, see usageLineFor in index.js).
+// One short line for the Bookmark Manager, in label-size text, that reads
+// sensibly from zero up: "0 opens · Rate: – per week · Days since last
+// opened: –", filling in as numbers appear ("1 open · Rate: 0.5 per week ·
+// Days since last opened: 0"). Rate stays "–" before 7 days of counting.
+export function usageLineHtml(s) {
+     const pm = formatPerWeek(s.perWeek);
+     const rate = pm == null || !s.opens
+          ? `<span class="nm-usage__pending" title="${perWeekPendingTip(s.trackingSince)}">–</span>`
+          : pm;
+     const since = s.daysSinceLast == null ? '–' : String(s.daysSinceLast);
+     return `<div class="bm-usage-line" title="Opens from Navmark on this computer, counted since ${formatShortDate(s.trackingSince)}">${s.opens} ${s.opens === 1 ? 'open' : 'opens'} · Rate: ${rate} per week · Days since last opened: ${since}</div>`;
+}
+
+// Purpose: the hover pop-up's one small line: "Last opened today", "Last opened
+// yesterday" or "Last opened N days ago"; '' when the bookmark was never opened.
+export function lastOpenedLineHtml(s) {
+     const d = s.daysSinceLast;
+     if (d == null) return '';
+     const when = d === 0 ? 'today' : d === 1 ? 'yesterday' : `${d} days ago`;
+     return `<div class="nm-last-opened">Last opened ${when}</div>`; // self-explanatory: no tooltip
 }

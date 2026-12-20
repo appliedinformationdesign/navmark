@@ -95,7 +95,6 @@
      color: var(--color-text);
 }
 
-.folder-title .edit-pencil,
 .bookmark-edit-icon {
      display: inline-block;
      margin-left: 4px;
@@ -104,11 +103,6 @@
      vertical-align: middle;
      transition: color 0.2s;
      cursor: pointer;
-}
-
-.folder-title:hover .edit-pencil,
-.folder-title:focus .edit-pencil {
-     color: var(--color-primary);
 }
 
 .bookmark-card.drag-over {
@@ -251,14 +245,6 @@
      background: var(--color-bg-alt);
 }
 
-.folder-title-input:focus {
-     border: 1.5px solid var(--color-primary);
-}
-
-.folder-delete-btn:hover {
-     background: var(--nm-red-hover);
-}
-
 /* selection state (checked/marked) */
 .bookmark-card.bookmark-marked {
      outline: 2px solid rgba(0, 120, 255, 0.75);
@@ -304,55 +290,6 @@
 
 .bookmark-edit-icon:hover {
      opacity: 1;
-}
-
-.edit-pencil {
-     font-size: var(--fs-xl);
-     color: #b7b7b7;
-     background: none;
-     border: none;
-     cursor: pointer;
-     line-height: 1;
-}
-
-.folder-delete-btn {
-     position: absolute;
-
-     right: 10px;
-     top: 10px;
-
-     z-index: 10;
-     padding: 0 4px;
-     transition: background 0.15s;
-     font-size: var(--fs-xl);
-     color: #b7b7b7;
-     background: none;
-     border: none;
-     cursor: pointer;
-     line-height: 1;
-     transform: translate(5px, -5px); /* Right 5px, Up 5px */
-}
-
-.edit-pencil:hover,
-.folder-delete-btn:hover {
-     color: #1976d2;
-}
-
-.folder-title-input {
-     margin-left: 0;
-     outline: none;
-     background: #fff;
-     color: #222;
-     box-shadow: 0 1px 4px rgba(33, 150, 243, 0.08);
-     transition: border 0.2s;
-     font-size: var(--fs-sm);
-     padding: 2px 4px;
-     border: 1px solid #ccc;
-     border-radius: 4px;
-     width: 90%;
-     text-align: center;
-     box-sizing: border-box;
-     margin-top: 2px;
 }
 
 .folder-title-wrapper {
@@ -430,7 +367,7 @@
 
 .bookmark-card.bookmark-marked,
 .bookmark-card.bookmark-marked:hover {
-     background-color: var(--icon-selected-color);
+     background-color: var(--sel-fill, var(--icon-selected-color)); /* shared with selected folders (css/grid-folders.css) */
      transform: none;
 }
 

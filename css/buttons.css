@@ -247,16 +247,18 @@
      filter: none;
 }
 
-/* Open, Open All Selected */
+/* Open, Open All Selected, Folder Manager's Open Folder */
 #bookmark-open,
-#modal-open-all-marked {
+#modal-open-all-marked,
+.bm-btn-open {
      background: var(--mgr-blue);
      border-color: var(--mgr-blue-dark);
      color: #fff;
      font-weight: 600;
 }
 #bookmark-open:hover,
-#modal-open-all-marked:hover {
+#modal-open-all-marked:hover,
+.bm-btn-open:hover {
      background: var(--mgr-blue-dark);
      filter: none;
 }
