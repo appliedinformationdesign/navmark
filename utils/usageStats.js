@@ -321,6 +321,8 @@ export function usageStatsHtml(s) {
 </div>`;
 }
 
+// NOT USED for now (Bookmark Manager line removed Dec 20, 2026; consider for future
+// implementation, see usageLineFor in index.js).
 // One short line for the Bookmark Manager, in label-size text, that reads
 // sensibly from zero up: "0 opens · Rate: – per week · Days since last
 // opened: –", filling in as numbers appear ("1 open · Rate: 0.5 per week ·

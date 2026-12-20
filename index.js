@@ -52,7 +52,7 @@ import {
      getBookmarkUsage,
      summarizeUsage,
      usageStatsHtml,
-     usageLineHtml,
+     // usageLineHtml, // Bookmark Manager usage line: consider for future implementation (see usageLineFor)
      getRecordingState,
      MODE_KEY,
 } from './utils/usageStats.js';
@@ -2658,12 +2658,16 @@ function initUsageCache() {
 }
 initUsageCache();
 
-// The Bookmark Manager's one small usage line ("12 opens · Rate: 0.7 per week · Days since
-// last opened: 5"), or '' while bookmark use is off.
-function usageLineFor(b) {
-     if (!usageCache || !b || usageOff) return '';
-     return usageLineHtml(summarizeUsage(usageCache, b));
-}
+// CONSIDER FOR FUTURE IMPLEMENTATION (removed from the Bookmark Manager Dec 20, 2026):
+// one small usage line ("12 opens · Rate: 0.7 per week · Days since last opened: 5"),
+// or '' while bookmark use is off. Miles: one bookmark's numbers mean little without
+// comparing them to others (My Bookmark Use does that), and the line cluttered the manager.
+// To bring it back, uncomment this, the usageLineHtml import above, and the
+// ${usageLineFor(b)} line in the Bookmark Manager markup (search "usageLineFor").
+// function usageLineFor(b) {
+//      if (!usageCache || !b || usageOff) return '';
+//      return usageLineHtml(summarizeUsage(usageCache, b));
+// }
 
 // Purpose: the Opens | Per week | Since last strip for one bookmark ('' until counts load or while off).
 function usageStripFor(b) {
@@ -4857,7 +4861,8 @@ function renderManageHtml(b) {
         <button id="bookmark-open" class="bm-btn">Open This Bookmark</button>
         <button id="bookmark-delete" class="bm-btn bm-btn-danger">Delete This Bookmark</button>
       </div>
-      ${usageLineFor(b) || (usageOff ? '<div class="bm-usage-line">Bookmark use is off. Turn it on in Settings or My Bookmark Use.</div>' : '')}
+      ${/* Usage line, consider for future implementation (see usageLineFor):
+      usageLineFor(b) || (usageOff ? '<div class="bm-usage-line">Bookmark use is off. Turn it on in Settings or My Bookmark Use.</div>' : '') */ ''}
       <div class="bm-row-two bm-move-row">
         <button id="bookmark-move-btn" class="bm-btn bm-btn-primary">Move This Bookmark to…</button>
         <select id="bookmark-move-combined" class="bm-select" aria-label="Destination folder for this bookmark">
