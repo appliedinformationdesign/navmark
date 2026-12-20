@@ -3042,6 +3042,7 @@ function renderFolderCard(folder) {
      card.innerHTML = `
         <div class="gf-tab" aria-hidden="true"></div>
         <div class="gf-body">
+            <button type="button" class="gf-edit-btn" title="Edit folder (Folder Manager)" aria-label="Edit folder">✎</button>
             <button type="button" class="bookmark-mark-btn gf-mark-btn" title="Select" aria-checked="false"></button>
             <div class="folder-title-wrapper"><span class="folder-title"></span><span class="gf-origin"></span></div>
             <div class="gf-count">
@@ -3175,10 +3176,19 @@ function isAnyDropdownOpenRobust() {
 // Folder cards work like folders on Chrome's bookmarks bar:
 //   click        → pop up the folder's contents (folderList.js); click again to close
 //   double-click → go to the folder's page
-//   right-click  → open the Folder Manager pop-up
+//   right-click or the pencil (top left) → open the Folder Manager pop-up
 function bindFolderCardClick(folderCard, folder) {
+     // Pencil (top left, like the bookmark card's): opens the Folder Manager.
+     const editBtn = folderCard.querySelector('.gf-edit-btn');
+     editBtn?.addEventListener('click', (e) => {
+          e.stopPropagation();
+          closeFolderList();
+          showFolderManager(folder);
+     });
+     editBtn?.addEventListener('dblclick', (e) => e.stopPropagation());
+
      folderCard.addEventListener('click', (e) => {
-          if (e.target.closest('.gf-mark-btn')) return; // the select box handles itself
+          if (e.target.closest('.gf-mark-btn, .gf-edit-btn')) return; // buttons handle themselves
           if (e.detail > 1) return; // second click of a double-click: dblclick handles it
           toggleFolderList(folderCard, folder);
      });

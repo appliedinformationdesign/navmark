@@ -25,6 +25,9 @@
   --gf-line-hover: #1a66c9;     /* light-theme accent */
   --gf-text: #1a1a1a;
   --gf-drop: #1a66c9;          /* "place here" bar and "drop inside" ring */
+  /* Selected fill, shared with selected bookmark cards (css/cards.css):
+     a step darker than the folder's own light gray. */
+  --sel-fill: #dcdce3;
 }
 :root[data-icon-size="medium"] {
   --gf-tab-h: 9px;
@@ -44,6 +47,7 @@
   --gf-line-hover: rgba(255, 255, 255, 0.85);
   --gf-text: #ffffff;
   --gf-drop: #f5f55c;
+  --sel-fill: #000000;          /* dark: selected cards turn black, like hover */
 }
 
 /* The slot: same size and margin as a bookmark card. Transparent; the tab
@@ -209,15 +213,42 @@
 .grid-folder:hover .gf-mark-btn,
 .grid-folder.gf-marked .gf-mark-btn { opacity: 1 !important; }
 
+/* Pencil: top-left corner, mirroring the select box, same look as the bookmark
+   card's pencil (css/icon-sizes.css). Opens the Folder Manager. Hover only. */
+.grid-folder .gf-edit-btn {
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: var(--gf-mark);
+  height: var(--gf-mark);
+  padding: 0;
+  margin: 0;
+  border: none;
+  border-radius: 4px;
+  background: var(--color-alt, #f0f7ff);
+  color: var(--color-text-light);
+  font: inherit;
+  font-size: 15px;
+  line-height: var(--gf-mark);
+  text-align: center;
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity 0.15s ease;
+  z-index: 2;
+}
+:root[data-theme="light"] .grid-folder .gf-edit-btn { background: var(--color-panel); }
+:root[data-icon-size="medium"] .grid-folder .gf-edit-btn { font-size: 13px; }
+:root[data-icon-size="compact"] .grid-folder .gf-edit-btn {
+  top: 2px;
+  left: 2px;
+  font-size: 11px;
+}
+.grid-folder:hover .gf-edit-btn { opacity: 1; }
+.grid-folder .gf-edit-btn:hover { box-shadow: 0 0 0 2px rgba(0, 120, 255, 0.25); }
+
 /* Selected: the same blue outline as a selected bookmark card */
 .grid-folder.gf-marked .gf-tab,
 .grid-folder.gf-marked .gf-body { border-color: rgba(0, 120, 255, 0.75); }
-.grid-folder.gf-marked .gf-body {
-  outline: 2px solid rgba(0, 120, 255, 0.75);
-  outline-offset: 2px;
-}
-.grid-folder.gf-marked .gf-tab { box-shadow: 0 -2px 0 0 rgba(0, 120, 255, 0.75); }
-
 /* Hover, open list, and "drop inside": the whole folder shape, tab included */
 .grid-folder:hover .gf-tab,
 .grid-folder:hover .gf-body,
@@ -374,3 +405,29 @@
    selected bookmark cards that travel with it */
 .grid-folder.drag-selected .gf-tab,
 .grid-folder.drag-selected .gf-body { opacity: 0.5; }
+
+/* Selected: the same fill as a selected bookmark card (--sel-fill), kept on
+   hover, and one blue line around the whole folder shape, tab included.
+   The 1px border plus a 1px shadow ring make a 2px line, like the bookmark's.
+   The tab's ring uses three offset shadows so nothing shows below it. */
+.grid-folder.gf-marked .gf-tab,
+.grid-folder.gf-marked .gf-body,
+.grid-folder.gf-marked:hover .gf-tab,
+.grid-folder.gf-marked:hover .gf-body {
+  background: var(--sel-fill);
+  border-color: rgba(0, 120, 255, 0.75);
+}
+.grid-folder.gf-marked .gf-body {
+  box-shadow: 0 0 0 1px rgba(0, 120, 255, 0.75), 0 10px 22px rgba(0, 0, 0, 0.18);
+}
+.grid-folder.gf-marked .gf-tab {
+  box-shadow: -1px 0 0 0 rgba(0, 120, 255, 0.75), 1px 0 0 0 rgba(0, 120, 255, 0.75),
+    0 -1px 0 0 rgba(0, 120, 255, 0.75);
+}
+
+/* Compact: name and counts sit at the bottom of the card (2px above the
+   line), leaving more room for the pencil and select box in the corners. */
+:root[data-icon-size="compact"] .grid-folder .gf-body {
+  justify-content: flex-end;
+  padding-bottom: 2px;
+}
