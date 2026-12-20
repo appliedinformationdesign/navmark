@@ -2979,11 +2979,7 @@ initFolderManager({
      goToFolder: refreshTreeAndShowFolderById,
      rerender: () => refreshTreeAndShowFolderById(currentFolderId),
      confirmDelete: showFolderDeleteModal,
-     // Read the folder fresh: the card's folder object may not carry its bookmarks.
-     exportFolder: async (folder) => {
-          const kids = await chrome.bookmarks.getChildren(String(folder.id));
-          exportBookmarksOf({ ...folder, bookmarks: kids.filter((k) => k.url) });
-     },
+     exportFolder: exportBookmarksOf, // reads the folder fresh from Chrome
      fillFolderSelect: populateFolderDropdownTreeAlpha,
      moveFolder: changeFolderLocation,
      escapeHtml,
@@ -5426,23 +5422,47 @@ function exportAllBookmarksInCurrentFolder() {
      exportBookmarksOf(currentFolder);
 }
 
-// Gathers one folder's bookmarks as plain text (title line, URL line, blank
-// line) and shows them in the export pop-up. Used by both managers.
-function exportBookmarksOf(folder) {
-     if (!folder || !Array.isArray(folder.bookmarks) || folder.bookmarks.length === 0) {
+// Opens the export pop-up for one folder, used by both managers. Reads the
+// folder fresh from Chrome and prepares two versions of the text: this folder's
+// own bookmarks only (the default, same format as always: title line, URL line,
+// blank line), and the same plus every subfolder's bookmarks, each group under
+// its folder path ("Projects › Navmark").
+async function exportBookmarksOf(folder) {
+     if (!folder?.id) return;
+     const [node] = await chrome.bookmarks.getSubTree(String(folder.id));
+     const title = folderDisplayTitle(folder.title, folder.id) || 'Untitled Folder';
+     // One bookmark as two lines; optional indent for the grouped version.
+     const entry = (b, pad = '') => `${pad}${b.title}\n${pad}${b.url}`;
+     const own = (node?.children || []).filter((c) => c.url);
+     const onlyText = own.map((b) => entry(b)).join('\n\n');
+
+     // Every folder (this one first, then subfolders depth-first) that holds bookmarks.
+     const groups = [];
+     const walk = (n, path) => {
+          const marks = (n.children || []).filter((c) => c.url);
+          if (marks.length) groups.push({ path, marks });
+          (n.children || []).filter((c) => !c.url).forEach((f) => walk(f, `${path} › ${f.title || 'Untitled'}`));
+     };
+     if (node) walk(node, title);
+     const allText = groups
+          .map((g) => `${g.path}\n\n${g.marks.map((b) => entry(b, '  ')).join('\n\n')}`)
+          .join('\n\n\n');
+     const allCount = groups.reduce((t, g) => t + g.marks.length, 0);
+     const hasSubfolders = (node?.children || []).some((c) => !c.url);
+
+     if (allCount === 0) {
           nmNotice('No bookmarks in this folder to export.');
           return;
      }
-
-     const plainText = folder.bookmarks.map((b) => `${b.title}\n${b.url}`).join('\n\n');
-
-     showExportModal(plainText, folderDisplayTitle(folder.title, folder.id));
+     showExportModal({ title, onlyText, onlyCount: own.length, allText, allCount, hasSubfolders });
 }
 
-// Shows the export pop-up: a read-only text box with the folder's bookmarks and a
-// Copy button. Closing it also closes the Bookmark Manager behind it.
-function showExportModal(textContent, folderTitle = currentFolder?.title) {
-     const title = `📤 Bookmarks for Export from ${folderTitle || 'Untitled Folder'}`;
+// Shows the export pop-up: a choice "This folder only (N) | Include subfolders (N)"
+// (same segmented buttons as Settings), a read-only text box that follows the
+// choice, and Copy. Starts on "This folder only" unless that has no bookmarks.
+// Closing it also closes the manager behind it.
+function showExportModal({ title: folderTitle, onlyText, onlyCount, allText, allCount, hasSubfolders }) {
+     const title = `📤 Bookmarks for Export from ${folderTitle}`;
 
      const parentBackdrop = document.querySelector('.modal-backdrop'); // from the opener
 
@@ -5456,9 +5476,16 @@ function showExportModal(textContent, folderTitle = currentFolder?.title) {
      dialog.setAttribute('aria-modal', 'true');
      dialog.setAttribute('aria-label', title);
 
+     const noSubs = hasSubfolders ? '' : ' disabled title="This folder has no subfolders"';
      dialog.innerHTML = `
     <div class="export-header">
       <h3>${escapeHtml(title)}</h3>
+      <div class="settings-form export-choice">
+        <div class="seg" role="group" aria-label="What to export">
+          <button type="button" data-scope="only" aria-pressed="false">This folder only (${onlyCount})</button>
+          <button type="button" data-scope="all" aria-pressed="false"${noSubs}>Include subfolders (${allCount})</button>
+        </div>
+      </div>
     </div>
 
     <div class="export-body">
@@ -5482,19 +5509,26 @@ function showExportModal(textContent, folderTitle = currentFolder?.title) {
      const prevOverflow = document.documentElement.style.overflow;
      document.documentElement.style.overflow = 'hidden';
 
-     // hydrate textarea and auto-size
      const textarea = dialog.querySelector('#export-textarea');
-     textarea.value = textContent || '';
-     requestAnimationFrame(() => {
+     // Shows one version of the text and marks its button as chosen.
+     const choose = (scope) => {
+          textarea.value = scope === 'all' ? allText : onlyText;
+          dialog.querySelectorAll('.export-choice button').forEach((btn) => {
+               btn.setAttribute('aria-pressed', btn.dataset.scope === scope ? 'true' : 'false');
+          });
           textarea.style.height = 'auto';
           textarea.style.height = textarea.scrollHeight + 60 + 'px';
+     };
+     dialog.querySelectorAll('.export-choice button').forEach((btn) => {
+          btn.addEventListener('click', () => choose(btn.dataset.scope));
      });
+     requestAnimationFrame(() => choose(onlyCount > 0 || !hasSubfolders ? 'only' : 'all'));
 
-     // copy
+     // copy whatever the box shows now
      const feedback = dialog.querySelector('#copy-feedback');
      dialog.querySelector('#copy-export')?.addEventListener('click', async () => {
           try {
-               await navigator.clipboard.writeText(textContent || '');
+               await navigator.clipboard.writeText(textarea.value || '');
                if (feedback) {
                     feedback.textContent = '✔ Copied to your clipboard!';
                     setTimeout(() => (feedback.textContent = ''), 3000);
@@ -5504,11 +5538,15 @@ function showExportModal(textContent, folderTitle = currentFolder?.title) {
           }
      });
 
-     // Removes the export pop-up (and the Bookmark Manager backdrop) and restores page scrolling.
+     // Removes the export pop-up and the manager behind it (through the manager's
+     // own close, so the page's "a pop-up is open" flag is cleared too), and
+     // restores page scrolling.
      function closeModal() {
           dialog.remove();
           backdrop.remove(); //from this modal
-          parentBackdrop?.remove(); //from manage bookmark(s) modal
+          const managerEl = parentBackdrop?.querySelector('.bookmark-main-modal');
+          if (managerEl) closeBookmarkManagerModalFor(managerEl);
+          else parentBackdrop?.remove();
           document.documentElement.style.overflow = prevOverflow || '';
           document.removeEventListener('keydown', onKeydown);
      }

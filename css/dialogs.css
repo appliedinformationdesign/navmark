@@ -310,6 +310,26 @@ html[data-theme='light'] .bm-select,
      font-weight: 600;
 }
 
+/* "This folder only | Include subfolders" (showExportModal in index.js): the
+   Settings segmented buttons (css/settings-form.css .seg), centered under the title.
+   .settings-form is only borrowed for those button styles. */
+.export-header .export-choice {
+     display: flex;
+     justify-content: center;
+     margin: 10px 0 0;
+     padding: 0;
+     background: none;
+     border: 0;
+     box-shadow: none;
+     font-size: 14px;
+}
+.export-header .export-choice .seg button:disabled {
+     opacity: 0.45;
+     cursor: default;
+     background: transparent;
+     box-shadow: none;
+}
+
 .export-body {
      padding: 12px;
      background: var(--color-card, #fff);
