@@ -1,3 +1,7 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2025-2027 Miles Hochstein
+// Navmark by Applied Information Design · https://appliedinformationdesign.com
+
 // clickHistory.js
 // "My Bookmark Use" (code name click history): a pop-up (same frame as Discover) listing every bookmark
 // with its Navmark open counts. Sort by any number column from its header

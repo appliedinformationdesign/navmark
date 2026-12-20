@@ -1,3 +1,7 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2025-2027 Miles Hochstein
+// Navmark by Applied Information Design · https://appliedinformationdesign.com
+
 // background.js — Navmark's background service worker (Chrome MV3, ES module).
 // It runs without any Navmark page open and:
 //   - seeds default settings on install and backfills new ones on update

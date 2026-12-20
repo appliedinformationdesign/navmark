@@ -1,3 +1,7 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2025-2027 Miles Hochstein
+// Navmark by Applied Information Design · https://appliedinformationdesign.com
+
 // utils/logger.js — developer-only logging. dlog, dwarn and derr print only when
 // DEV is true (set it to true locally while debugging; it ships as false).
 // Use console.error directly for real errors that should always show.

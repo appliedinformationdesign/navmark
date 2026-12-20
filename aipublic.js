@@ -1,3 +1,7 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2025-2027 Miles Hochstein
+// Navmark by Applied Information Design · https://appliedinformationdesign.com
+
 // aipublic.js
 // Discover pop-up: turns the bookmarks of one folder into a prompt and opens an AI
 // chat service (ChatGPT, Perplexity or Claude; list in aiEngines.js) with it in the link.

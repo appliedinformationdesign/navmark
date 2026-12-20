@@ -1,3 +1,7 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2025-2027 Miles Hochstein
+// Navmark by Applied Information Design · https://appliedinformationdesign.com
+
 // options.js for options.html (the full Settings page).
 // The settings form and its wiring live in settingsForm.js, shared with the
 // Settings panel on the main Navmark page.

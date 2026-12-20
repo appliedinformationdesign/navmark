@@ -1,3 +1,7 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2025-2027 Miles Hochstein
+// Navmark by Applied Information Design · https://appliedinformationdesign.com
+
 // utils/dragScroller.js — scrolls the page while you drag a card near the top or
 // bottom edge of the window, faster the closer you get to the edge.
 // index.js creates one and feeds it the pointer position during drags.

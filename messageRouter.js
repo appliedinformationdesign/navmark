@@ -1,3 +1,7 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2025-2027 Miles Hochstein
+// Navmark by Applied Information Design · https://appliedinformationdesign.com
+
 // messageRouter.js — one listener for the messages Navmark's pages and the
 // background script send each other (chrome.runtime.sendMessage). Each page
 // passes in handlers for the message types it cares about; unknown types go to

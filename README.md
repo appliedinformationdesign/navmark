@@ -53,7 +53,7 @@ to use locally generated letter icons instead.
 
 ## License
 
-Copyright (C) 2025-2026 Miles Hochstein
+Copyright (C) 2025-2027 Miles Hochstein
 
 Navmark is free software: you can redistribute it and/or modify it under the
 terms of the GNU General Public License as published by the Free Software
