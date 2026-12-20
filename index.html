@@ -1,4 +1,7 @@
 <!DOCTYPE html>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later
+     Copyright (C) 2025-2027 Miles Hochstein
+     Navmark by Applied Information Design · https://appliedinformationdesign.com -->
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
@@ -12,11 +15,11 @@
 
   <link rel="stylesheet" href="css/fonts.css">
   <link rel="stylesheet" href="css/style.css">
-  <link rel="stylesheet" href="css/card-overrides.css">
+  <link rel="stylesheet" href="css/cards.css">
   <link rel="stylesheet" href="css/icon-sizes.css">
   <link rel="stylesheet" href="css/grid-folders.css">
-  <link rel="stylesheet" href="css/modal-overrides.css">
-  <link rel="stylesheet" href="css/nav-overrides.css">
+  <link rel="stylesheet" href="css/dialogs.css">
+  <link rel="stylesheet" href="css/top-bar.css">
   <link rel="stylesheet" href="css/settings-panel.css">
   <link rel="stylesheet" href="css/settings-form.css">
   <link rel="stylesheet" href="css/folder-list.css">
@@ -55,36 +58,35 @@
 
  
 
-  <!-- Middle: either Pro chips OR Upgrade banner -->
+  <!-- Middle: the four search pills and web search (the id "pro-tools" is a
+       name left from the old paid version; CSS still uses it) -->
   <div id="center-slot" class="top-slot center">
-    <!-- Pro tools (visible when isPro === true) -->
     <div id="pro-tools" class="pro-tools">
-      <!-- mark every Pro feature with .pro-only -->
       
   
 
-<div id="find-bookmarks-container" class="ctl ctl-find-bookmarks pro-only">
+<div id="find-bookmarks-container" class="ctl ctl-find-bookmarks">
   <input id="bookmark-search-input" data-cycle="find-input"
          class="find-search-input pill-input"
          type="text" placeholder="Bookmarks" />
   <div id="bookmark-search-dropdown" class="dropdown-panel"></div>
 </div>
 
-<div id="find-folders-container" class="ctl ctl-find-folders pro-only">
+<div id="find-folders-container" class="ctl ctl-find-folders">
   <input id="find-folders" data-cycle="find-input"
          class="find-search-input pill-input"
          type="text" placeholder="Folders" />
   <div id="folder-search-dropdown" class="dropdown-panel"></div>
 </div>
 
-<div id="find-tabs-container" class="ctl ctl-find-tabs pro-only">
+<div id="find-tabs-container" class="ctl ctl-find-tabs">
   <input id="tab-switcher-bar" data-cycle="find-input"
          class="find-search-input pill-input"
          type="text"  />
   <div id="tab-switcher-dropdown" class="dropdown-panel"></div>
 </div>
 
-<div id="find-tabs-closed" class="ctl ctl-find-tabs pro-only">
+<div id="find-tabs-closed" class="ctl ctl-find-tabs">
   <input id="tab-history-bar" data-cycle="find-input"
          class="find-search-input pill-input"
          type="text"   />
@@ -95,7 +97,7 @@
       
 
 <!-- Web Search  -->
-<div id="web-search-container"  class="ctl ctl-web-search pro-only">
+<div id="web-search-container"  class="ctl ctl-web-search">
   <div class="search-field">
     <div class="search-combo">
       <div class="search-combo-inner">
@@ -175,23 +177,6 @@
 
  <!-- Modals Below -->
  
- <!-- Edit Folder Title or Delete Folder Modal -->
-  <div id="folder-confirm-modal" class="modal">
-    <h3>Edit Folder</h3>
-
-    <label>
-        Folder Title:
-        <input type="text" id="folder-modal-title-input" />
-      </label>
-
-      <button id="folder-modal-save">Save</button>
-      <button id="folder-modal-delete">Delete Folder</button>
-      <button id="folder-modal-close">Close</button>
-    </div>
-    <br><br>
-    
-  </div>
-
 <div id="folder-delete-modal" style="display:none;">
   <div class="modal-card">
     <h3 id="folder-delete-title">Delete Folder</h3>
@@ -217,45 +202,5 @@
   </div>
 </div> 
 
-<!-- tab to bookmark modal MODAL -->
-<div id="tab-to-bookmark-modal" class="tab-to-bookmark-modal hidden" role="dialog" aria-modal="true" aria-labelledby="bm-modal-title">
-  <div class="modal-card">
-
-
-    <h3 id="bm-modal-title" class="tab-to-bookmark-modal-title"><svg class="bm-title-star" viewBox="0 -960 960 960" aria-hidden="true"><path d="m323-245 157-94 157 95-42-178 138-120-182-16-71-168-71 167-182 16 138 120-42 178Zm-90 125 65-281L80-590l288-25 112-265 112 265 288 25-218 189 65 281-247-149-247 149Zm247-355Z"/></svg>Add New Bookmark</h3>
-
-    <!-- 1) FIXED HEADER -->
-    <div class="modal-header">
-      
-    <div class="field">
-      <label for="bm-title-input">Title</label>
-      <textarea id="bm-title-input" class="bm-textarea" rows="3"></textarea>
-    </div>
-
-    <div class="field">
-      <label for="bm-url-input">URL</label>
-      <textarea id="bm-url-input" class="bm-textarea" rows="3"></textarea>
-    </div>
-
-    <!-- 2) SCROLLABLE MIDDLE (folder tree only) -->
-    <div class="modal-scroll">
-      <div class="field field-tree">
-        <label>Select Destination Folder for Bookmark</label>
-        <div id="folder-tree" class="folder-tree" tabindex="0" aria-label="Choose a folder"></div>
-        <input type="hidden" id="selected-folder-id" />
-      </div>
-    </div>
- 
-    <!-- 3) FIXED FOOTER -->
-    <div class="tab-to-bookmark-modal-actions">
-      <label class="bookmark-option">
-        <input type="checkbox" id="allow-non-http">
-        Allow non-HTTPS URLs (includes http://, ftp://, app links, IP address)
-      </label>
-      <button id="bm-cancel" type="button">Cancel</button>
-      <button id="bm-save" type="button">Save to Destination Folder</button>
-    </div>
-  
-    
 </body>
 </html>

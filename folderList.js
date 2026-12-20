@@ -1,3 +1,7 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2025-2027 Miles Hochstein
+// Navmark by Applied Information Design · https://appliedinformationdesign.com
+
 // folderList.js
 // Folder quick list: clicking a folder card pops up a list of what is inside,
 // like a folder on Chrome's bookmarks bar.
@@ -36,10 +40,12 @@ const OPEN_MS = 180;
 const CLOSE_MS = 110;
 const reduceMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)');
 
+// True if the list may animate (the user hasn't asked for reduced motion).
 function motionAllowed() {
      return !reduceMotion?.matches && typeof panel?.animate === 'function';
 }
 
+// Grows the list out from the folder card (180 ms), when motion is allowed.
 function animateOpen() {
      if (!motionAllowed()) return;
      panel.animate(
@@ -53,6 +59,7 @@ function animateOpen() {
 
 /** Shrink back toward the card, then hide. Hides at once if motion is off. */
 function animateCloseThenHide() {
+     // Hides the panel once the close animation ends, unless the list reopened meanwhile.
      const hide = () => {
           closingAnim = null;
           // Only hide if nothing reopened the list meanwhile.
@@ -71,11 +78,13 @@ function animateCloseThenHide() {
           { duration: CLOSE_MS, easing: 'ease-in' }
      );
      closingAnim.onfinish = hide;
+     // An interrupted close animation just forgets itself.
      closingAnim.oncancel = () => {
           closingAnim = null;
      };
 }
 
+// Stops any open or close animation right away.
 function stopAnimations() {
      panel?.getAnimations?.().forEach((a) => a.cancel());
      closingAnim = null;
@@ -94,6 +103,7 @@ export function initFolderList(d) {
      deps = d;
 }
 
+// True while the list is showing for some folder.
 export function isFolderListOpen() {
      return !!panel && panel.style.display !== 'none' && !!openFolderId;
 }
@@ -107,6 +117,8 @@ export function toggleFolderList(card, folder) {
      openFolderList(card, folder);
 }
 
+// Closes the list: cancels any list still loading, unmarks the card, removes the
+// page-wide closers and shrinks the panel away.
 export function closeFolderList() {
      if (!panel || !openFolderId) return;
      openToken++; // cancel any list still loading
@@ -118,6 +130,10 @@ export function closeFolderList() {
      animateCloseThenHide();
 }
 
+// Opens the list under (or above) a folder card: closes other dropdowns, loads the
+// folder's contents live from Chrome (bookmarks in Navmark's saved order, then
+// subfolders), draws an "Open folder" row and one row per item, and positions it.
+// A token drops the result if another list was opened while this one loaded.
 async function openFolderList(card, folder) {
      if (!deps) return;
      deps.closeOtherDropdowns(FOLDER_LIST_PANEL_ID);
@@ -177,6 +193,7 @@ async function openFolderList(card, folder) {
                label: b.title || b.url,
                tooltip: b.title ? `${b.title}\n${b.url}` : b.url,
                bookmark: b,
+               // Clicking a bookmark row closes the list and opens the bookmark.
                onActivate: () => {
                     closeFolderList();
                     deps.openUrl(b.url, b.id);
@@ -198,6 +215,7 @@ async function openFolderList(card, folder) {
      panel.focus({ preventScroll: true });
 }
 
+// Closes the list and goes to a folder's page.
 function go(folderId) {
      closeFolderList();
      deps.goToFolder(String(folderId));
@@ -237,6 +255,8 @@ async function loadContents(folderId) {
      return { bookmarks: ordered, folders };
 }
 
+// Builds one row (icon and label). Click runs onActivate; for bookmarks a
+// middle-click opens it and keeps the list open. Hovering highlights the row.
 function makeRow({ kind, label, tooltip, bookmark, onActivate, onMiddle }) {
      const row = document.createElement('div');
      row.className = `folder-list-row folder-list-${kind}`;
@@ -281,10 +301,12 @@ function makeRow({ kind, label, tooltip, bookmark, onActivate, onMiddle }) {
      return row;
 }
 
+// All rows in the list.
 function rows() {
      return panel ? [...panel.querySelectorAll('.folder-list-row')] : [];
 }
 
+// Highlights row index (kept in range) and scrolls it into view if asked.
 function select(index, scroll = true) {
      const list = rows();
      if (!list.length) return;
@@ -293,6 +315,8 @@ function select(index, scroll = true) {
      if (scroll) list[selected].scrollIntoView({ block: 'nearest' });
 }
 
+// Creates the list panel once, with arrow-key and Enter handling and a wheel
+// guard so scrolling inside it doesn't scroll the page.
 function ensurePanel() {
      if (panel) return;
      panel = document.createElement('div');
@@ -361,6 +385,7 @@ function position() {
 
 // ----- closing on outside click / scroll / resize -----
 
+// A press outside the list (and outside its own card) closes it.
 function onPointerDownOutside(e) {
      if (!isFolderListOpen()) return;
      const path = e.composedPath ? e.composedPath() : [];
@@ -370,21 +395,25 @@ function onPointerDownOutside(e) {
      closeFolderList();
 }
 
+// Scrolling the page (not the list) closes it.
 function onPageScroll(e) {
      if (panel && e.target instanceof Node && panel.contains(e.target)) return;
      closeFolderList();
 }
 
+// Resizing the window closes it.
 function onResize() {
      closeFolderList();
 }
 
+// Turns on the page-wide closers while the list is open.
 function addGlobalClosers() {
      document.addEventListener('pointerdown', onPointerDownOutside, true);
      window.addEventListener('scroll', onPageScroll, true);
      window.addEventListener('resize', onResize);
 }
 
+// Turns the page-wide closers off.
 function removeGlobalClosers() {
      document.removeEventListener('pointerdown', onPointerDownOutside, true);
      window.removeEventListener('scroll', onPageScroll, true);

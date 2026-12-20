@@ -1,0 +1,867 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later
+   Copyright (C) 2025-2027 Miles Hochstein
+   Navmark by Applied Information Design · https://appliedinformationdesign.com */
+
+/*
+ * top-bar.css: the top bar (search pills, web search, engine and Settings
+ * buttons, clock) and the breadcrumb bar under it. (Was nav-overrides.css,
+ * which only restyled style.css; the original rules moved in here so each
+ * lives once.)
+ *
+ * Design intent:
+ *   - Search pills: quiet borders; regular-weight text and placeholder.
+ *   - Breadcrumb bar: soft border; background and shadow outline it.
+ *   - Breadcrumb up button: the folder image is the control, dimmed (0.35)
+ *     at the top level.
+ *
+ * Older comments below that mention "style.css" mean the base rules, most
+ * of which now sit in the "Moved from style.css" sections of this file.
+ */
+
+/* ══ SEARCH PILLS ════════════════════════════════════════════════════
+ *
+ * .pill-input is shared by search inputs AND the Discover button.
+ * Border change applies to both (both benefit from the quieter treatment).
+ * Font-weight changes are scoped to .find-search-input only — Discover
+ * button text should stay bold.
+ *
+ * style.css sets .pill-input { font-weight: bold } (for the AI button)
+ * and .find-search-input::placeholder { font-weight: 500 }.
+ * Both bleed bold weight onto the search inputs.
+ *
+ * Modern norm: regular weight (400) for all input text — typed AND
+ * placeholder. The placeholder's opacity: 0.45 already signals "hint";
+ * a second weight distinction is redundant and looks heavy at 13px.
+ *
+ * style.css uses var(--color-border) = #535353 at 1.5px — quite dark.
+ * rgba(0,0,0,0.18) at 1px is present-but-quiet; focus ring provides
+ * the "active" affordance.
+ */
+
+/* Scope soft border to inputs only — the Discover button is a <button>
+   and should keep the visible var(--color-border) = #535353 from style.css */
+
+/*
+  ----- Moved from style.css: the original top bar, search pill, clock and
+   breadcrumb rules. Everything about the top of the page now lives here. 
+ */
+
+[data-theme='dark'] #breadcrumb {
+     background: var(--color-folder);
+     color: var(--color-text);
+}
+
+#top-bar,
+#breadcrumb {
+     width: 100%;
+     max-width: var(--content-max);
+     margin: 0 auto;
+}
+
+/* Each item */
+#top-bar .ctl {
+     flex: 0 0 auto;
+}
+
+/* Stack to 1 column on small screens */
+@media (max-width: 520px) {
+     #top-bar {
+          grid-template-columns: 1fr;
+     }
+}
+
+.ctl-find-bookmarks {
+     order: 2;
+}
+
+.ctl-find-folders {
+     order: 3;
+}
+
+.ctl-find-tabs {
+     order: 4;
+}
+
+.ctl-web-search {
+     order: 5;
+}
+
+.breadcrumb-up svg {
+     width: 1.2rem;
+     height: 1.2rem;
+     display: block;
+     color: black;
+}
+
+.breadcrumb-link {
+     color: var(--color-text);
+     background: var(--color-folder);
+     border-radius: 6px;
+     padding: 0.15em 0.7em;
+     cursor: pointer;
+     transition:
+          background 0.18s,
+          color 0.18s,
+          box-shadow 0.18s,
+          transform 0.18s;
+     text-decoration: none;
+     border: 1px solid transparent;
+     font-weight: 500;
+     user-select: none;
+     display: inline-flex;
+     align-items: center;
+}
+
+.breadcrumb-current {
+     color: var(--color-text);
+     border-radius: 6px;
+     padding: 0.15em 0.7em;
+     cursor: pointer;
+     transition:
+          background 0.18s,
+          color 0.18s,
+          box-shadow 0.18s,
+          transform 0.18s;
+     text-decoration: none;
+     border: 2px solid;
+     font-weight: 500;
+     user-select: none;
+     display: inline-flex;
+     align-items: center;
+}
+
+.breadcrumb-current:hover {
+     color: var(--color-text);
+     border-radius: 6px;
+     padding: 0.15em 0.7em;
+     cursor: pointer;
+     transition:
+          background 0.18s,
+          color 0.18s,
+          box-shadow 0.18s,
+          transform 0.18s;
+     text-decoration: none;
+
+     border: 2px solid;
+
+     font-weight: 500;
+     user-select: none;
+     display: inline-flex;
+     align-items: center;
+}
+
+.breadcrumb-link:hover {
+     background: var(--color-folder-hover);
+     border: 1px solid var(--color-border-strong);
+     box-shadow: 0 2px 8px #1976d233;
+}
+
+.breadcrumb-link.drag-over {
+     background: var(--color-folder-hover);
+     border: 1px solid var(--color-border-strong);
+     box-shadow: 0 2px 8px #1976d233;
+}
+
+.breadcrumb-link.current {
+     color: #fff;
+     text-decoration: underline;
+     border: 2px solid var(--color-primary);
+     box-shadow: 0 2px 12px var(--color-primary);
+     font-weight: 700;
+}
+
+.breadcrumb-arrow {
+     font-size: 1.5rem;
+     margin: 0 0.2em;
+     user-select: none;
+     font: var(--color-bg);
+}
+
+#bookmark-search-input::placeholder,  /*effective*/
+#tab-switcher-bar::placeholder,       /*effective*/
+#tab-history-bar::placeholder,       /*not effective*/
+#find-folders::placeholder            /*not effective*/ {
+     padding-left: 0px; /* make room for the icon */
+     display: block;
+     width: 100%;
+     height: 20px;
+     line-height: 20px;
+     box-sizing: border-box;
+
+     /*color: color-mix(in srgb, var(--color-text,#111) 80%, transparent);
+*/
+
+     opacity: 1; /* Safari */
+
+     color: var(--color-placeholder);
+     -webkit-text-fill-color: var(--color-placeholder);
+
+     font-size: var(--fs-sm);
+}
+
+/* Inputs keep their chip look */
+#bookmark-search-input,
+#tab-switcher-bar,
+#tab-history-bar,
+#find-folders {
+     /* existing chip look … */
+     display: block;
+     width: 130px;
+     box-sizing: border-box;
+     height: 30px;
+
+     line-height: 15px; /* match height */
+
+     color: var(--color-text, #111);
+
+     background: var(--color-folder, #fff) url('../icons/svgMagStaticGrey.svg') 2px 50% / 18px 18px
+          no-repeat;
+
+     padding-left: 25px; /* room for the icon */
+     border: 1.5px solid var(--color-border, #e0e0e0);
+     border-radius: 8px;
+
+     font-size: var(--fs-sm);
+
+     /* background: yellow; */
+}
+
+#web-search-container .search-field {
+     width: auto;
+}
+
+#help-button,
+#web-search-input {
+     width: 120px;
+     height: 30px;
+     box-sizing: border-box;
+     border: 1.5px solid var(--color-border, #e0e0e0);
+     border-radius: 8px;
+     background: var(--color-folder, #fff);
+     color: var(--color-text, #111);
+     /*font-weight: bold;
+*/
+     font-size: var(--fs-sm);
+}
+
+#help-button .help-gear {
+     flex: 0 0 auto;
+}
+
+#help-button:hover {
+     background: var(--icon-selected-color);
+}
+
+.help-combo {
+     position: relative;
+     display: inline-block;
+}
+
+.help-menu {
+     position: absolute;
+     top: calc(100% + 4px);
+     right: 0; /* aligns right edge with button */
+     left: auto;
+}
+
+#help-button {
+     font-size: var(--fs-xs);
+     display: inline-flex;
+     align-items: center;
+     gap: 5px;
+     padding: 0 10px;
+     cursor: pointer;
+     width: auto;
+}
+
+#web-search-container .search-combo-inner:hover {
+     border-color: var(--color-border);
+}
+
+#web-search-container .search-combo-inner:focus-within {
+     border-color: var(--color-border-strong);
+     border-width: 1px;
+     background: var(--color-folder-hover);
+
+     /*  box-shadow: 0 0 0 1px var(--color-accent-soft, rgba(25, 118, 210, 0.35)); */
+     /*  background: var(--color-bg-alt, #f8f8f8); */
+}
+
+/* Thin separator between input and button */
+#engine-button::before {
+     content: '';
+     position: absolute;
+     left: 0;
+     top: 6px;
+     bottom: 6px;
+     width: 1px;
+     background: var(--color-border, #e0e0e0);
+}
+
+/* Optional hover on the button area */
+#engine-button:hover {
+     background: color-mix(in srgb, var(--color-card, #ffffff) 85%, #000 15%);
+}
+
+#find-bookmarks-container,
+#find-tabs-container,
+#find-folders-container,
+#time-and-date {
+     flex: 0 1 100px;
+     color: var(--color-folder);
+}
+
+/* Make the AI link look/behave like an input bar */
+.pill-input {
+     display: block;
+
+     box-sizing: border-box;
+     height: 30px; /* match your inputs */
+     line-height: 30px; /* vertically center text */
+     padding: 0 12px;
+
+     text-decoration: none;
+     color: var(--color-text, #000);
+
+     background: var(--color-folder, #fff);
+
+     border: 1px solid var(--color-border);
+
+     border-radius: 8px;
+     /*   font-weight: bold;  this gets the Discover button*/
+     font-size: var(--fs-sm);
+}
+
+.pill-input:hover {
+     box-shadow: 0 0 0 3px rgba(33, 150, 243, 0.12);
+     background: var(--icon-selected-color);
+}
+
+#sibling-nav-bar span {
+     display: inline-block;
+     width: 20px;
+     height: 20px;
+     border-radius: 50%;
+     border: 3px black solid;
+     background-color: #888;
+     margin: 4px;
+     transform: scale(1);
+     transition: transform 0.2s;
+     color: transparent; /* Hides the character */
+}
+
+#sibling-nav-bar .sibling-arrow {
+     width: 24px;
+     height: 24px;
+     fill: #888888;
+     transition: fill 0.2s;
+}
+
+#sibling-nav-bar .sibling-arrow:hover {
+     opacity: 0.8;
+     fill: #555555;
+     cursor: pointer;
+}
+
+/* Container: time left, day/date stacked on right */
+#time-and-date {
+     min-width: 200px;
+     text-align: right;
+     line-height: 40px;
+     padding: 0 12px;
+     cursor: default;
+     display: grid;
+     grid-template-columns: max-content 1fr;
+     align-items: center; /* center both cells vertically */
+     column-gap: 8px;
+
+     width: 250px;
+     height: 30px; /* fixed total height */
+     box-sizing: border-box;
+
+     color: var(--color-text, #111);
+     background: var(--color-folder, #fff);
+     border: 1.5px solid var(--color-border, #e0e0e0);
+     border-radius: 8px;
+     padding-inline: 0px 14px; /* horizontal only; keep 0 top/bottom */
+}
+
+/* Left cell: time */
+#clock {
+     font-size: var(--fs-2xl);
+     padding-left: 15px;
+     padding-top: 3px;
+     font-weight: normal; /* one clean line, fits the 30px height */
+     line-height: 1; /* avoid extra vertical slack */
+     white-space: nowrap;
+}
+
+/* Right cell: stack day above date */
+#date {
+     display: grid;
+     grid-template-rows: auto auto;
+     row-gap: 1px; /* just 1px between lines */
+     justify-items: end; /* right-align both lines */
+     align-content: center; /* vertically center the pair within its own box */
+     line-height: 1; /* base for children, keeps lines tight */
+     white-space: nowrap;
+}
+
+/* Two lines on the right sized to fit the budget */
+#date .day {
+     font-size: var(--fs-xxs);
+     line-height: 1; /* 12px */
+}
+
+#date .fulldate {
+     font-size: var(--fs-xxs);
+     line-height: 1; /* 11px */
+     opacity: 1;
+}
+
+/* Optional tiny optical nudge if it still looks a hair low on your font */
+#time-and-date .day,
+#time-and-date .fulldate,
+#clock {
+     position: relative;
+     top: -0.25px; /* micro-adjust; try -0.25px to -0.5px */
+}
+
+/* Optional compact mode if you truly need 30px height */
+#time-and-date.compact {
+     height: 30px;
+}
+
+#time-and-date.compact #date .day {
+     font-size: 0.85em;
+}
+
+#time-and-date.compact #date .fulldate {
+     font-size: 0.75em;
+}
+
+/* date time click hide visible status styles.css */
+.hide-clock #clock-slot {
+     display: none !important;
+}
+
+/* Keep clock left, settings right */
+.top-slot.left {
+     justify-self: start;
+}
+
+.top-slot.center {
+     justify-self: center;
+}
+
+.top-slot.right {
+     justify-self: end;
+}
+
+/* Make every chip inside the pro-tools row behave the same */
+#pro-tools > * {
+     display: inline-flex; /* anchors and divs render the same */
+     align-items: center;
+     gap: 8px;
+}
+
+#pro-tools {
+     display: inline-flex;
+     flex-wrap: wrap;
+     gap: 4px 8px;
+}
+
+#pro-tools > a.ctl {
+     display: inline-flex;
+     align-items: center;
+     gap: 8px;
+     height: 30px;
+     padding: 0 12px;
+     border: 1.5px solid var(--color-border);
+     border-radius: 8px;
+     background: var(--color-card);
+     color: var(--color-text);
+     text-decoration: none;
+     box-shadow: 0 1px 4px var(--color-shadow);
+     cursor: pointer;
+     white-space: nowrap;
+     appearance: none;
+     -webkit-appearance: none;
+     -moz-appearance: none;
+}
+
+/* Input “chips” (your search containers) should not blow up the row */
+#pro-tools .ctl input {
+     /* prevents inputs from stretching the whole row */
+     max-width: 160px; /* tweak search chip width */
+     width: 18rem; /*   a nice default */
+}
+
+/* parent must be relatively positioned */
+.input-clear-wrap {
+     position: relative;
+}
+
+.input-clear {
+     position: absolute;
+     right: 6px;
+     top: 50%;
+     transform: translateY(-50%);
+     border: 0;
+     background: transparent;
+     font-size: 18px;
+     line-height: 1;
+     cursor: pointer;
+     display: none; /* toggled by JS */
+     color: var(--color-text, #111); /* theme-aware */
+     opacity: 0.7;
+}
+
+.input-clear:hover,
+.input-clear:focus {
+     opacity: 1;
+}
+
+.input-clear:focus {
+     outline: 2px solid var(--focus, #66f);
+     outline-offset: 2px;
+}
+
+/* When Tabs dropdown is open: hide label + remove reserved padding */
+#find-tabs-container.is-open::before {
+     content: '';
+}
+
+#find-tabs-container.is-open #tab-switcher-bar {
+     padding-left: 25px; /* enough space for the magnifier; match your icon offset */
+     /*this appears only in text entry mode 'type to search' */
+
+     top: 55%;
+}
+
+/* Make containers positioning contexts */
+#find-tabs-container,
+#find-tabs-closed {
+     position: relative;
+     display: inline-block;
+}
+
+/* Draw the label ("Tabs (4)" / "History (500)") inside the pill */
+#find-tabs-container::before,
+#find-tabs-closed::before {
+     content: attr(data-label); /* <-- pulled from dataset.label */
+     position: absolute;
+     left: 25px; /* after the mag glass icon */
+     top: 50%;
+     transform: translateY(-50%);
+
+     font-size: var(--fs-sm);
+
+     color: color-mix(in srgb, var(--color-text, #111) 100%, transparent);
+     pointer-events: none; /* clicks go through to the input */
+     white-space: nowrap;
+     /*  background: yellow; */
+}
+
+/* Inputs: give room for the label, then user text */
+#tab-switcher-bar,
+#tab-history-bar {
+     width: 160px; /* slightly wider for these two */
+     padding-left: 20px; /* enough space for "Tabs (999)" */
+     -webkit-text-fill-color: var(--color-text); /* big one for greyed-out rendering */
+}
+
+/* Small globe in the top-level "Navmark" breadcrumb */
+.breadcrumb-orb {
+     width: 1.1em;
+     height: 1.1em;
+     margin-right: 0.4em;
+     flex: none;
+     pointer-events: none;
+}
+
+/* On focus: loud, clear “you can type” affordance */
+.find-search-input:focus {
+     outline: none;
+     box-shadow: 0 0 0 3px rgba(0, 0, 0, 0.14);
+}
+
+/* When dropdown is open, fade placeholder even more */
+.find-search-input.dropdown-open::placeholder {
+     opacity: 1;
+}
+input.pill-input {
+     border: 1px solid rgba(0, 0, 0, 0.18); /* softer than #535353 */
+}
+
+.find-search-input {
+     cursor: text;
+     font-weight: 400; /* typed text: regular, not bold */
+}
+
+.find-search-input::placeholder {
+     opacity: 0.45;
+     font-weight: 400; /* rest + "Type to search…" placeholders: regular */
+}
+
+/* ── ALL SEARCH INPUTS (ID overrides) ───────────────────────────────
+ *
+ * style.css groups all four search inputs under ID-based ::placeholder
+ * rules (specificity 1-0-1) that set font-weight: bold — those beat our
+ * class rules above. Match with IDs here so source-order wins.
+ * Typed-text weight on tabs/recent also needs an ID rule (line 5813).
+ * The "Tabs (4)" / "History (500)" overlay label (::before on the
+ * container) is a separate element — not input text — left as-is.
+ */
+
+#tab-switcher-bar,
+#tab-history-bar {
+     font-weight: 400;
+}
+
+/* Tabs/Recent prefill label ("Tabs (4)" / "History (500)") — rendered as
+   ::before on the container, not the input, so needs its own override. */
+#find-tabs-container::before,
+#find-tabs-closed::before {
+     font-weight: 400;
+}
+
+#bookmark-search-input::placeholder,
+#find-folders::placeholder,
+#tab-switcher-bar::placeholder,
+#tab-history-bar::placeholder {
+     font-weight: 400;
+}
+
+/* ── WEB SEARCH input ────────────────────────────────────────────────
+ *
+ * #web-search-input has no class — entirely ID-based in style.css.
+ */
+
+#web-search-input {
+     flex: 1 1 auto;
+     border: 0;
+     outline: 0;
+     background: transparent;
+     height: 30px;
+     padding: 0 12px;
+     font-weight: 400;
+}
+
+#web-search-input::placeholder {
+     font-weight: 400;
+}
+
+/* Dark theme: invert to white-based so border is visible on dark bg */
+:root[data-theme='dark'] input.pill-input {
+     border-color: rgba(255, 255, 255, 0.18);
+}
+
+/* ══ BREADCRUMB CONTAINER ════════════════════════════════════════════
+ *
+ * style.css uses border: 1px solid var(--color-border) = #535353.
+ * The container background + faint box-shadow already separate it from
+ * the page; the heavy border competes with the path text.
+ * Near-invisible rgba reads as a frame without demanding attention.
+ */
+
+.breadcrumb {
+     border-color: rgba(0, 0, 0, 0.1);
+}
+
+:root[data-theme='dark'] .breadcrumb {
+     border-color: rgba(255, 255, 255, 0.1);
+}
+
+/* ══ BREADCRUMB UP / FOLDER BUTTON ══════════════════════════════════
+ *
+ * The up-navigation button now uses the same folder PNG as folder cards.
+ * Strip the circular button style from style.css (border, border-radius,
+ * box-shadow, background) — leave it as a plain icon that reads as a
+ * navigable folder, not a separate control.
+ * Dimmed state (opacity 0.35) is applied inline by renderBreadcrumb()
+ * when already at root; full opacity when navigation is possible.
+ */
+
+.breadcrumb-up {
+     display: flex;
+     align-items: center;
+     justify-content: center;
+     font-size: 1.3rem;
+     cursor: pointer;
+     width: 28px;
+     height: 28px;
+     border: none;
+     border-radius: 0;
+     box-shadow: none;
+     background: none;
+     margin-right: 0.8rem;
+     flex-shrink: 0;
+     transition: opacity 0.15s ease;
+}
+
+.breadcrumb-up:hover {
+     background: none;
+     border: none;
+     margin-right: 0.8rem; /* prevent style.css hover rule from jumping to 20px */
+}
+
+/* ══ COMPACT BREADCRUMB BAR (roadmap 9) ═════════════════════════════
+ *
+ * Tightens the top of the page:
+ *  - gap from search pills to the bar = gap from window top to the pills
+ *    (the stray <br> after #top-bar was removed; margin-top replaces it)
+ *  - smaller text (16px, still larger than the 14px pill text)
+ *  - less padding, so the bar is shorter (about 38px vs 51px) but still
+ *    taller than the 30px pills
+ *  - smaller gap below the bar to the sibling dots (the dots' own top
+ *    margin is set inline in index.js renderSiblingNav)
+ * Folder names stay about 30px tall, a comfortable drop target.
+ * ID selector so it beats #breadcrumb in style.css.
+ */
+
+#breadcrumb {
+     display: flex;
+     align-items: center;
+     justify-content: flex-start;
+     width: 100%;
+     max-width: 900px;
+     background: var(--color-bg-alt);
+
+     border-radius: 12px;
+     box-shadow: 0 2px 12px #1976d211;
+     font-weight: 600;
+     color: #898989;
+     letter-spacing: 0.01em;
+     border: 1px solid var(--color-border);
+     position: relative;
+     z-index: 10;
+     margin: 8px auto 8px auto;
+     min-height: 0;
+     padding: 3px 18px;
+     font-size: 1rem;
+}
+
+#breadcrumb .breadcrumb-link {
+     padding: 0.2em 0.65em;
+}
+
+/* Current folder keeps its 2px border on hover and drag-over.
+ * style.css gives .breadcrumb-current a 2px border, but the later
+ * .breadcrumb-link:hover / .drag-over rules reset it to 1px, which made
+ * the bar 2px shorter and the whole grid jump on rollover. Only the
+ * color and background change now (hover color comes from style.css). */
+#breadcrumb .breadcrumb-current,
+#breadcrumb .breadcrumb-current:hover,
+#breadcrumb .breadcrumb-current.drag-over {
+     border-width: 2px;
+}
+
+#breadcrumb .breadcrumb-arrow {
+     font-size: 1.25rem;
+}
+
+#breadcrumb .breadcrumb-up,
+#breadcrumb .breadcrumb-up:hover {
+     width: 24px;
+     height: 24px;
+     margin-right: 0.6rem;
+}
+
+/* ══ SEARCH PILL WIDTH ═══════════════════════════════════════════════
+ *
+ * The four dropdown pills (Bookmarks, Folders, Tabs, Recent) show a
+ * "Search bookmarks" style prompt while open. At the old 160px the
+ * longest one ("Search bookmarks") was clipped by a few pixels, so the
+ * pills are 6px wider. Font size is unchanged. Total cost 24px; the top
+ * bar still fits on one line at 1366px.
+ */
+#pro-tools .ctl #bookmark-search-input,
+#pro-tools .ctl #find-folders,
+#pro-tools .ctl #tab-switcher-bar,
+#pro-tools .ctl #tab-history-bar {
+     width: 166px;
+     max-width: 166px;
+}
+
+/* ── WEB SEARCH engine button + menu (PR 48) ─────────────────────────
+ * The button shows only the chosen engine's logo and a ▾ (no name);
+ * the tooltip says "Searching with X". Logo + caret are one click target.
+ */
+#engine-button {
+     box-sizing: border-box;
+     border-radius: 8px;
+     color: var(--color-text, #111);
+     font-size: var(--fs-xs);
+     border: 0;
+     outline: 0;
+     background: transparent;
+     height: 30px;
+     position: relative;
+     width: auto;
+     min-width: 0;
+     display: inline-flex;
+     align-items: center;
+     gap: 2px;
+     padding: 0 3px 0 7px;
+}
+
+/* Room at the right end of the box for the clear ×, so the logo and ▾ never
+ * sit under it (and don't jump when typing makes the × appear). */
+#web-search-container .search-combo-inner {
+     padding-right: 23px;
+}
+#web-search-clear {
+     padding-bottom: 0; /* was 5px, which sat the × higher than the other pills' × */
+     right: 1px; /* centers the × between the engine button and the box edge */
+}
+#engine-button .engine-icon {
+     width: 16px;
+     height: 16px;
+     display: block;
+     flex: 0 0 auto;
+}
+#engine-button .engine-caret {
+     font-size: 17px;
+     line-height: 1;
+     opacity: 0.75;
+}
+#engine-button:hover .engine-caret {
+     opacity: 1;
+}
+
+/* Menu rows: logo + full name; the current engine is tinted with a check. */
+#engine-menu {
+     min-width: 190px;
+}
+#engine-menu .engine-item {
+     justify-content: flex-start;
+     gap: 10px;
+}
+#engine-menu .engine-item .engine-icon {
+     width: 16px;
+     height: 16px;
+     flex: 0 0 auto;
+}
+#engine-menu .engine-item.selected {
+     background: var(--color-hover, rgba(0, 0, 0, 0.08));
+}
+#engine-menu .engine-item.selected::after {
+     content: '✓';
+     margin-left: auto;
+     padding-left: 12px;
+}
+
+/* Same 8px between every top-bar control: the slots (clock | pills | Settings)
+ * were 12px apart, so Settings sat farther from the search box than the pills
+ * sit from each other. */
+#top-bar {
+     position: relative;
+     display: flex;
+     flex-wrap: wrap;
+     justify-content: center;
+     align-items: center;
+     gap: 8px 12px;
+     padding: 2px;
+     column-gap: 8px;
+}

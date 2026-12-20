@@ -1,9 +1,17 @@
-// messageRouter.js
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2025-2027 Miles Hochstein
+// Navmark by Applied Information Design · https://appliedinformationdesign.com
 
+// messageRouter.js — one listener for the messages Navmark's pages and the
+// background script send each other (chrome.runtime.sendMessage). Each page
+// passes in handlers for the message types it cares about; unknown types go to
+// onOther. Used by index.js and options.js.
+
+// Installs the listener and calls the matching handler for each message type:
+// bookmark changes, settings and grid columns, theme, and background color.
 export function setupMessageRouter({
   onBookmarkChange,
   onSettingsChange,
-  onProStatusChange,
   onThemeChange,
   onBgColorUpdate,
   onBgColorReset,
@@ -22,21 +30,12 @@ export function setupMessageRouter({
         onSettingsChange?.(msg.data);
         break;
 
-      case 'proStatusChanged':
-        onProStatusChange?.(msg.isProUser);
-        break;
-
       case 'gridColumnsChanged':
         onSettingsChange?.({ gridColumns: msg.value });
         break;
 
       case 'themeChanged':
         onThemeChange?.(msg.theme);
-        break;
-
-      case 'licenseActivated':
-      case 'licenseDeactivated':
-        onProStatusChange?.(msg.isProUser);
         break;
 
       case 'updateBgColor':

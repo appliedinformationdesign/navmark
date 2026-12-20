@@ -1,6 +1,10 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2025-2027 Miles Hochstein
+// Navmark by Applied Information Design · https://appliedinformationdesign.com
+
 // aipublic.js
-// Discover pop-up: turns the bookmarks of one folder into a prompt and
-// opens an AI chat service (Perplexity, ChatGPT) with it in the link.
+// Discover pop-up: turns the bookmarks of one folder into a prompt and opens an AI
+// chat service (ChatGPT, Perplexity or Claude; list in aiEngines.js) with it in the link.
 // Navmark sends nothing itself; the browser opens the service's page.
 import { AI_ENGINES, getEngine } from './aiEngines.js';
 
@@ -125,9 +129,11 @@ function fmt(n) {
 async function populateFolderSelect(selectEl, preselectId) {
      const [root] = await chrome.bookmarks.getTree();
      selectEl.innerHTML = '';
+     // A to Z compare of folder titles, ignoring case.
      const byTitle = (a, b) =>
           (a.title || '').trim().toLowerCase().localeCompare((b.title || '').trim().toLowerCase());
 
+     // Adds this folder as an option (indented by depth), then its subfolders A to Z.
      const walk = (node, depth) => {
           if (!node.children || node.url !== undefined) return;
           const opt = document.createElement('option');
@@ -239,6 +245,7 @@ export async function openPublicAIModal({ currentFolderId, folderTitle, mountId 
      document.documentElement.classList.add('dropdown-lock');
      document.body.classList.add('dropdown-lock');
 
+     // Shorthand: find an element inside the pop-up.
      const $ = (sel) => panel.querySelector(sel);
      const folderSel = $('#ai-folder');
      const textEl = $('#ai-final');

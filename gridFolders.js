@@ -1,3 +1,7 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2025-2027 Miles Hochstein
+// Navmark by Applied Information Design · https://appliedinformationdesign.com
+
 // gridFolders.js
 // Folders in the bookmark grid (roadmap features 3 and 4).
 //
@@ -45,10 +49,12 @@ export function initGridFolders(d) {
      });
 }
 
+// Turns a saved value into a valid placement ('below' if unknown).
 function normalize(v) {
      return PLACEMENTS.includes(v) ? v : 'below';
 }
 
+// The current placement setting. (Not used by other files at the moment.)
 export function getFolderPlacement() {
      return placement;
 }
@@ -74,6 +80,7 @@ export function foldersBelow() {
      return placement === 'below' || placement === 'both';
 }
 
+// The bookmark grid element.
 const grid = () => document.getElementById('bookmark-grid');
 
 /**
@@ -331,6 +338,7 @@ export function showGapLine(gap) {
      gapLine.style.height = `${gap.bottom - gap.top}px`;
 }
 
+// True if list b holds the same ids as list a, in the same order.
 function sameList(a, b) {
      return Array.isArray(b) && a.length === b.length && a.every((v, i) => v === String(b[i]));
 }

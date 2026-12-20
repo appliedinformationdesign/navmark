@@ -1,3 +1,7 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2025-2027 Miles Hochstein
+// Navmark by Applied Information Design · https://appliedinformationdesign.com
+
 // clickHistory.js
 // "My Bookmark Use" (code name click history): a pop-up (same frame as Discover) listing every bookmark
 // with its Navmark open counts. Sort by any number column from its header
@@ -20,6 +24,12 @@ import {
      PER_MONTH_MIN_DAYS,
 } from './utils/usageStats.js';
 
+// Shows a notice in the Navmark dialog when it is on the page (new tab), else the browser's alert (full Settings page).
+function showNotice(text) {
+     if (typeof window.navmarkAlert === 'function') return window.navmarkAlert({ title: 'Navmark', messageText: String(text) });
+     window.alert(text);
+}
+
 const PANEL_ID = 'click-history-dropdown';
 
 // Sortable columns. Pick a column by clicking its name; pick the direction with
@@ -40,7 +50,7 @@ const COLUMNS = [
      {
           key: 'busyWeek',
           label: 'Last busy week',
-          tip: 'The most recent week (Monday to Sunday) in which you opened this bookmark 2 or more times. Single "just checking" opens don\'t count.',
+          tip: 'The most recent week (Sunday to Saturday) in which you opened this bookmark 3 or more times. One or two "just checking" opens don\'t count.',
      },
 ];
 // Periods for the Opened column (days).
@@ -79,6 +89,7 @@ function hostOf(url) {
 async function loadAllBookmarks() {
      const [root] = await chrome.bookmarks.getTree();
      const out = [];
+     // Adds this folder's bookmarks, then goes into its subfolders with a longer path.
      const walk = (node, path) => {
           for (const c of node.children || []) {
                if (c.url) out.push({ id: c.id, title: c.title, url: c.url, dateAdded: c.dateAdded, path });
@@ -433,7 +444,7 @@ export async function openClickHistory() {
           selected.clear();
           failed.forEach((id) => selected.add(id));
           render();
-          if (failed.length) alert(`${failed.length} bookmark(s) could not be deleted and are still selected.`);
+          if (failed.length) showNotice(`${failed.length} bookmark(s) could not be deleted and are still selected.`);
      });
 
      panel.querySelector('.ch-close').addEventListener('click', closeClickHistory);
@@ -445,6 +456,7 @@ export async function openClickHistory() {
           if (e.target.closest?.('#nm-confirm-modal')) return;
           closeClickHistory();
      };
+     // Esc closes the pop-up, unless the delete confirmation is showing on top of it.
      onKeyDown = (e) => {
           if (e.key !== 'Escape') return;
           const confirmOpen = document.getElementById('nm-confirm-modal')?.style.display === 'flex';

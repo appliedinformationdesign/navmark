@@ -1,3 +1,7 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later
+   Copyright (C) 2025-2027 Miles Hochstein
+   Navmark by Applied Information Design · https://appliedinformationdesign.com */
+
 /* Settings panel: slides in over the right side of the Navmark page.
    It overlays the grid (no backdrop, nothing underneath moves), so the
    page stays visible as a live preview. See settingsPanel.js. */

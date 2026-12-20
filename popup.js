@@ -1,11 +1,17 @@
-// Support user control of new tab functionality in Navmark
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2025-2027 Miles Hochstein
+// Navmark by Applied Information Design · https://appliedinformationdesign.com
 
+// popup.js — the small window that opens from Navmark's toolbar button (popup.html).
+// It has a switch for "Use Navmark on new tabs" (saved in storage.sync under the
+// old key 'useTabmarkOnNewTab') and an "Open Navmark" button. index.js reads the
+// same key at startup to decide whether to show Navmark in a new tab.
+
+// Wires the switch and the button once the pop-up has loaded.
 document.addEventListener('DOMContentLoaded', () => {
   const toggle = document.getElementById('toggle-newtab');
 
-  // If your popup.html still uses id="open-tabmark", keep it for now.
-  // Better: rename the HTML id to "open-navmark" and update this line.
-  const openBtn = document.getElementById('open-navmark') || document.getElementById('open-tabmark');
+  const openBtn = document.getElementById('open-tabmark'); // "Open Navmark" button (old id)
 
   if (!toggle || !openBtn) return;
 

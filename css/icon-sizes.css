@@ -1,7 +1,11 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later
+   Copyright (C) 2025-2027 Miles Hochstein
+   Navmark by Applied Information Design · https://appliedinformationdesign.com */
+
 /*
  * icon-sizes.css
  * Bookmark size setting: Large (default, today's look), Medium, Compact.
- * Load AFTER card-overrides.css in index.html.
+ * Load AFTER cards.css in index.html.
  *
  * How it works: every size-dependent value is a CSS variable. index.js puts
  * data-icon-size="medium" or "compact" on <html>; Large uses the :root values.
@@ -33,7 +37,7 @@
   --fav-size: 36px;
   --fav-gap: 6px;
   --title-fs: 11px;
-  --title-lines: 2;
+  --title-lines: 3;           /* 3 lines end ~81px down a 100px card; room to spare */
 }
 
 :root[data-icon-size="compact"] {
@@ -51,10 +55,6 @@
 
 
 /* ── Bookmark cards: all sizes ───────────────────────────────────── */
-
-#bookmark-grid {
-  gap: var(--grid-gap);
-}
 
 .bookmark-card,
 .add-refresh-bookmark {
@@ -192,5 +192,6 @@
    which pushed the cards ~20px right of center). Matches #folder-grid, so the
    folder row's columns line up under the bookmark columns. */
 #bookmark-grid {
+  gap: var(--grid-gap);
   box-sizing: border-box;
 }

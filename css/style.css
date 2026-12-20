@@ -1,3 +1,7 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later
+   Copyright (C) 2025-2027 Miles Hochstein
+   Navmark by Applied Information Design · https://appliedinformationdesign.com */
+
 html {
   height: 100%;
   width: 100%;
@@ -24,8 +28,13 @@ body.dropdown-lock {
 
 /* keep background scrim away from control bars*/
 :root{
-  /* bottom edge of the always-interactive top bars */
-  --topbar-safe-bottom: calc(var(--breadcrumb-top) + -10px);
+  /* Navmark's one red and one green for filled buttons, the same in light
+     and dark themes. Tailwind's red-600 and green-700: white text on them
+     passes WCAG AA, and the hover shade is one step darker. */
+  --nm-red: #dc2626;
+  --nm-red-hover: #b91c1c;
+  --nm-green: #15803d;
+  --nm-green-hover: #166534;
 }
 
 /*flip the chrome star in dark mode howto.html */
@@ -33,19 +42,12 @@ body.dropdown-lock {
     filter: invert(1);
 }
 
-
-html.dropdown-lock .dropdown-scrim{
-  left: 0;
-  top: var(--topbar-safe-bottom);
-  bottom: 0;
-  width: calc(100vw + var(--sbw, 0px));
-}
-
-/* Scrim covers only below the topbar */
+/* Dim layer behind an open dropdown: covers the whole window, top edge
+   included, so bookmarks scrolled up under the top bar are dimmed too. */
 html.dropdown-lock .dropdown-scrim{
   display: block;
   position: fixed;
-    top: var(--topbar-safe-bottom);
+  top: 0;
   left: 0;
   right: auto;
   width: 100vw;          /* <-- covers the “scrollbar strip” too */
@@ -54,6 +56,12 @@ html.dropdown-lock .dropdown-scrim{
   z-index: 9998;
   background: rgba(0,0,0,0.22); /* last value is dim strength */
 }
+
+/* While a dropdown is open, the top bar (search bars, web search, Settings)
+   sits above the dim layer, so it stays bright and clickable. */
+html.dropdown-lock #top-bar {
+  z-index: 9999;
+}
 /* end scrim */
 
 
@@ -61,24 +69,10 @@ body {
   background-color: unset !important; /* let html paint the page background */
 }
 
-body.pro-user {
-  background-color: var(--background-color);
-}
-
-html.is-pro-user #pro-upgrade-advert { display: none; }
-
- 
-
-body.pro-user {
-    background-color: var(--background-color);
-}
-
 
 /* app.css (top) */
 :root{
 
- /* default: no banner - value increases during trial or unlicensed status to keep dropdowns starting in same relative location */
-  --trial-banner-h: 0px;
   /* One place to rule all text sizes */
   --font-base: 16px;          /* baseline */
   --lh-tight: 1.2;
@@ -102,9 +96,6 @@ body.pro-user {
 
   /* Layout tokens */
   --breadcrumb-top: 0px;
-  --breadcrumb-left: 0px;
-  --breadcrumb-bottom: 0px;
-  --breadcrumb-width: 360px;
   --content-max: 2000px;  
 
   /* Brand/feature tokens */
@@ -145,16 +136,13 @@ body.pro-user {
   --focus-ring: color-mix(in srgb, var(--color-primary) 35%, transparent);
   --color-input: #fff; /* input bg */
 
-  --activated-msg: rgb(208, 197, 255);  /* activation notification in options.html*/
 
 }
 
 
 /* THEME VARIABLES   [data-theme='light'] */
 :root[data-theme='light'] {
-  --background-color-alt: #ececf0;  /* selected rows, some fields and buttons: neutral gray */
- 
- --background-color: rgb(184, 178, 247); 
+  --background-color-alt: #ececf0;  /* selected rows, some fields and buttons: neutral gray */ 
   /*v1.4 background default light theme lavendar*/
 
  --background-color: #e3e2e2;
@@ -165,9 +153,9 @@ body.pro-user {
 
   --background-image: none; /* Fallback if no user image is set */
  
-  --color-bg: var(--color-panel) !important;/* dropdown headers, bookmark manager text entry: panel gray */
+  --color-bg: var(--color-panel);/* dropdown headers, bookmark manager text entry: panel gray */
 
-  --icon-selected-color: #ececf0 !important;  /* open menu buttons: neutral gray, not pale yellow */
+  --icon-selected-color: #ececf0;  /* open menu buttons: neutral gray, not pale yellow */
 
   /* Light theme mirrors dark: the page background is the user's; surfaces
      (cards, nav bar, search boxes, How-To page) are white; pop-up panels
@@ -188,7 +176,7 @@ body.pro-user {
  
  --color-search-input-bg: rgb(250, 250, 232); 
 
-  --color-tab-ctl-btn-bg: rgb(0, 148, 57);   /*for the 3 tab close buttons */
+  --color-tab-ctl-btn-bg: var(--nm-green);   /*for the 3 tab close buttons */
  
 
  --color-divider: rgb(74, 74, 74);
@@ -222,16 +210,13 @@ body.pro-user {
   /* “various shades of black” */
 
 
-
-
-
   --background-color-alt: black;/*no obvious effect*/
 
   --background-color: #121212;
 
-  --color-bg: #000 !important; /* bg for bookmark manager text entry */
+  --color-bg: #000; /* bg for bookmark manager text entry */
    
-   --icon-selected-color: blue !important; /*discover button hover*/
+   --icon-selected-color: blue; /*discover button hover*/
    
   --color-bg-alt: #23272a;
   --color-panel: #23272a;    /* Settings panel (unchanged dark look) */
@@ -276,13 +261,6 @@ body.pro-user {
   --color-input: #3a3a3a;
  --tab-row-selected: rgb(0,0,0,0.8);
 
-  --activated-msg: #333; 
-}
-
-
-[data-theme="dark"] #breadcrumb {
-    background: var(--color-folder);
-    color: var(--color-text); 
 }
 
 
@@ -296,467 +274,16 @@ button, input, select, textarea {
 }
 
 
-#top-bar,
-#breadcrumb {
-  width: 100%;
-  max-width: var(--content-max);
-  margin: 0 auto;
- }
-
- 
-/* Each item */
-#top-bar .ctl {
-flex: 0 0 auto; 
-}
-
-/* Stack to 1 column on small screens */
-@media (max-width: 520px) {
-  #top-bar { grid-template-columns: 1fr; }
-}
-
-.ctl-datetime        { order: 1; }
-.ctl-find-bookmarks  { order: 2; }
-.ctl-find-folders    { order: 3; }  
-.ctl-find-tabs       { order: 4; }
-.ctl-web-search      { order: 5;  }
-.ctl-ai-suggest      { order: 6; }
-.ctl-upgrade         { order: 7; }
-.ctl-settings        { order: 8; }
-
-/* Hide pro-only by default */
-.pro-only { display: none; }
-
-/* Grey out pro-only menu items when not a pro user */
-body.is-not-pro .engine-item[data-pro-only] {
-  opacity: 0.45;
-  cursor: default;
-}
-body.is-not-pro .engine-item[data-pro-only]::after {
-  content: ' (Pro)';
-  font-size: 0.8em;
-}
-:root[data-theme="dark"] body.is-not-pro .engine-item[data-pro-only] {
-  opacity: 0.35;
-}
-
-/* Show pro-only when user is pro */
-.is-pro-user .pro-only { display: inline-flex; }
-/* Hide upgrade ad when pro */
-
-.is-pro-user #pro-upgrade-advert { display: none; }
-
-/* Default: hide pro items */
-.pro-only  {display: none;}
-.free-only {display: block;}
-
-/* Pro → show pro-only, hide free-only */
-html.is-pro-user .pro-only { display: inline-flex; } /* or block if you prefer */
-html.is-pro-user .free-only { display: none; }
-
-/* Optional, if you keep a specific banner id */
-#pro-upgrade-advert { 
-  display: block;
-background:yellow; }
-
-
-/* When <html> has .is-pro-user, show pro items */
-.is-pro-user .pro-only { display: inline-flex !important; } /* or block, whatever fits */
-
-/* Free-only things (e.g., upgrade banner) */
-.free-only { 
-  display: block !important; 
-}
-.is-pro-user .free-only { 
-  display: none !important; }
-
-#get-pro-user-license{}
-
-#license-activated-message{
-display: none;
-margin-top: 0.1em;
-font-size:var(--fs-md);
-color: var(--color-text);
-font-weight:500;
-background: var(--activated-msg);  
-padding: 40px; 
-border-radius: 25px;
-}
-
-#license-activated-message.is-visible {
-  display: block;
-}
-
- 
-  #bookmark-url,
-  #bookmark-title {
-    width: 100% !important;
-    box-sizing: border-box;
-    font-size: var(--fs-2xl)!important;
-    background-color: var(--color-bg);
-    background-color: var(--color-input); 
-   }
-
-   /*bookmark manager dropdown */
-    #bookmark-move-combined {
-    width: 100% !important;
-    box-sizing: border-box;
-    font-size: var(--fs-md)!important;
-    background-color: var(--color-bg);
-    background-color: var(--color-input); 
-   }
-
-  /* Button grid inside modal: stack or tighten spacing if needed */
-  #bookmark-modal button {
-    font-size: var(--fs-sm);
-    padding: 6px 10px;
-  }
-
-
-#modal-export-folder{
-  min-height: 30px;
-  margin-top: 10px;
-  margin-bottom: 10px;
-}
-
- 
-
-/* Applies when screen width is 768px or narrower (i.e., tablet portrait mode) */
-@media (max-width: 768px) {
-
-  /* Modal layout: width adapts to screen, but stays readable */
-  #bookmark-modal {
-    width: 90vw;           
-    max-width: 600px;    
-    min-width: 280px;     
-    font-size: var(--fs-sm);
-    padding: 10px;
-  }
-
-
-  /* Make sure text areas and inputs use full width */
-  #bookmark-url,
-  #bookmark-title,
-  #bookmark-move-combined {
-    width: 100% !important;
-    box-sizing: border-box;
-        font-size: var(--fs-md) !important;
-  }
-
-  /* Button grid inside modal: stack or tighten spacing if needed */
-  #bookmark-modal button {
-    font-size: var(--fs-sm);
-    padding: 6px 10px;
-  }
-}
-
-
 /* Grid */
-/* Base grid */
-.grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); /* nice auto layout */
-  row-gap: 25px;
-  column-gap: 10px;
-  padding: 20px;
-  width: 100%;
-  justify-content: center;
-  overflow-x: hidden; /* avoid ugly horizontal slider by default */
-  background: var(--color-bg);
-}
-
-/* Fixed-columns mode, still with min width so they can shrink */
-.grid.fixed-columns {
-  grid-template-columns: repeat(var(--grid-columns), minmax(120px, 1fr));
-}
 
 
-/* normal wide width */
-
-@media (min-width: 769px) {
-  #bookmark-grid {
-    background-color: transparent;
-    display: grid;
-    justify-content: center;
-    align-content: start;
-    gap: 5px;
-    padding-top: 0;
-    padding-bottom: 20px;
-    width: 100%;
-    margin: 0 auto;
-    pointer-events: auto;
-    min-height: 200px;
-  }
-
-  .grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, 120px);
-    row-gap: 25px;
-    column-gap: 10px;
-    padding: 20px;
-    width: 100%;
-    justify-content: center;
-    overflow-x: hidden;
-    background: var(--color-bg);
-  }
-}   /* save this line! */
-
-
-/* Folder card */
-.folder-card {
-  position: relative;
-  width: 120px; /* Increased from 100px */
-  height: 120px; /* Increased from 100px */
-  display: flex;
-  border-width: 3px;
-  flex-direction: column;
-  justify-content: center;
-  align-items: center;
-  background: var(--color-folder);
-
-  border-radius: 15px;
-  border-width: 3px;
-  border-color: var(--color-folder-border) !important;
-  border: 1px solid #ccc;
-  box-shadow: 0 2px 8px var(--color-shadow);
-  cursor: pointer;
-  transition: transform 0.2s ease, background-color 0.2s ease;
-}
-
-.folder-card.no-editable:hover {
-    background-color: transparent; /* or some other subtle cue */
-}
-
-.folder-card-header {
-    position: absolute;
-    top: 8px;
-    padding-bottom: 5px;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    width: 100%;
-}
-
-
-.folder-card:hover {
-  transform: scale(1.05);
-  background-color: var(--color-folder-hover);
-}
-
-.folder-card.drag-over {
-  /*background-color: #edffd0;*/
-  background-color: var(--color-folder-hover);
-  border-color: var(--color-border-strong);
-}
-
-
-.folder-title-wrapper {
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  gap: 6px;
-  width: 100%;
-}
-
-.folder-title {
-  font-size: var(--fs-sm);
-  font-weight: bold;
-  margin-top: 20px;
-  margin-bottom: 4px;
-  cursor: pointer;
-  position: relative;
-  background: none;
-  border: none;
-  outline: none;
-  padding: 0;
-  background-color: transparent;
-  text-align: center;
-  width: 100%;
-  display: inline-block;
-  transition: background 0.15s;
-  color: var(--color-text);
-}
-
-.folder-title .edit-pencil, .bookmark-edit-icon {
-  display: inline-block;
-  margin-left: 4px;
-  font-size: var(--fs-sm);
-  color: var(--color-text-light);
-  vertical-align: middle;
-  transition: color 0.2s;
-  cursor: pointer;
-}
-
-.folder-title:hover .edit-pencil,
-.folder-title:focus .edit-pencil {
-  color: var(--color-primary);
-}
-
-.folder-title-edit {
-  font-size: var(--fs-sm);
-  font-weight: bold;
-  text-align: center;
-  border: 1.5px solid #90caf9;
-  border-radius: 4px;
-  padding: 2px 4px;
-  width: 90%;
-  box-sizing: border-box;
-  outline: none;
-  background: var(--color-card);
-  color: var(--color-text);
-}
-.folder-title-edit:focus {
-  border-color: var(--color-primary);
-  background: var(--color-bg-alt);
-}
-
-.folder-meta {
-  font-size: var(--fs-xxs);
-  color: var(--color-text-light);
-  text-align: center;
-}
-
-
-.folder-counts {
-  font-size: var(--fs-xxs);
-  text-align: center;
-  color: var(--color-text-light);
-}
-
-
-.bookmark-card {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: flex-start;
-  
-  background-color: var(--color-folder); 
-  
-  border-radius: 8px;
-  box-shadow: 0 1px 4px var(--color-shadow);
-  padding: 6px 6px 8px 6px;
-  margin: 6px; /* Restore margin for vertical gap */
-  width: 100px;
-  height: 120px;
-  min-width: 0;
-  min-height: 0;
-  max-width: 100%;
-  max-height: 100%;
-  box-sizing: border-box;
-  cursor: pointer;
-  transition: box-shadow 0.1s, background-color 0.2s;
-  position: relative;
-  border: 1px solid var(--color-border);
-}
-
-.bookmark-card-add{
-display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: flex-start;
-  background-color: var(--color-card);  
-  border-radius: 8px;
-  box-shadow: 0 1px 4px var(--color-shadow);
-  padding: 40px 6px 8px 6px;
-  margin: 6px; /* Restore margin for vertical gap */
-  width: 100px;
-  height: 120px;
-  min-width: 0;
-  min-height: 0;
-  max-width: 100%;
-  max-height: 100%;
-  box-sizing: border-box;
-  cursor: pointer;
-  /*transition: box-shadow 0.2s, background-color 0.2s;*/
-  position: relative;
-  border: 1px solid var(--color-border);
-  font-size: 0.8rem;
-  text-align: center;
-  color: var(--color-text);
-
-}
-
-.bookmark-card-add {
-  border: 1px dashed var(--color-border-strong);
-  /*transition: background-color 0.2s, border-color 0.2s;*/
-}
-
-.bookmark-card-add:hover {
-  background-color: var(--color-folder-hover);
-  border-color: var(--color-accent);
-}
-
-.bookmark-card:hover {
-  background: var(--color-card-alt);
-  box-shadow: 0 2px 8px var(--color-primary);
-  border-color: var(--color-primary);
-
-  border-color: var(--color-card-border);
-
-  border-width:1px;
-}
-
-.bookmark-card.drag-over {
-  outline: 3px solid var(--color-primary);
-  background: var(--color-bg-alt);
-  box-shadow: 0 0 12px 2px var(--color-primary);
-  z-index: 2;
-  /*transition: background 0.15s, outline 0.15s, box-shadow 0.15s;*/
-}
-
-.bookmark-card.drag-origin {
-  opacity: 0.85;          /* subtle, not gone */
-  outline: 1px dashed rgba(0,0,0,0.25);
-  outline-offset: 2px;
-}
-
-.bookmark-card.just-moved {
-  outline: 3px solid #ffe082;
-  background: #fffde7 !important; /* light yellow */
-  box-shadow: 0 0 12px 2px #ffe082;
-  z-index: 3;
- /*transition: background 0.7s, outline 0.7s, box-shadow 0.7s;*/
-}
-
-.bookmark-card.fading-away {
-  opacity: 0;
-  transform: translateY(4px) scale(1);
-/*  transition: opacity 1s ease, transform 3s ease;  <- 3 seconds as requested */
-  pointer-events: none; /* IMPORTANT: don't block clicks while fading */
-}
-
-.bookmark-card.just-displaced {
-  outline: 3px solid var(--color-primary);
-  background: var(--color-bg-alt) !important;  
-  box-shadow: 0 0 12px 2px var(--color-primary);
-  z-index: 2;
- /* transition: background 0.7s, outline 0.7s, box-shadow 0.7s; */
-}
+/* normal wide width */   /* save this line! */
  
-
-/* A lightweight ghost that fades where the card used to be */
-.fade-away-ghost {
-  position: fixed;
-  pointer-events: none;
-  z-index: 10000;
-  opacity: 1;
-  transform: none;
-  /*transition: opacity 1000ms ease, transform 1000ms ease;*/
-}
-.fade-away-ghost.fading {
-  opacity: 0;
-  transform: translateY(4px) scale(1);
-}
 
 
 @keyframes fadeInMove {
   from { opacity: 0; transform: translateY(4px) scale(1); }
   to   { opacity: 1; transform: none; }
-}
-
-
-/* Snap-in appearance: temporarily kill transitions */
-.bookmark-card.instant {
-  transition: none !important;
 }
 
 /* 3s double ring that fades to transparent (reads on any bg) */
@@ -766,11 +293,6 @@ display: flex;
 }
 
   
-.bookmark-card.dragging-hide {
-  visibility: hidden !important;   /* OR: opacity: 0; either is fine */
-   pointer-events: none !important;
-}
-
 
 /* The temporary ghost element we pass to setDragImage */
 .drag-ghost {
@@ -783,364 +305,13 @@ display: flex;
   z-index: 999999;
 }
 
-
-/* B) 3s dual-tone highlight that works on both light & dark themes.
-   Two concentric rings (black + white) so it pops anywhere. */
-.bookmark-card.just-dropped, .folder-card-just-dropped {
-  position: relative;
-  z-index: 3;
-  box-shadow: 0 0 0 2px #000, 0 0 0 3px #fff; /* show ring immediately */
-  /*animation: popIn 160ms ease-out, dropBorderFade 3s ease-out forwards;*/
-  transition: none !important; /* override base card transitions */
-}
-
 @keyframes popIn { 
   from 
   { transform:scale(.98); opacity:.85 } 
   to
   { transform:scale(1); opacity:1 } }
-  
-
-.bookmark-favicon {
-  width: 48px;
-  height: 48px;
-  margin-bottom: 6px;
-  border-radius: 6px;
-  background: #f5f5f5;
-  box-shadow: 0 1px 2px #0001;
-}
 
 /*style.css*/
-/* --- Favicon/Checkmark Row and Title Below --- */
-.bookmark-favicon-title {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  width: 100%;
-  padding-left: 0;
-}
-
-
-.bookmark-favicon-row {
-  display: flex;
-  flex-direction: row;
-  align-items: center;
-  gap: 8px;
-  width: 100%;
-  justify-content: center;
-  margin-bottom: 5px;
-  
-}
-
-.favicon-only,
-.two-bookmark-controls {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-}
-
-.bookmark-title {
-  text-align: center;
-  /* Prevent flex from stretching this past 3 lines */
-  flex: 0 0 auto;
-
-  /* Typography */
-  font-size: var(--fs-xxs);  // optional if you want smaller text */
-  line-height: 1.1;            /* tighter leading so 3 lines fit */
-
-  color: var(--color-text) !important;
-  word-break: break-word;
-  padding: 0;
-  margin: 0;
-
-  /* 3-line clamp */
-  display: -webkit-box;         /* Chrome/Edge/Safari */
-  -webkit-line-clamp: 3;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-  text-overflow: ellipsis;
-
-  /* Newer spec / Firefox support */
-  line-clamp: 3;
-  box-orient: vertical;
-  white-space: normal;          /* allow wrapping */
-
-  
-}
- 
-#breadcrumb {
-  max-width: var(--content-max);
-  margin: 0 auto; /* centers the block */
-  margin: 0 auto 18px auto;
-  display: flex;
-  align-items: center;
-  justify-content: flex-start;
-  margin: 0 auto 18px auto;
-  width: 100%;
-  max-width: 900px;
-  min-height: 2.5rem;
-  background: var(--color-bg-alt);
-
-  
-  border-radius: 12px;
-  box-shadow: 0 2px 12px #1976d211;
-  padding: 0.3rem 1.5rem;
-  font-size: 1.2rem;
-  font-weight: 600;
-  color: #898989;
-  letter-spacing: 0.01em;
-  border: 1px solid var(--color-border);
-  position: relative;
-  z-index: 10;
-  
-}
-
-#top-controls {
-  width: 100%;
-  max-width: 900px;
-  margin: 10px auto 12px;   /* space above breadcrumbs */
-  display: grid;
-  grid-auto-flow: row;
-  grid-template-columns: repeat(4, max-content);
-  justify-content: center;  /* centers the group */
-  gap: 8px 12px;            /* ← this now works uniformly */
-}
-
-/* Unified chip look for ANY child in the row */
-#top-controls > * {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  height: 30px;
-  padding: 0 12px;
-  border: 1.5px solid var(--color-border);
-  border-radius: 8px;
-  background: var(--color-card);
-  color: var(--color-text);
-  text-decoration: none;
-  box-shadow: 0 1px 4px var(--color-shadow);
-  cursor: pointer;
-  white-space: nowrap;
-}
-
-#top-controls > *:hover {
-  border-color: #90caf9;
-  box-shadow: 0 0 0 3px rgba(33,150,243,.12);
-}
-
-/* Individual items; set order for vertical stacking order on narrow screens */
-#top-controls .ctl-datetime        { order: 1; }
-#top-controls .ctl-find-bookmarks  { order: 2; }
-#top-controls .ctl-find-tabs       { order: 3; }
-#top-controls .ctl-ai-suggest      { order: 4; }
-#top-controls .ctl-web-search      { order: 5; }
-#top-controls .ctl-about           { order: 6; }
-#top-controls .ctl-settings        { order: 7; }
-
-/* Medium screens: 2 columns */
-@media (max-width: 920px) {
-  #top-controls {
-    grid-template-columns: repeat(2, minmax(220px, 1fr));
-    justify-content: center;
-     gap: 8px 12px;
-  }
-}
-
-/* Small screens: single column */
-@media (max-width: 520px) {
-  #top-controls {
-    grid-template-columns: 1fr;
-  }
-}
-
-<div id="top-controls">
-  <div class="ctl-datetime">🕒 Date/Time</div>
-  <button class="ctl-find-bookmarks">Find Bookmarks</button>
-  <button class="ctl-find-tabs">Find Tabs</button>
-  <button class="ctl-ai-suggest">AI Suggestions</button>
-  <button class="ctl-about">About & Controls</button>
-  <button class="ctl-settings">Settings</button>
-</div>
-
-.breadcrumb {
-  display: flex;
-  align-items: center;
-  justify-content: flex-start;
-  margin: 0 auto 18px auto;
-  width: 100%;
-  max-width: 900px;
-  min-height: 2.5rem;
-  background: var(--color-bg-alt);
-  border-radius: 12px;
-  box-shadow: 0 2px 12px #1976d211;
-  padding: 0.5rem 1.5rem;
-  font-size: 1.2rem;
-  font-weight: 600;
-  color: #898989;
-  letter-spacing: 0.01em;
-  border: 1px solid var(--color-border);
-  position: relative;
-  z-index: 10;
-}
- 
-.breadcrumb-up {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 2.2rem;
-  height: 2.2rem;
-  border-radius: 50%;
-  border-radius 
- 
-  margin-right: 1.1rem;
-  font-size: 1.3rem;
-  box-shadow: 0 2px 8px #1976d233;
-  cursor: pointer;
-  transition: background 0.18s, color 0.18s;
-  border: 1px solid var(--color-border-strong);
-  background: var(--color-bg-alt);
-  margin-right: 20px;
-
-  border-radius: 50%;
-  margin-right: 20px;
-
-}
-
-.breadcrumb-up:hover {
-  background: var(--color-bg);
-  
-  border: 1px solid var(--color-border-strong);
-  margin-right: 20px;
-}
-
-.breadcrumb-up-icon {
-  width: 2.2rem;
-  height: 2.2rem;
-  stroke: var(--color-icon); /* Set in light/dark theme root */
-  fill: none;
-  cursor: pointer;
-  border-radius: 50%;
-  box-shadow: 0 2px 8px #1976d233;
-  transition: stroke 0.2s, background-color 0.2s;
-}
-
-.breadcrumb-up-icon:hover {
-  stroke: var(--color-border-strong);
-  background-color: var(--color-folder-hover);
-}
-
-.breadcrumb-up svg {
-  width: 1.2rem;
-  height: 1.2rem;
-  display: block;
-  color: black;
-}
-
-
-.breadcrumb-up .material-icons {
-    font-size: var(--fs-xl); 
-    transition: color 0.2s;
-    
-}
-
-.breadcrumb-up:hover .material-icons {
-    color: #555;
-}
-
-.breadcrumb-link {
-    color: var(--color-text);
-    background: var(--color-folder); 
-    border-radius: 6px;
-    padding: 0.15em .7em;
-    cursor: pointer;
-    transition: background 0.18s, color 0.18s, box-shadow 0.18s, transform 0.18s;
-    text-decoration: none;
-    border: 1px solid transparent;
-    font-weight: 500;
-    user-select: none;
-    display: inline-flex;
-    align-items: center;
-}
-
-
-.breadcrumb-current {
-    color: var(--color-text);
-    background: var(color-bg); 
-    border-radius: 6px;
-    padding: 0.15em 0.7em;
-    cursor: pointer;
-    transition: background 0.18s, color 0.18s, box-shadow 0.18s, transform 0.18s;
-    text-decoration: none;
-    border: 2px solid;
-    border-color: var(color-bg);
-    font-weight: 500;
-    user-select: none;
-    display: inline-flex;
-    align-items: center;
-}
-
-.breadcrumb-current:hover {
-    color: var(--color-text);
-    background: var(color-bg); 
-    border-radius: 6px;
-    padding: 0.15em 0.7em;
-    cursor: pointer;
-    transition: background 0.18s, color 0.18s, box-shadow 0.18s, transform 0.18s;
-    text-decoration: none;
-    
-    border: 2px solid;
-    border-color: var(color-bg);
-
-    font-weight: 500;
-    user-select: none;
-    display: inline-flex;
-    align-items: center;
-}
-
-
- 
-
-
-.breadcrumb-link:hover {
-   background: var(--color-folder-hover);
-  border: 1px solid #f7ff02;
-  border: 1px solid var(--color-border-strong);
-  box-shadow: 0 2px 8px #1976d233;
-}
-
-.breadcrumb-link.drag-over {
-   background: var(--color-folder-hover);;
-  border: 1px solid #f7ff02;
-  border: 1px solid var(--color-border-strong);
-  box-shadow: 0 2px 8px #1976d233;
-}
-
-
-.breadcrumb-link.current {
-    background: --color-bg-alt;
-    color: #fff;
-    text-decoration: underline;
-    border: 2px solid var(--color-primary);
-    box-shadow: 0 2px 12px var(--color-primary);
-    font-weight: 700;
-}
-
-.breadcrumb-arrow { 
-  font-size: 1.5rem;
-  margin: 0 0.2em;
-  user-select: none;
-  font: var(--color-bg);
-}
-
-/* Separator Arrows */
-.breadcrumb-separator {
-    color: #888;
-    font-size: 1.2rem;
-    user-select: none;
-    display: inline-flex;
-    align-items: center;
-}
 
 /* --- FOLDER SECTION DIVIDER --- */
 #folder-section {
@@ -1148,7 +319,6 @@ display: flex;
   position: relative;
   margin-top: 32px;
   color: var(--color-text);
-   max-width: auto;         /* constrains total width */
   margin: 0 auto;            /* center in the page */
   padding-inline: 20px;      /* soft side breathing room */
   box-sizing: border-box;
@@ -1166,33 +336,6 @@ display: flex;
     background: #999; /* Medium neutral grey, good for light and dark backgrounds */
     z-index: 1;
 }
-#folder-section > h2 {
-
-  color: var(--color-text);
-  text-align: center;
-  width: 100%;
-  margin: 0 auto 12px auto;
-  font-size: 1.3em;
-  font-weight: 600;
-  background: #fafafa;
-  z-index: 2;
-  position: relative;
-  padding: 0.2em 0;
-}
-
-/* Simple confirm modal for use on bookmark delete */
-.modal-overlay {
-  position: fixed;
-  top: 0;
-  left: 0;
-  width: 100%;
-  height: 100%;
-  background: rgba(0, 0, 0, 0.5);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  z-index: 9999;
-}
 
 .modal {
   position: fixed;   /* <- this is key */
@@ -1207,21 +350,6 @@ display: flex;
   min-width: 300px;
   resize: none; /* We'll use a custom handle */
   overflow: visible;
-}
-
-.modal .resize-handle {
-  position: absolute;
-  right: 2px;
-  bottom: 2px;
-  width: 18px;
-  height: 18px;
-  cursor: se-resize;
-  background: url('data:image/svg+xml;utf8,<svg width="18" height="18" xmlns="http://www.w3.org/2000/svg"><line x1="3" y1="15" x2="15" y2="3" stroke="%2390caf9" stroke-width="2"/><line x1="7" y1="15" x2="15" y2="7" stroke="%2390caf9" stroke-width="2"/><line x1="11" y1="15" x2="15" y2="11" stroke="%2390caf9" stroke-width="2"/></svg>') no-repeat center center;
-  opacity: 0.7;
-  z-index: 10001;
-}
-.modal .resize-handle:hover {
-  opacity: 1;
 }
 
 .modal button {
@@ -1257,272 +385,14 @@ display: flex;
   max-width: fit-content;
 }
 
-#folder-grid {
-  grid-template-columns: repeat(auto-fit, minmax(150px, max-content)); /* 👈 Don't stretch */
-
-  background-color: transparent; /* use the user color pick */
-  display: grid;
-  justify-content: center;   /* Center the entire grid horizontally */
-  align-content: start;      /* Align grid content to top */
-  gap: 25px;                 /* Equal spacing between items vertically and horizontally */
-  padding-inline: 10px;             /* Optional: some padding around grid */
-  width: 100%;
-  margin: 0 auto;            /* Center grid horizontally in page */
-}
-
-#bookmark-section {
-  }
-
-#bookmark-grid {
-  background-color: transparent; /* use the user color pick */
-  display: grid;
-  justify-content: center;   /* Center the entire grid horizontally */
-  align-content: start;      /* Align grid content to top */
-  gap: 5px;                 /* Equal spacing between items vertically and horizontally */
-  padding-top: 0px;     
-  padding-bottom: 20px;        /* Optional: some padding around grid */
-  width: 100%;
-  margin: 0 auto;            /* Center grid horizontally in page */
-  pointer-events: auto;      /* NEWLY ADDED */
-  min-height: 200px;
-}
-
 :root {
   --grid-columns: 8;  /* default starting value — can be changed dynamically */
-}
-
-
- 
-
-.add-bookmark-card {
-  border: 2px dashed #1976d2;
-  
-  background-color: var(--color-card);
-  text-color: var(--color-text); /* White text already handled by var(--color-text) */
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  min-height: 80px;
-  min-width: 80px;
-/*  transition: background 0.2s, box-shadow 0.2s;*/
-  position: relative;
-}
-
-.add-refresh-bookmark{
-  display: flex;
-  flex-direction: column;
-  align-items: center !important;
-  justify-content: flex-start;
-  font-size: 1.1rem;
-  background-color: var(--color-card);  
-  border-radius: 8px;
-  box-shadow: 0 1px 4px var(--color-shadow);
-  padding: 12px 6px 8px 6px;
-  margin: 6px; /* Restore margin for vertical gap */
-  width: 100px;
-  height: 120px;
-  min-width: 0;
-  min-height: 0;
-  max-width: 100%;
-  max-height: 100%;
-  box-sizing: border-box;
-  cursor: pointer;
-/*  transition: box-shadow 0.2s, background-color 0.2s; */
-  position: relative;
-  border: 1px solid var(--color-border);
-  color: var(--color-text-light);
-
-  order: 2147483647; /* very large assures Add Bookmark ghost card will always be last! */
- 
-}
-
-.add-refresh-bookmark:hover {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: flex-start;
-  background-color: var(--color-card-alt);   
-  box-shadow: 0 0 0 2px #1976d233;
-  color: var(--color-text-light);
-}
-
-.add-folder-card {
-  border: 2px dashed #1976d2;
-  background: transparent;
-  color: #1976d2;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  min-height: 80px;
-  min-width: 80px;
-  transition: background 0.2s, box-shadow 0.2s;
-  position: relative;
-}
-.add-folder-card:hover {
-  background: #afcbdf;
-  box-shadow: 0 0 0 2px #1976d233;
-}
-
-#add-bookmark-modal.modal {
-  position: fixed;
-  background: rgb(208, 207, 207);
-  padding: 16px 18px 18px 18px;
-  border-radius: 8px;
-  box-shadow: 0 2px 12px rgba(25, 118, 210, 0.18), 0 1.5px 6px #0002;
-  z-index: 10001;
-  display: none;
-  max-width: 500px;
-  min-width: 260px;
-}
-#add-bookmark-modal label {
-  display: block;
-  margin-bottom: 12px;
-  font-size: 1em;
-  color: #1976d2;
-}
-#add-bookmark-modal input,
-#add-bookmark-modal textarea {
-  margin-top: 4px;
-  margin-bottom: 0;
-  border: 1px solid #bdbdbd;
-  border-radius: 4px;
-  padding: 6px;
-  font-size: 1em;
-  width: 100%;
-  box-sizing: border-box;
-}
-#add-bookmark-modal button {
-  background: #1976d2;
-  color: #fff;
-  border: none;
-  border-radius: 4px;
-  padding: 8px 18px;
-  font-size: 1em;
-  cursor: pointer;
-  transition: background 0.2s;
-}
-#add-bookmark-modal button:hover {
-  background: #125ea7;
-}
-
-.folder-title-edit {
-  font-size: var(--fs-sm);
-  font-weight: bold;
-  text-align: center;
-  border: 1px solid #90caf9;
-  border-radius: 4px;
-  padding: 2px 4px;
-  width: 90%;
-  box-sizing: border-box;
-  outline: none;
-  background: var(--color-card);
-  color: var(--color-text);
-}
-.folder-title-edit:focus {
-  border-color: var(--color-primary);
-  background: var(--color-bg-alt);
-}
-
-.folder-title-input {
-  width: 90%;
-  font-size: 1em;
-  margin-left: 0;
-  border: 1px solid #90caf9;
-  border-radius: 4px;
-  padding: 2px 6px;
-  outline: none;
-  background: #fff;
-  color: #222;
-  box-shadow: 0 1px 4px rgba(33,150,243,0.08);
-  transition: border 0.2s;
-}
-.folder-title-input:focus {
-  border: 1.5px solid var(--color-primary);
-}
-
-/* Prevent modal from shrinking below controls */
-#confirm-modal.modal {
-  min-width: 380px;
-  min-height: 460px; /* Increased to ensure dropdown and controls always fit */
-  /*max-width: 98vw;
-  max-height: 98vh;*/
-  overflow-y: visible !important;
-  resize: none !important;
-  box-sizing: border-box;
-  padding: 24px 20px 20px 20px;
-  display: flex;
-  flex-direction: column;
-  justify-content: flex-start;
-  align-items: stretch;
-  height:550px; /* Match min-height for fixed modal size */
-   
-}
-
-#modal-title-input,
-#modal-url-input {
-  font-size: 2em !important; 
-  resize: none;
-  min-height: 1em;
-  line-height: 1.3;
-  word-break: break-all;
-  white-space: pre-wrap;
-  overflow-wrap: break-word;
-  width: 100%;
-  box-sizing: border-box;
-  margin-bottom: 8px;
-  border-radius: 6px;
-  border: 1.5px solid #90caf9;
-  padding: 6px 8px;
-  background: #fff;
-  color: #222;
-  height: 4.5em; /* Fixed height for both fields for visual consistency */
-}
-#modal-url-input {
-  font-size: 1em;
-  min-height: 3em;
-  height: 4.5em; /* Fixed height for URL field to always show 3 lines */
-}
-#confirm-modal button {
-  font-size: 1em;
-  border-radius: 6px;
-  padding: 6px 18px;
-  margin: 0 2px;
-  font-weight: 500;
-  letter-spacing: 0.01em;
-  border: none;
-  outline: none;
-  box-shadow: 0 1px 4px #1976d211;
-  transition: background 0.18s, color 0.18s;
-}
-#confirm-modal button:hover {
-  background: #125ea7;
-  color: #ffd600;
-}
-
-#modal-move-top-select {
-  font-size: 1em;
-  border-radius: 6px;
-  padding: 6px 10px;
-  margin-right: 8px;
-  background: #f5f5f5;
-  border: 1.5px solid #90caf9;
-  min-width: 120px;
-  max-width: 70%;
-}
-
-/* Center the main header title */
-#header-title {
-  text-align: center;
-  width: 100%;
-  margin: 0 auto 8px auto;
-  font-size: 1.6em;
-  font-weight: 600;
 }
 
 /* Center the Folders label above the folder section */
 #folder-section > h2 {
 
-  color: var(--color-text)!important;
+  color: var(--color-text);
   text-align: center;
   width: 100%;
   margin: 0 auto 12px auto;
@@ -1534,149 +404,6 @@ display: flex;
   padding: 0.2em 0;
 }
 
- 
-
-.folder-delete-btn {
-  position: absolute;
-
-  right: 10px; 
-  top: 10px;
-  
-  z-index: 10;
-  cursor: pointer;
-  background: none;
-  border: none;
-  font-size: 1.2em;
-  line-height: 1;
-  color: #4d1cb7;
-  padding: 0 4px;
-  transition: background 0.15s;
-}
-
-
-.folder-icon-frame {
-  position: absolute;
-  
-  top:3px;
-  left: 10px;
-  display: inline-block;
-  width: 25px;
-  height: 25px;
-
-}
-
-.folder-icon {
-  font-size: var(--fs-2xl); /* Adjust to fit the frame nicely */
-  line-height: 1;
-  display: block;
-  text-align: center;
-}
-
-.folder-delete-btn:hover {
-  background: #cd0707;
-}
-
-/* selection state (checked/marked) */
-.bookmark-card.bookmark-marked {
-  outline: 2px solid rgba(0, 120, 255, 0.75);
-  outline-offset: 2px;
-  box-shadow: 0 10px 22px rgba(0,0,0,0.18);
-  transform: translateY(-1px);
-
- /*background-color: rgb(147, 147, 147); marked grey*/
-  background-color: var(--color-bg);  
-  background-color: var(--icon-selected-color);
-}
-
-
-.bookmark-marked .bookmark-mark-btn {
-  color: #388e3c !important;
-  opacity: 1 !important;
-  
-  width: 37px !important;
-  height: 32px !important;
- 
-}
-
-
-/* --- Bookmark Mark Button (Checkbox UI) --- */
-.bookmark-mark-btn {
-  display: flex !important;
-  align-items: center !important;
-  justify-content: center !important;
-  font-size: 1.3em !important;
-  width: 37px !important;
-  height: 32px !important;
- 
-  cursor: pointer !important;
-   
-  color: var(--color-marked, #388e3c) !important;
-  opacity: 0.7 !important;
-  
-  background: var(--color-alt, #f0f7ff) !important;
-  /*
-  border: 2px solid var(--color-border, #e0e0e0) !important;
-*/
-
-
-  border-radius: 6px !important;
-  box-shadow: none !important;
-  transition: color 0.18s, opacity 0.18s, background 0.18s, border 0.18s !important;
-  font-family: inherit !important;
-  position: relative !important;
-  margin-top: -5px;
-  margin-right: 1px;
-
-   color: black;
-
-
-}
-
-.bookmark-mark-btn:hover {
-  opacity: 1 !important;
-  box-shadow: 0 0 0 2px rgba(0,120,255,0.25) !important;
-}
-
-.bookmark-mark-btn[aria-checked="false"] {
-  color: transparent !important;
- 
-}
-.bookmark-mark-btn[aria-checked="true"] {
-  color: var(--color-marked, #388e3c) !important;
- background: var(--color-alt, #f0f7ff) !important;
-  border: 2px solid var(--color-marked, #388e3c) !important;
-  opacity: 1 !important;
-}
-.bookmark-mark-btn:focus {
-  outline-offset: 2px !important;
-  outline: 1px solid var(--color-primary, #1976d2) !important;
-
-.bookmark-mark-btn:active {
-  transform: translateY(1px);
-}
-
-}
-.bookmark-mark-btn:active {
-  background: var(--color-folder-hover, #fafafa) !important;
-    
-}
-.bookmark-mark-btn-last {
-  box-shadow: 0 0 0 3px var(--color-primary, #1976d2) !important;
-  border: 2.5px var(--color-primary, #1976d2) !important;
-  z-index: 2 !important;
-}
-
-.bookmark-edit-icon {
-  font-size: 1rem;
-  cursor: pointer;
-  opacity: 0.9;
-  transition: opacity 0.2s;
-}
-
-.bookmark-edit-icon:hover {
-  opacity: 1;
-}
-
 /* --- Align dropdowns to breadcrumb left/width --- */
 :root {
   --breadcrumb-left: 0px;
@@ -1684,124 +411,8 @@ display: flex;
   --breadcrumb-bottom: 0px;
 }
 
- /* the modal card which floats above the main dropdowns */
-.dropdown-modal {
-  position: fixed;
-  inset: 0;       /* full viewport host, we’ll center the card inside */
-  z-index: 10000;   /* above dropdowns */
-  display: none;    /* toggled by JS */
-}
-
-.dropdown-modal.hidden { display: none; }
-
-
-/* optional translucent backdrop element */
-.dropdown-modal .modal-backdrop {
-  position: absolute;
-  inset: 0;
-  background: rgba(0,0,0,0.08);  /* tweak or set to transparent */
-}
-
-/* center the card */
-.dropdown-modal .modal-card {
-  position: relative;
-  margin: 8vh auto 0;
-  max-width: 720px;
-  width: min(92vw, 720px);
-  /* your current card styles... */
-}
-
-/* The scroll container */
-.dropdown-panel{
-  background: var(--color-card, #fff);
-background: var(--color-bg-alt);
-
-  border: 2px solid var(--dropdown-border, #e0e0e0) !important;
-  border-radius: 8px;
-  background-clip: padding-box;
-  box-shadow: 0 4px 24px rgba(25,118,210,.12), 0 1.5px 6px #0001;
-  z-index: 9999;
-  display: none;
-  overflow: visible;
-   /*overflow-y: auto;     REMOVE THIS!    scroll inside the panel */
-  max-height: var(--dropdown-max-h, 70vh);
-  width: var(--breadcrumb-width);
-  max-width: var(--breadcrumb-width);
-}
-
 /* Show any dropdown when the JS adds .open */
 .dropdown-panel.open { display: block; }
-
-#bookmark-search-input::placeholder,  /*effective*/
-#tab-switcher-bar::placeholder,       /*effective*/
-#tab-history-bar::placeholder,       /*not effective*/
-#find-folders::placeholder            /*not effective*/
-{
-  padding-left: 0px;   /* make room for the icon */
-  display: block;
-  width: 100%;
-  height: 20px;
-  line-height: 20px;
-  box-sizing: border-box;
-  
-  font-weight:bold;
-
-/*color: color-mix(in srgb, var(--color-text,#111) 80%, transparent);
-*/
-
-  opacity: 1; /* Safari */
-
-  color: var(--color-placeholder);
-      -webkit-text-fill-color: var(--color-placeholder);
- 
-  font-size: var(--fs-sm);
-}
-
-#time-and-date {
-  display: block;
-  min-width: 200px;
-  text-align: right;
-  
-  box-sizing: border-box;
-  height: 30px;
-  line-height: 40px;
-  padding: 0 12px;
-  color: var(--color-text, #111);
-  background: var(--color-card, #fff);
-  border: 1.5px solid var(--color-border, #e0e0e0);
-  border-radius: 8px;
-  cursor: default;
-}
-
-/* Inputs keep their chip look */
-#bookmark-search-input,
-#tab-switcher-bar,
-#tab-history-bar,
-#find-folders 
-{
-  /* existing chip look … */
-  display:block; 
-  width:130px; 
-  box-sizing:border-box;
-  height:30px;
-  
-  line-height:15px; /* match height */
-  
-  color:var(--color-text,#111);
-  
-  background: var(--color-folder,#fff)
-              url('../icons/svgMagStaticGrey.svg') 2px 50% / 18px 18px no-repeat;
-
-  padding-left:25px;              /* room for the icon */
-  border:1.5px solid var(--color-border,#e0e0e0);
-  border-radius:8px;
-
-  font-size: var(--fs-sm);
- 
-  
-
-  /* background: yellow; */
-}
 
 #bookmark-search-input:focus,
 #tab-switcher-bar:focus,
@@ -1816,150 +427,17 @@ border-radius:8px;
     
 }
 
-/* Links-as-chips (Settings, AI Suggest) //////////////////////////// */
-#settings-bar
- {
-  display: flex; /* align icon + text */
-  align-items: center;
-  gap: 8px;
-  width: auto;
-  box-sizing: border-box;
-  height: 28px;
-  padding: 0 12px;
-  text-decoration: none;
-  font-size: var(--fs-xs);
- 
- 
-
-  #ai-suggest.pro-only,
-  #ai-suggestions-dropdown.pro-only,
-  .pro-only {
-    display: none !important;
-  }
-
-  .is-pro-user .pro-only {
-    display: inline-flex !important; /* use block if you prefer */
-  }
-
-.free-only { display: inline-flex !important; }
-.is-pro-user .free-only { display: none !important; }
-
-
-/* Also cover link pseudo-classes just in case */
-#settings-bar:link,
-#settings-bar:visited,
-#ai-suggest:link,
-#ai-suggest:visited {
-  color: var(--color-text, #111) !important;}
-
-
-  /* KEY: set the theme color here and beat UA link styles */
-  color: var(--color-text, #111) !important;
-  background: var(--color-folder, #fff);
-  border: 1.5px solid var(--color-border, #e0e0e0);
-  border-radius: 8px;
-}
-
 
 /* layout //////////////////////////////////////////*/
- 
-
-#web-search-container .search-field { width: auto; }
 
  
 
 /* chip button + input (matches your top-row look) */
- 
-#help-button,
-#web-search-input {
-  width: 120px;
-  height: 30px;
-  box-sizing: border-box;
-  border: 1.5px solid var(--color-border, #e0e0e0);
-  border-radius: 8px;
-  background: var(--color-folder, #fff);
-  color: var(--color-text, #111);
-  /*font-weight: bold;
-*/
-  font-size: var(--fs-sm);
-}
-
-/* Settings menu button (gear + word): same smaller text as the search-engine chooser */
-#help-button {
-  font-size: var(--fs-xs);
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-}
-#help-button .help-gear { flex: 0 0 auto; }
-
-#help-button:hover{
-  background: var(--icon-selected-color);
-}
-
-#engine-button
- {
-  width: 125px;
-  height: 30px;
-  box-sizing: border-box;
-  border: 1.5px solid var(--color-border, #e0e0e0);
-  border-radius: 8px;
-  background: var(--color-folder, #fff);
-  color: var(--color-text, #111);
-  /*font-weight: bold;*/
-  font-size: var(--fs-xs);
-}
-
-
-.help-combo {
-  position: relative;
-  display: inline-block;
-}
-
-.help-menu {
-  position: absolute;
-  top: calc(100% + 4px);
-  right: 0;          /* aligns right edge with button */
-  left: auto;
-}
-
-
-#engine-button,
-#help-button, {
-  padding: 0 10px;
-  cursor: pointer;
-}
-
-#help-button {
-  padding: 0 10px;
-  cursor: pointer;
-  width: auto;  
-}
-
-
-#web-search-input {
-  flex: 1 1 auto;
-  padding: 0 12px;
-}
 
  
 
 #web-search-dropdown.open,
 #ai-suggestions-dropdown.open { display: block; }
-#web-search-dropdown .suggest-row {
-  padding: 8px 12px;
-  cursor: pointer;
-  
-  
-}
-#web-search-dropdown .suggest-row:hover,
-#web-search-dropdown .suggest-row.active {
-  background: var(--color-hover, rgba(0,0,0,.06));
-   
-}
-
-/* cancel a previous search button*/
-.search-combo-inner { position: relative; }
 
 /* Clear (×) */
 .search-clear {
@@ -1981,36 +459,15 @@ border-radius:8px;
 .search-clear:focus { opacity: 1; }
 .search-clear:focus { outline: 2px solid var(--focus, #66f); outline-offset: 2px; }
 
-/* Separator pipe between engine and × */
-.search-sep {
-  position: absolute;
-  right: 18px;             /* sits just left of the × */
-  top: 50%;
-  transform: translateY(-50%);
-  pointer-events: none;    /* decorative */
-  color: var(--color-text, #111);     /* theme-aware */
-  opacity: 0.4;
-  user-select: none;
-  font-weight: 100;
-}
-
 /* color is handled by var(--color-text) above, which switches with [data-theme] */
 
 .engine-combo { position: relative; }
-.engine-item {
-  padding: 6px 10px;
-  border-radius: 6px;
-  cursor: pointer;
-}
-.engine-item:hover { background: var(--color-hover, rgba(0,0,0,.06)); }
-.engine-sep { height: 1px; background: var(--color-border, #e0e0e0); margin: 6px 0; }
-
 
 /* The pill acts as the containing block for the menu, *not* the outer container */
 .search-combo { position: relative; overflow: visible; }
 
 /* Keep the rounded-pill clipping on an inner wrapper */
-.search-combo-inner {
+.search-combo-inner { position: relative;
   display: flex;
   align-items: center;
   height: 30px;
@@ -2022,22 +479,6 @@ border-radius:8px;
   overflow: hidden;  /* clips the input/button corners only */
 }
 
-#web-search-container .search-combo-inner:hover {
-  border-color: var(--color-border);
-  
-}
-
-#web-search-container .search-combo-inner:focus-within {
-  border-color: var(--color-border-strong);
-  border-width: 1px;
-  background: var(--color-folder-hover); 
-  
-
-  
-/*  box-shadow: 0 0 0 1px var(--color-accent-soft, rgba(25, 118, 210, 0.35)); */
-/*  background: var(--color-bg-alt, #f8f8f8); */
-}
-
 /* Focus ring on either child */
 .search-combo:focus-within {
 /*  x-shadow: 0 0 0 3px var(--focus-ring, rgb(242, 245, 250));
@@ -2046,67 +487,15 @@ border-radius:8px;
 }
 
 /* Left side: input takes all free space, no own border/radius */
-/* input/button rules unchanged, but remove their own borders if you had them */
-#web-search-input { 
-  flex: 1 1 auto; 
-  border: 0; 
-  outline: 0; 
-  background: transparent; 
-  height: 30px; 
-  padding: 0 12px; 
-}
 
-#engine-button { 
-  border: 0; 
-  outline: 0; 
-  background: transparent; 
-  height: 30px; 
-  padding: 0 12px 0 10px; 
-  position: relative; }
-
-/* Thin separator between input and button */
-#engine-button::before {
-  content: "";
-  position: absolute;
-  left: 0; top: 6px; bottom: 6px; width: 1px;
-  background: var(--color-border, #e0e0e0);
-}
-
-/* Optional hover on the button area */
-#engine-button:hover {
-  background: color-mix(in srgb, var(--color-card, #ffffff) 85%, #000 15%);
-
-}
-
-
-/* let the grid handle width; just prevent overflow */
-.folder-search-title {
-  font-size:var(--fs-lg);
-  min-height: 25px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;                 /* or normal if you want wrapping */
-}
-
-.folder-search-url {
-  max-width: 200px !important;
-  min-width: 200px;
-    min-height: 25px;
-}
-
-.tab-search-url:hover, .tab-search-url:focus, .folder-search-url:hover, .folder-search-url:focus {
+.tab-search-url:hover, .tab-search-url:focus {
   background: var(--color-bg-alt, #f0f7ff);
 
     
 }
 
 .tab-search-result{
-  display: flex;
-  align-items: center;
-  gap: 8px;
   padding: 4px 6px;
-  box-sizing: border-box
-  cursor: pointer;
   transition: background 0.13s;
   border-bottom: 1px solid var(--color-border, #e0e0e0);
   background: transparent;
@@ -2115,7 +504,9 @@ border-radius:8px;
 
 .folder-search-result {
   display: grid;
-  grid-template-columns: 5fr 1fr;      /* title | stats */
+  /* title takes what is left after the counts, so the row never gets wider than
+     the dropdown (with or without a scrollbar) */
+  grid-template-columns: minmax(0, 1fr) auto;      /* title | stats */
   align-items: center;
   gap: 8px;
   box-sizing: border-box;
@@ -2126,7 +517,6 @@ border-radius:8px;
   padding: 4px 8px 4px;                   /* tweak as you like */
   margin: 0;
   text-indent: 0;
-  overflow: none;
 }
 
 .tab-search-result:last-child {
@@ -2136,7 +526,11 @@ border-radius:8px;
 .folder-search-result:hover { cursor: pointer; background: var(--color-bg-alt, #f0f7ff); }
 
 /* Title + stats columns (widths match your tab styles) */
-.folder-search-title { max-width: 700px; min-width: 700px; min-height: 25px; }
+.folder-search-title {
+  font-size:var(--fs-lg);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap; min-width: 0; min-height: 25px; }
 
 .folder-search-stats {
   min-height: 25px;
@@ -2149,156 +543,13 @@ border-radius:8px;
 /* a tiny indent helper for the tree look */
 .folder-indent { 
   display: inline-block; 
-  width: 1em;
-  background-color: orange solid; }
+  width: 1em; }
 
 .tab-search-result:hover, .tab-search-result:focus {
   background: var(--color-bg-alt, #f0f7ff);
 }
-.tab-search-row {
-  display: flex;
-  align-items: center;
-  width: 100%;
-  gap: 8px;
-}
- 
-.tab-search-favicon {
-  width: 24px;
-  height: 24px;
-  flex-shrink: 0;
-}
 
-.tab-search-title {
-  font-size: 1.4em;
-  color: var(--color-text, #222);
-  min-width: 440; /* critical for truncation in flex */
-  max-width: 440px;
-  flex: 0 0 440px; /* fixed width */
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-   cursor: pointer;
-}
-
-.tab-search-url {
-  font-size: 0.9em;
-  color: var(--color-text, #666);
-  min-width: 0;
-  max-width: 200px;
-  flex: 0 0 140px; /* fixed width */
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-   cursor: pointer;
-}
-
-.tab-close-btn:hover {
-  opacity: 1;
-}
-
-/* --- Pro Search (Find Bookmark) Dropdown Styles --- */
-
-#find-bookmarks-container, 
-#find-tabs-container, 
-#find-folders-container,
-#ai-suggest-container,
-#settings-bar,
-#time-and-date {
-  flex: 0 1 100px; 
-  color: var(--color-folder);
-
- 
-
-}
-
-#pro-upgrade-advert{
-  width: 700px;
-  color: var(--color-bg-alt);
-  padding:1px;
-  background: white;
-  font-size: 1rem;
-}
-
-#pro-search-bar-container {
- max-width: 900px; 
- position: relative;
- margin-top: 0px;
-}
-
- 
-/* ========== Bookmark dropdown row layout ========== */
-.bookmark-search-result {
-  display: grid;
-  grid-template-columns: 52px 1fr minmax(180px, 28%);
-  gap: 10px 12px;                 /* row gap / col gap */
-  align-items: start;              /* top-align everything */
-  padding: 8px 10px;
-  border-bottom: 1px solid #eee;
-  cursor: default;
-}
-
-/* subtle hover */
-.bookmark-search-result:hover {
-  background: rgba(0,0,0,0.03);
-}
-
- 
-
-/* Left column: favicon (bigger) */
-.bookmark-search-result-favicon {
-  width: 48px;
-  height: 48px;
-  flex-shrink: 0;
-  margin-top: 2px;
-  cursor: pointer;
-}
-
-/* Middle column wrapper (title + url) */
-.bookmark-search-main {
-  min-width: 0;                   /* allow proper text wrapping in grid */
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-
-/* Title line */
-.bookmark-search-results-title {
-  font-size: 1.05rem;
-  line-height: 1.25;
-  font-weight: 600;
-  cursor: pointer;
-  overflow: hidden;
-  display: -webkit-box;
-  -webkit-line-clamp: 2;          /* clamp to 2 lines */
-  -webkit-box-orient: vertical;
-  word-break: break-word;
-}
-
-/* Full URL line (wraps) */
-.bookmark-line.url {
-  font-size: 0.85rem;
-  line-height: 1.2;
-  color: var(--muted-fg, #555);
-  overflow-wrap: anywhere;        /* allow nice wraps on long URLs */
-  word-break: break-word;
-}
-
-/* Right column: folder path (top aligned) */
-.bookmark-folder-path {
-  justify-self: start;            /* left-align inside right column */
-  align-self: start;              /* top of the cell */
-  font-size: 1rem;
-  line-height: 1.1;
-  color: var(--link-fg, #0b57d0);
-  text-decoration: underline;
-  cursor: pointer;
-  max-width: 100%;
-  overflow: hidden;
-  display: -webkit-box;
-  -webkit-line-clamp: 3;          /* up to 3 lines if needed */
-  -webkit-box-orient: vertical;
-  word-break: break-word;
-}
+/* --- Find Bookmarks dropdown styles --- */
 
 /* Make marked text pop but not jarring */
 .bookmark-search-result {
@@ -2315,17 +566,6 @@ border-radius:8px;
 .bookmark-search-result.selected {   background: var(--background-color-alt);
  }
 
-/* Links/clickables */
-.bookmark-click-url,
-.bookmark-click-url-title,
-.bookmark-click-folder {
-  text-decoration: none;
-}
-.bookmark-click-url-title:hover,
-.bookmark-click-folder:hover {
-  text-decoration: underline;
-}
-
 .bookmark-click-url-link{
   color: var(--color-text);
 }
@@ -2337,17 +577,6 @@ border-radius:8px;
 @media (max-width: 1100px) {
   .bookmark-search-result {
     grid-template-columns: 52px 1fr minmax(140px, 30%);
-  }
-}
-
-/* Very narrow: stack folder path under title+url */
-@media (max-width: 820px) {
-  .bookmark-search-result {
-    grid-template-columns: 52px 1fr;      /* drop the 3rd column */
-  }
-  .bookmark-folder-path {
-    grid-column: 1 / -1;                  /* full width under middle column */
-    margin-left: 52px;                     /* indent to line up with text */
   }
 }
 
@@ -2373,8 +602,7 @@ border-radius:8px;
 .bookmark-folder-path {
   grid-column: 3;
   align-self: start;
-  justify-self: start;            /* change to 'end' if you want it right-aligned */
-  font-size: 1rem; 
+  justify-self: start;            /* change to 'end' if you want it right-aligned */ 
   font-size: var(--fs-md);
   line-height: 1.1;
   color: var(--link-fg, #0b57d0);
@@ -2402,60 +630,7 @@ border-radius:8px;
 }
 
 
-.pro-search-result:last-child {
-  border-bottom: none;
-}
-
  
-
-.pro-search-result:hover, .pro-search-result:focus {
-  background: var(--color-bg-alt, #f0f7ff);
-}
-
-.pro-search-row {
-  display: flex;
-  align-items: center;
-  width: 100%;
-  gap: 8px;
-}
-
-.pro-search-favicon {
-    width: 12px;
-    height: 12px;
-    margin-right: 6px;
-    vertical-align: middle;
-      cursor: pointer;
-}
-
-.pro-search-title {
-    width: 240px;
-        font-size: var(--fs-lg);
-    font-weight: bold;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-    margin-right: 12px;
-      cursor: pointer;
-}
-
-.pro-search-folder-path {
-    width: 240px;
-        font-size: var(--fs-sm);
-    cursor: pointer;
-    color: var(--color-primary, #a9aaaa);
-    text-decoration: underline;
-    cursor: alias;
-}
- 
-.pro-search-folder-path:hover, .pro-search-folder-path:focus {
-  color: var(--color-primary, #1976d2);
-  text-decoration: underline;
-}
-
-.pro-search-click-url:hover, .pro-search-click-url:focus {
-  color: var(--color-primary, #1976d2);
-  text-decoration: underline;
-}
 
 /* add a top panel to each drop down */
 /* All three dropdowns share the same anchor & sizing */
@@ -2499,38 +674,14 @@ border-radius:8px;
 
 
 /* Sections */
-/* Center the whole thing */
-.modal-header{
-  text-align: center;
-  font-size: var(--fs-xl);
-  padding: 5px;
-  padding-bottom: 10px;
-
-/*  border-bottom: 1px solid var(--color-border, #e0e0e0); */
-}
-
-
- 
-
-/* Footer buttons */
-.modal-actions {
-  display: flex;
-  gap: 8px;
-  justify-content: flex-end;
-  padding: 5px;
-  
-}
 
 
 /*in options.html*/
 
 
-#theme-selector,
-#grid-columns-select,
 #default-folder-select,
 #imageToggleBtn,
 #resume-last-folder-toggle,
-#opt-hide-clock,
 #reset-bg-color,
 #bg-color-picker
 {cursor:pointer;}
@@ -2538,7 +689,6 @@ border-radius:8px;
 
 #folder-search-dropdown .dropdown-body {
   display: block;
-  padding: 0 px;
   flex: 1 1 auto;
   overflow-y: auto;  
 
@@ -2549,57 +699,7 @@ border-radius:8px;
 
  
   
-.aiexplore{
-    width: 200px;
-    height: 20px;
-        font-size: var(--fs-sm);
-    cursor: pointer;
-    color: var(--color-primary, #a9aaaa);
-    text-decoration: underline;
-    cursor: alias;
-}
-
-/* Each control (bookmarks, folders, tabs, AI) gets the same flex sizing */
-#pro-features-group > div.control {
-  flex: 1 1 260px;           /* grow, shrink, preferred width */
-  min-width: 220px;
-  max-width: 220px;
-}
-
 /* Inputs already fill their container via inline width:100%; keep that. */
-
-/* Make the AI link look/behave like an input bar */
-.pill-input {
-  display: block;
-   
-  box-sizing: border-box;
-  height: 30px;              /* match your inputs */
-  line-height: 30px;         /* vertically center text */
-  padding: 0 12px;
- 
-  text-decoration: none;
-  color: var( --color-text, #000);
-
-  background: var(--color-folder, #fff);
-  
-  
-   
-  border: 1px solid var(--color-border);
- 
-
-  border-radius: 8px;
-  /*   font-weight: bold;  this gets the Discover button*/
-  font-size: 0.8rem;
-  font-size: var(--fs-sm);
-}
-
-.pill-input:hover {
-   
-  box-shadow: 0 0 0 3px rgba(33,150,243,.12);
-  background: var(--icon-selected-color);
-   
-
-}
 
  
 
@@ -2607,7 +707,7 @@ border-radius:8px;
     justify-content: center;
     gap: 0;
     pointer-events: none;
-    color: #c62828;
+    color: var(--nm-red);
     font-weight: bold;
 }
 .tab-search-result.tab-closed .tab-search-favicon,
@@ -2617,302 +717,31 @@ border-radius:8px;
     display: none;
 }
 
-.pro-search-folder-path {
-    width: 230px;
-        font-size: var(--fs-sm);
-    cursor: pointer;
-    color: var(--color-primary, #a9aaaa);
-    text-decoration: underline;
-
-    display: -webkit-box;
-    -webkit-line-clamp: 2;       /* Clamp to 2 lines */
-    -webkit-box-orient: vertical;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    word-break: break-word;
-    line-height: 1.2em;
-}
-
- 
-#sibling-nav-bar span {
-    display: inline-block;
-    width: 20px;
-    height: 20px;
-    border-radius: 50%;
-    border: 3px black solid;
-    background-color: #888;
-    margin: 4px;
-    transform: scale(1);
-    transition: transform 0.2s;
-    color: transparent; /* Hides the character */
-}
- 
-#sibling-nav-bar .sibling-dot.is-active { transform: scale(1.05); }
-#sibling-nav-bar .sibling-dot:hover     { transform: scale(1.1);  }
-
-#sibling-nav-bar .sibling-arrow { width: 24px; height: 24px; fill: #000; }
-#sibling-nav-bar .sibling-arrow:hover { opacity: .8; }
-
-#sibling-nav-bar .sibling-arrow {
-    width: 24px;
-    height: 24px;
-    fill: #888888;
-    transition: fill 0.2s;
-}
-
-#sibling-nav-bar .sibling-arrow:hover {
-    fill: #555555;
-    cursor: pointer;
-}
-
 /*for gears and mag glasses only*/
 .icon {
   display: inline-block;
   vertical-align: middle;
 }
 
-.icon-side-left {
-    flex: 0 0 auto;
-}
-
-.icon-side {
-    flex: 0 0 auto;
-}
-
-.icon-center {
-    flex: 1;
-    text-align: center;
-}
-
-.folder-icon-image {
-    width: 28px;
-    height: 28px;
-    transform: translateX(-60%);
-  -webkit-user-drag: none; /* Chromium/Safari */
-  user-drag: none;         /* non-standard but harmless */
-  user-select: none;
-  pointer-events: none;    /* optional: makes drag always originate from card */
-
-}
-
-.edit-pencil  {
-    font-size: var(--fs-xl);
-    color: #B7B7B7;
-    background: none;
-    border: none;
-    cursor: pointer;
-    padding-left: 10;
-    padding-top: -10;
-    line-height: 1;
-}
-.folder-delete-btn {
-    font-size: var(--fs-xl);
-    color: #B7B7B7;
-    background: none;
-    border: none;
-    cursor: pointer;
-    line-height: 1;
-    transform: translate(5px, -5px); /* Right 5px, Up 5px */
-}
-
-.edit-pencil:hover,
-.folder-delete-btn:hover {
-    color: #1976d2;
-}
-
-
-.folder-title-input {
-    font-size: var(--fs-sm);
-    padding: 2px 4px;
-    border: 1px solid #ccc;
-    border-radius: 4px;
-    width: 90%;
-    text-align: center;
-    box-sizing: border-box;
-    margin-top: 2px;
-}
-
-.folder-title-wrapper {
-padding-bottom: 20px;  
-}
-
-.folder-counts {
-    position: absolute;
-    bottom: 6px;
-    left: 0;
-    width: 100%;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-     font-size: var(--fs-sm);
-}
-
 
 /* Container: time left, day/date stacked on right */
-/* Container: time left, day/date stacked on right */
-#time-and-date {
-  display: grid;
-  grid-template-columns: max-content 1fr;
-  align-items: center;     /* center both cells vertically */
-  column-gap: 8px;
-
-  width: 250px;
-  height: 30px;            /* fixed total height */
-  box-sizing: border-box;
-
-  color: var(--color-text, #111);
-  background: var(--color-folder, #fff);
-  border: 1.5px solid var(--color-border, #e0e0e0);
-  border-radius: 8px;
-  padding-inline: 0px 14px;       /* horizontal only; keep 0 top/bottom */
-}
-
-/* Left cell: time */
-#clock {
-  font-size: var(--fs-2xl);
-  padding-left:15px;
-  padding-top:3px;
-  font-weight: normal;         /* one clean line, fits the 30px height */
-  line-height: 1;          /* avoid extra vertical slack */
-  white-space: nowrap;
-}
-
-/* Right cell: stack day above date */
-#date {
-  display: grid;
-  grid-template-rows: auto auto;
-  row-gap: 1px;            /* just 1px between lines */
-  justify-items: end;      /* right-align both lines */
-  align-content: center;   /* vertically center the pair within its own box */
-  line-height: 1;          /* base for children, keeps lines tight */
-  white-space: nowrap;
- 
-}
-
-/* Two lines on the right sized to fit the budget */
-#date .day {
-  font-size: var(--fs-xxs);
-  line-height: 1;          /* 12px */
-  font-weight: bold 600;
-}
-
-#date .fulldate {
-  font-size: var(--fs-xxs);
-  line-height: 1;          /* 11px */
-  opacity: 1.0;
-}
-
-/* Optional tiny optical nudge if it still looks a hair low on your font */
-#time-and-date .day,
-#time-and-date .fulldate,
-#clock {
-  position: relative;
-  top: -0.25px;            /* micro-adjust; try -0.25px to -0.5px */
-}
-
-
-/* Optional compact mode if you truly need 30px height */
-#time-and-date.compact { height: 30px; }
-#time-and-date.compact #date .day      { font-size: 0.85em; }
-#time-and-date.compact #date .fulldate { font-size: 0.75em; }
-
-/* date time click hide visible status styles.css */
-.hide-clock #clock-slot { display: none !important; }
 /* Settings: "Show neighbor-folder dots" unchecked. Removing the host leaves no gap. */
 .hide-folder-dots #sibling-nav-host { display: none !important; }
 
 
-.ai-tools-container{
-  background-color: yellow;
-  margin-top: 1%;
-}
-
-#open-ai-page-btn {
-  background: red;
-  cursor: pointer;
-  padding: 8px 16px;         /* ✅ makes the button's interior clickable */
-  border: none;              /* optional: clean look */
-  color: white;
-   font-size: var(--fs-md);
-  border-radius: 4px;        /* optional: rounded corners */
-}
-
  
-.input-with-hint {
-    position: relative;
-}
-
-.input-with-hint::after {
-    content: "Tip: Include https:// for best results";
-    display: block;
-    font-size: var(--fs-xxs);
-    color: #777;
-    margin-top: 4px;
-}
-
 
 /*ensure blocks in header controls drop below each other on smaller screens*/
 
-/* only this top-bar rule ! */
-#top-bar {
-  position: relative;
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;   /* not space-between */
-  align-items: center;
-  gap: 8px 12px;
-  padding: 2px;
-}
-
-#settings-button {
-  display: inline-block;
-  width: 200px;
-  white-space: nowrap;
-  max-width: unset;
-  flex-grow: 0;
-  flex-shrink: 0;
-background: #1976d2; 
-color: white; 
-font-weight: 600;
-font-size: 1.05rem; 
-padding: 6px 16px; 
-border-radius: 6px;
-text-decoration: none; 
-box-shadow: 0 2px 8px #1976d211;
-
-}
-
-
-#pro-features-wrapper {
-  flex: 1;
-  display: flex;
-  justify-content: center;
- 
-}
-
-#pro-features-group {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 12px;
-  justify-content: center;
-  max-width: 950px;
-}
 
 /* handle file select in options */
-/* Visually hidden but still accessible to screen readers *//* Row layout */.bg-controls {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-}
-
-.imageToggleBtn {
+/* Visually hidden but still accessible to screen readers */.imageToggleBtn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   padding: 6px 12px;
   border-radius: 6px;
   border: 1px solid #ccc;
-  background: none;
   cursor: pointer;
   font-size: 0.95rem;
   line-height: 1.2;
@@ -2934,176 +763,8 @@ box-shadow: 0 2px 8px #1976d211;
   text-overflow: ellipsis;
   white-space: nowrap;
   font-size: 0.9rem;
-  color: #555;
   color: var(--color-text);
 }
-
-/* keep file input accessible but hidden */
-.sr-only {
-  position: absolute !important;
-  width: 1px; height: 1px;
-  padding: 0; margin: -1px;
-  overflow: hidden; clip: rect(0,0,0,0);
-  white-space: nowrap; border: 0;
-
-      background-color: var(--color-folder);
-  background-color: red;
-}
-
-
-.tab-close-btn{
-  display:inline-flex; 
-  align-items:center; 
-  gap:8px;
-  padding:3px 5px;
-  padding-top:4px;
-  border-radius:6px;
-
- background: #ac1323;
-
-  color: #fff;
-   
-  font-size: var(--fs-sm); 
-  line-height:1;
-  cursor:pointer; 
-  user-select:none;
-  min-width: 80px;
-  min-height: 26px;
-  opacity: 1 !important;
-}
-
-.tab-close-btn:hover{
- background: #ab0c26;
-
-}
-
-
-/* Shared icon styles for ::before and ::after */
-.tab-to-bookmark-save::before,
-.tab-to-bookmark-save::after{
-  content: "";
-  display: inline-block;
-  width: 16px;
-  height: 16px;
-
-  /* Use mask so icon color = currentColor (white here) */
-  background-color: currentColor;
-  -webkit-mask-repeat: no-repeat;
-          mask-repeat: no-repeat;
-  -webkit-mask-position: center;
-          mask-position: center;
-  -webkit-mask-size: contain;
-          mask-size: contain;
-}
-
-
-.tab-to-bookmark-modal textarea {
-  background: var(--input-bg);
-  color: var(--text);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-sm, 8px);
-  padding: 8px 10px;
-  resize: vertical;
-  
-  
-}
-
-.tab-to-bookmark-modal textarea:focus {
-  outline: 2px solid var(--selected-outline);
-  outline-offset: 1px;
-  background: var(--surface);
-}
-
-
-/* Default (light) token set */
-.tab-to-bookmark-modal {
-  /* colors */
-  --overlay: rgba(17, 24, 39, 0.35);
-  --surface: #ffffff;
-  --surface-alt: #f6f7f9;
-  --text: #111827;
-  --muted: #6b7280;
-  --border: #e5e7eb;
-  --input-bg: #ffffff;
-
-  --accent: #2563eb;
-  --accent-contrast: #ffffff;
-
-  --hover: #f3f6fb;
-  --selected: #e7f1ff;
-  --selected-outline: #c6dcff;
-
-  /* effects */
-  --shadow-lg: 0 2px 12px rgba(25,118,210,.18), 0 1.5px 6px #0002;
-  --radius: 10px;
-  --radius-sm: 8px;
-}
-
-/* Dark tokens (explicit) */
-.tab-to-bookmark-modal[data-theme="dark"] {
-  --overlay: rgba(0, 0, 0, 0.55);
-  --surface: #121417;
-  --surface-alt: #0f1216;
-  --text: #e5e7eb;
-  --muted: #9aa3b2;
-  --border: #2a2f3a;
-  --input-bg: #0b0f14;
-
-  --accent: #60a5fa;
-  --accent-contrast: #0b1220;
-
-  --hover: #17202d;
-  --selected: rgba(96,165,250,.18);
-  --selected-outline: rgba(96,165,250,.45);
-
-  --shadow-lg: 0 10px 30px rgba(0,0,0,.45);
-}
-
-/* Dark tokens (auto) if you don’t force a theme with data-theme */
-@media (prefers-color-scheme: dark) {
-  .tab-to-bookmark-modal:not([data-theme="light"]) {
-    --overlay: rgba(0, 0, 0, 0.55);
-    --surface: #121417;
-    --surface-alt: #0f1216;
-    --text: #e5e7eb;
-    --muted: #9aa3b2;
-    --border: #2a2f3a;
-    --input-bg: #0b0f14;
-
-    --accent: #60a5fa;
-    --accent-contrast: #0b1220;
-
-    --hover: #17202d;
-    --selected: rgba(96,165,250,.18);
-    --selected-outline: rgba(96,165,250,.45);
-
-    --shadow-lg: 0 10px 30px rgba(0,0,0,.45);
-  }
-}
-
-/* ─────────────────────────────────────────────────────────────
-   Base modal structure
-   ───────────────────────────────────────────────────────────── */
-
-.tab-to-bookmark-modal.hidden { display: none; }
-
-.tab-to-bookmark-modal {
-  position: fixed; inset: 0;
-  display: grid; place-items: center;
-  background: var(--overlay);
-  z-index: 10001;
-  padding: 8px;
-  border-color: 1px var(--color-text);
-}
-
-/* Title */
-.tab-to-bookmark-modal-title { 
-  margin: 0; 
-  font-size: var(--fs-2xl); 
-  color: var(--color-text);   
-}
-
-.field { display: grid; gap: 6px;  }
 
 .field label { 
   font-size: var(--fs-xxs); 
@@ -3111,317 +772,22 @@ box-shadow: 0 2px 8px #1976d211;
   /*color: var(--muted);*/
   color: var(--color-alt); 
 }
-
-/* Inputs / Textareas (single, unified rule) */
-.field input[type="text"],
-.field textarea {
-  display: block;
-  width: 100%;
-  box-sizing: border-box;
-  padding: 8px 10px;
-  border: 1px solid var(--color-border);
-  border-radius: 8px;
-  font-size: var(--fs-sm);
-  line-height: 1.15;
-  background: var(--color-card);
-  color: var(--color-text);
-  outline: none;
-}
-.field textarea {
-  resize: none;              /* autosized in JS */
-  overflow: hidden;
-  white-space: pre-wrap;
-  word-break: break-word;
-  min-height: calc(2lh + 16px);
-}
-#bm-url-input {
-  font-family: ui-monospace, Menlo, Consolas, monospace;
-  word-break: break-all;
-}
-
 #new-bm-cancel {
   /*border-color: #000000;*/
-  background-color: #dd192c ;
+  background-color: var(--nm-red);
   color: white;
  }
 
 #new-bm-cancel:hover{
    /*border-color: #000000;*/
-  background-color: #ab0c26;
+  background-color: var(--nm-red-hover);
   color: white; 
-}
-
-.bm-btn-primary   {
-  background: rgb(0, 148, 57);
-  /*border-color: #000000;*/
-  color: #fff;
-}
-
-.bm-btn-primary:hover  { 
-  background: #007139; }
-
-
-/*Add bookmark modal */
-#bm-save {
-  background: rgb(0, 148, 57);
-  border-color: #000000;
-  color: #fff;
-  font-size: 1rem;
-  padding-left: 40px;
-  padding-right: 40px;
-}
-
-#bm-save:hover { 
-  background: #007139; }
-  
-  
-/*Add bookmark modal */
-#bm-cancel {
-  background: #dd192c;
-  border-color: #000000;
-  color: #fff;
-  padding-top: 25px;
-  padding-bottom: 25px;
-  padding-left: 40px;
-  padding-right: 40px;
-  font-size: 1rem;
-}
-
-#bm-cancel:hover{
-  background: #ab0c26;
-}
-
-
-/* Focus states use theme primary */
-.field input[type="text"]:focus,
-.field textarea:focus,
-.folder-tree:focus {
-  border-color: var(--color-primary);
-  box-shadow: 0 0 0 3px var(--focus-ring);
-}
-
-/* Folder tree uses app surfaces */
-.folder-tree {
-  border: 1px solid var(--color-border);
-  border-radius: 8px;
-   
-  min-height: 220px;
-  padding: 6px;
-  background-color: var(--color-bg); 
-}
-
- 
-.tree-item:hover    { background: var(--color-bg-alt); }
-.tree-item.selected { background: var(--color-card-alt); outline: 1px solid var(--color-border); }
-.tree-item .icon    { width: 16px; height: 12px; opacity: .75; }
-
-*/
-
-.tab-to-bookmark-modal {
-  position: fixed; inset: 0;
-  display: none;                 /* hidden by default; .open will show it */
-  place-items: center;
-  background: var(--overlay);
-  z-index: 10001;
-  padding: 8px;
-}
-
-.tab-to-bookmark-modal.hidden { display: none; }
-
-.tab-to-bookmark-modal.open { display: grid; }
-
-.tab-to-bookmark-modal .modal-card {
-  background: var(--surface);
-  color: var(--text);
-  padding: 14px 16px 16px;
-  border-radius: var(--radius, 10px);
-  width: min(560px, 96vw);
-  max-height: min(92vh, 720px);
-  overflow: auto;
-  box-shadow: var(--shadow-lg, 0 2px 12px rgba(0,0,0,.18));
-  display: flex; 
-  flex-direction: column; 
-  gap: 10px;
-  border: 1px solid var(--border);
-  transform: scale(1);
-  opacity: 1;
-  transition: transform 120ms ease, opacity 120ms ease;
-}
-
-/* subtle pop-open when visible */
-.tab-to-bookmark-modal.open .modal-card {
-  transform: scale(1);
-  opacity: 1;
-}
-
-/* Title */
-.tab-to-bookmark-modal-title { 
-  margin: 0; 
- 
-  font-size: var(--fs-2xl); 
-  color: var(--color-text); 
-  text-align: center;             
-  display: block;      /* ensure it forms a full-width line */
-}
-
-/* Scrollable middle */
-.modal-scroll {
-  flex: 1 1 auto;              /* take remaining space */
-  min-height: 0;               /* allow inner overflow to work */
-  padding: 5px 5px 0;
-  display: flex;
-  flex-direction: column;
-}
-.field.field-tree {
-  flex: 1 1 auto;              /* fill the middle area */
-  min-height: 0;
-  display: flex;
-  flex-direction: column;
-}
-.folder-tree {
-  flex: 1 1 auto;              /* the TREE gets the scroll */
-  min-height: 160px;
-  overflow: auto;
-  margin-top: 6px;
-  padding: 6px;
-  border: 1px solid var(--color-border);
-  border-radius: 8px;
-  background-color: var(--color-bg); 
-}
-
- 
-
-/* Fields + inputs */
-.field { display: grid; gap: 6px; }
-
- 
-
-
-.field input[type="text"],
-.field textarea {
-  display: block;
-  width: 100%;
-  box-sizing: border-box;
-  padding: 8px 10px;
-  border: 1px solid var(--color-border);
-  border-radius: 8px;
-  font-size: var(--fs-sm);
-  line-height: 1.15;
-    background: var(--background-color-alt);
-  color: var(--color-text);
-
-  outline: none;
-}
-.field textarea {
-  resize: none; overflow: hidden; white-space: pre-wrap; word-break: break-word;
-  min-height: calc(2lh + 16px);
-}
-#bm-url-input { font-family: ui-monospace, Menlo, Consolas, monospace; word-break: break-all; }
-
-.field input[type="text"]:focus,
-.field textarea:focus,
-.folder-tree:focus {
-  border-color: var(--color-primary);
-  box-shadow: 0 0 0 3px var(--focus-ring);
 }
 
 
 /* Overlay */
-/* Tab-to-bookmark modal textareas: fixed to ~3 lines, scroll if needed */
-#tab-to-bookmark-modal .bm-textarea {
-  width: 100%;
-  box-sizing: border-box;
-
-  /* visual/text metrics */
-  font: inherit;
-  line-height: 1.4;
-  padding: 6px 8px;
-
-  /* height control: ~3 lines */
-  height: 3.9em;          /* 3 * 1.3-ish line height */
-  max-height: 3.9em;
-  min-height: 3.9em;
-
-  /* don’t let them grow; scroll instead */
-  overflow-y: auto;
-  resize: none;           /* or 'vertical' if you want user resizing */
 
  
- 
-}
-
-
-.tab-to-bookmark-modal.hidden { display: none; }
-
-/* Card: 3-zone flex column */
-.tab-to-bookmark-modal .modal-card {
-  background: var(--color-card);
-  color: var(--color-text);
-  border: 1px solid var(--color-border);
-  border-radius: 10px;
-  box-shadow: 0 2px 12px var(--color-shadow);
-  width: min(560px, 96vw);
-  height: min(92vh, 720px);    /* fixed height so header/footer can stay fixed */
-  display: flex;
-  flex-direction: column;
-}
-
-/*possibly delete*/
- #bookmark-modal{
-  background: var(--color-card);
-  border: 1px solid var(--color-border);
-  box-shadow: 0 8px 24px rgba(0,0,0,.18);
-}
-
- 
-/* Fixed header (title + URL) */
-.modal-header {
-  padding: 10px 16px 0;
-  flex: 0 0 auto;              /* do not grow/shrink */
-  display: grid;
-  gap: 8px;
-}
-
-/* Scrollable middle */
-.modal-scroll {
-  flex: 1 1 auto;              /* take remaining space */
-  min-height: 0;               /* allow inner overflow to work */
-  padding: 10px 16px 0;
-  display: flex;
-  flex-direction: column;
-  height: 300px;
-  width: 500px;
-}
-.field.field-tree {
-  flex: 1 1 auto;              /* fill the middle area */
-  min-height: 0;
-  display: flex;
-  flex-direction: column;
-}
-.folder-tree {
-  flex: 1 1 auto;              /* the TREE gets the scroll */
-  min-height: 160px;
-  overflow: auto;
-  margin-top: 6px;
-  padding: 6px;
-  border: 1px solid var(--color-border);
-  border-radius: 8px;
-  background-color: var(--color-bg); 
-}
-
-/* Fixed footer */
-.tab-to-bookmark-modal-actions {
-  flex: 0 0 auto;              
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  justify-content: flex-end;
-  padding: 10px 16px 12px;
-  border-top: 1px solid var(--color-border);
-  background: var(--color-card);
-  font-size:var(--fs-xs);
-}
-
 /* Fields + inputs */
 .field { display: grid; gap: 6px; }
 
@@ -3444,11 +810,8 @@ box-shadow: 0 2px 8px #1976d211;
   resize: none; overflow: hidden; white-space: pre-wrap; word-break: break-word;
   min-height: calc(2lh + 16px);
 }
-#bm-url-input { font-family: ui-monospace, Menlo, Consolas, monospace; word-break: break-all; }
-
 .field input[type="text"]:focus,
-.field textarea:focus,
-.folder-tree:focus {
+.field textarea:focus {
   border-color: var(--color-primary);
   box-shadow: 0 0 0 3px var(--focus-ring);
 }
@@ -3457,244 +820,11 @@ box-shadow: 0 2px 8px #1976d211;
 /* Footer controls */
 .remember { display: inline-flex; align-items: center; gap: 6px; color: var(--color-text-light); }
 .remember input { accent-color: var(--color-primary); }
-
-.tab-to-bookmark-modal-actions button {
-  appearance: none;
-  border-radius: 8px;
-  padding: 8px 12px;
-  font-size: var(--fs-sm);
-  border: 1px solid var(--color-border);
-  background: var(--color-card-alt);
-  color: var(--color-text);
-  cursor: pointer;
-}
-.tab-to-bookmark-modal-actions button:hove
-
-.folder-tree {
-  border: 1px solid var(--color-border);
-  border-radius: 8px;
-  min-height: 220px;
-  padding: 6px;
-  background-color: var(--color-bg);
-}
-
-/* Tree container */
-.tree-list {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-}
-
-/* One place to define tree-item */
-.tree-item {
-  display: flex;
-  align-items: center;
-  gap: 4px;                             /* was 8px / 0px – keep it small */
-  padding: 2px 4px;                     /* tighter vertical + horizontal padding */
-  border-radius: 4px;
-  cursor: pointer;
-  user-select: none;
-  color: var(--color-text);
-  font-size: var(--fs-sm);              /* slightly smaller; or var(--fs-md) if you prefer */
-  line-height: 1.2;                     /* tighter line spacing */
-  /*padding-left: calc(8px + (var(--d, 0) * 14px));  existing indent */
-}
-
-.tree-item:hover {
-  /* fix typo: no space between var and ( */
-  background: var(--color-bg-alt-folder-selector, var(--color-bg-alt));
-}
-
-.tree-item.selected {
-  background: var(--color-card-alt);
-  outline: 1px solid var(--color-border);
-}
-
-.tree-item .icon {
-  width: 16px;
-  height: 12px;
-  opacity: 0.75;
-}
-
-
-/* Footer controls */
-.remember { display: inline-flex; align-items: center; gap: 6px; color: var(--color-text-light); }
-.remember input { accent-color: var(--color-primary); }
-
-.tab-to-bookmark-modal-actions button {
-  appearance: none;
-  border-radius: 8px;
-  padding: 8px 12px;
-  font-size: var(--fs-sm);
-  border: 1px solid var(--color-border);
-  background: var(--color-card-alt);
-  color: var(--color-text);
-  cursor: pointer;
-}
-
-
- 
-
-
-.tab-to-bookmark-save{
-  --save-icon-size: 16px;        /* or 1.2em; lives on the element */
-  display:inline-flex; 
-  align-items:center; 
-  padding:3px 5px; 
-  border-radius:6px;
-  background: rgb(0, 148, 57);
-  color: #fff;
-  font-size: var(--fs-sm); 
-  cursor:pointer; 
-  user-select:none;
-  min-width: 80px;
-}
-
-.tab-to-bookmark-save:hover{
-   background: #007139;
-}
- 
- 
-/* Left icon: BOOKMARK */
-.tab-to-bookmark-save::before{
-  -webkit-mask-image: url("data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%2024%2024%27%3E%3Cpath%20d%3D%27M6%203a2%202%200%200%201%202-2h8a2%202%200%200%201%202%202v19l-6-3-6%203V3z%27%2F%3E%3C%2Fsvg%3E");
-          mask-image: url("data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%2024%2024%27%3E%3Cpath%20d%3D%27M6%203a2%202%200%200%201%202-2h8a2%202%200%200%201%202%202v19l-6-3-6%203V3z%27%2F%3E%3C%2Fsvg%3E");
-}
-
-/* Right icon: STAR */
-.tab-to-bookmark-save::after{
-  -webkit-mask-image: url("data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%2024%2024%27%3E%3Cpath%20d%3D%27M12%202l2.92%205.92%206.54.95-4.73%204.61%201.12%206.52L12%2017.77%206.15%2020l1.12-6.52L2.54%208.87l6.54-.95L12%202z%27%2F%3E%3C%2Fsvg%3E");
-          mask-image: url("data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%2024%2024%27%3E%3Cpath%20d%3D%27M12%202l2.92%205.92%206.54.95-4.73%204.61%201.12%206.52L12%2017.77%206.15%2020l1.12-6.52L2.54%208.87l6.54-.95L12%202z%27%2F%3E%3C%2Fsvg%3E");
-}
- 
-
-/* FINAL, single source of truth — put this AFTER any earlier copies */
-.tab-to-bookmark-save::before,
-.tab-to-bookmark-save::after {
-  /* icon box sizing */
-  display: inline-block !important;
-  width: var(--save-icon-size) !important;
-  height: var(--save-icon-size) !important;
-  box-sizing: content-box !important;
-
-  /* nuke inherited layout that can explode sizes */
-  margin: 0 !important;
-  padding: 0 !important;
-  border: 0 !important;
-  line-height: 0 !important;
-
-  /* the mask-based icon */
-  content: "" !important;
-  background-color: currentColor !important;
-  -webkit-mask-repeat: no-repeat !important;
-          mask-repeat: no-repeat !important;
-  -webkit-mask-position: center !important;
-          mask-position: center !important;
-  -webkit-mask-size: 100% 100% !important;  /* fill the box fully */
-          mask-size: 100% 100% !important;
-
-  /* prevent flex from grabbing it */
-  flex: 0 0 var(--save-icon-size) !important;
-}
-
-/* optional spacing: keeps icons visually tight to text */
-.tab-to-bookmark-save::before { margin-right: 2px !important; }
-.tab-to-bookmark-save::after  { margin-left:  2px !important; }
-
-
-/*TAB HISTORY  */
-
-.badge-open {
-  margin-left: 8px;
-  padding: 2px 6px;
-  border-radius: 10px;
-  font-size: .75rem;
-  background: var(--color-accent-openflag, #1976d2);
-  color: #fff;
-  white-space: nowrap;
-}
-.tab-history-time { margin-left: auto; 
-  opacity: .7; 
-  font-size: .85rem; }
 
 .tab-open-btn, .tab-focus-btn {
   border-radius: 4px; padding: 4px 6px; margin-right: 6px;
   background: var(--color-chip, #e0e0e0); color: var(--color-text, #111);
   font-size: .85rem; cursor: pointer; user-select: none;
-}
-
-#main-prompt {
-  width: 100%;
-  field-sizing: content;     /* auto height to fit content */
-  min-height: 140px;         /* start height */
-  padding: 10px 12px;
-  line-height: 1.4;
-  border: 1.5px solid var(--color-border, #e0e0e0);
-  border-radius: 8px;
-  resize: none;              /* user can’t drag-resize (optional) */
-  overflow: hidden;          /* no scrollbars when auto-sized */
-}
-
-#bm-title-input {  
-  background-color: var(--color-bg); 
-  font-size: var(--fs-2xl);
-}
-
-#bm-url-input   {  
-  background-color: var(--color-bg);
-  font-size: var(--fs-2xl);
-      
-}
-
-
-/* tiny delete chip on the right of custom engines */
-.engine-item {
-  position: relative;
-  display: flex;
-  align-items: center;
-  justify-content: space-between; /* text left, delete right */
-  gap: 8px;
-  font-weight: 500;
-
-
-}
-
-/* in case user needs to delete a custom engine */
-.engine-item .engine-delete {
-  font-weight: 700;
-  border: none;
-  background: transparent;
-  cursor: pointer;
-  line-height: 1;
-  padding: 2px 6px;
-  border-radius: 4px;
-  opacity: 0.65;
-}
-
-.engine-item .engine-delete:hover {
-  opacity: 1;
-  background: var(--hover-bg, rgba(0,0,0,0.06));
- 
-}
-
-/* target add subfolder button */
-.add-item
- {
-  background-color: rgb(52, 159, 52);
-  color: white;
-  font-size: var(--fs-sm);
-  padding-left: 20px;
-  padding-right: 20px;
-  border-radius: 8px;
-  padding-top: 2px;
-  padding-bottom: 2px;
-  border-color: black;
-  cursor: pointer;
-}
-
-.add-item:hover{
-   background-color: rgb(5, 145, 5);
-   cursor: pointer;
 }
 
 /* target subfolder add text */
@@ -3708,139 +838,6 @@ box-shadow: 0 2px 8px #1976d211;
    Main Bookmark Modal  (similar look to Save Bookmark modal)
    Works in light/dark via existing theme tokens
    ───────────────────────────────────────────────────────────── */
-/* ───────────────────────────────────────────────
-   Main Bookmark Modal (JS-generated version)
-   ─────────────────────────────────────────────── */
-.bookmark-modal-body{
-  /* layout only */
-  padding: 14px 16px 16px;
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  margin: 0;
-  box-sizing: border-box;
-
-  /* IMPORTANT: do NOT be a second card */
-  background: transparent;
-  border: 0;
-  border-radius: 0;
-  box-shadow: none;
-  width: auto;
-  max-height: none;
- 
-  background: var(--background-color);
-
-}
-
-/* Fields & labels */
-.bm-field {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  margin-bottom: 6px; 
-}
-.bm-label {
-  font-weight: 600;
-  
-  color: var(--color-text-light);
-}
-
-/* Inputs & textareas */
-.bm-input, .bm-select {
-  width: 100%;
-  box-sizing: border-box;
-  padding: 8px 10px;
-  border: 1px solid var(--color-border);
-  border-radius: 6px;
-  
-  background: var(--color-input);
-  color: var(--color-text);
-  resize: vertical;
-
-  background:red;
-
-}
-.bm-input:focus, .bm-select:focus {
-  border-color: var(--color-primary);
-  box-shadow: 0 0 0 2px var(--focus-ring);
-  outline: none;
-}
-.bm-textarea {
-  min-height: 2.5em;
-  line-height: 1.3;
-  white-space: pre-wrap;
-  word-break: break-all;
-   background-color: var(--color-bg);
-   background-color: var(--color-input); 
-    font-size: var(--fs-2xl);
-}
-
-
-/* Checkbox label */
-.bm-checkbox {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  font-size: var(--fs-xxs);
-  color: var(--color-text-light);
-}
-
-/* Buttons */
-.bm-btn {
-  appearance: none;
-  border: 0px solid var(--color-border); 
-  /*stop black borders everywhere on buttons with 0px */
-  
-  background: var(--color-card-alt); 
-  color: white;
-  border-radius: 8px;
-  padding: 8px 10px;
-  margin-bottom: 10px;
-  font-size: var(--fs-sm);
-  cursor: pointer;
-  transition: background .15s, filter .15s, transform .05s;
-  white-space: nowrap;
-}
-
-
-.bm-btn:hover { filter: brightness(1.08); }
-.bm-btn:active { transform: translateY(1px); }
-.bm-btn-block { width: 100%;
- }
-
-/* manage bookmarks export button */
-.btn-export {
-  background: rgb(164, 0, 142);
-  border-color: #000000;
-  color: #fff;
-}
-.btn-export:hover{ 
-   background: rgb(117, 0, 102);
-}
-
-/* manage bookmarks save and roll over buttons */
-.bm-btn-primary, #bm-save {
-  background: rgb(0, 148, 57);
-  /* border-color: #000000; */
-  color: #fff;
-
-}
-.bm-btn-primary:hover, #bm-save { 
-  background: #007139; }
-
-/* Two-column button grid (Open/Delete pairs) */
-.bm-row-two {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 6px;
-}
-
-/* Select */
-.bm-select {
-  padding: 6px 8px;
-  background-color: var(--color-bg);
-  height: 30px;
-}
 
 /* Dark/light theme integration */
 html[data-theme="dark"] {
@@ -3853,129 +850,6 @@ html[data-theme="dark"] {
   --color-text-light: #aaa;
 }
 
-/* blue open button left */
-#bookmark-open{
-  background: #685ef9;
-  border-color: #000000;
-  color: #fff;
-}
-#bookmark-open:hover{
-   background: #2c16d3;
-}
-
-/*blue open button right hand*/
-#modal-open-all-marked{
-  background: #685ef9;
-  border-color: #000000;
-  color: #fff;
-}
-#modal-open-all-marked:hover{
-   background: #2c16d3;
-}
-
- #bookmark-delete{
-  background: #dd192c;
-  /*border-color: #000000;*/
-  color: #fff;
- }
-
- #bookmark-delete:hover{
-  background: #ab0c26;
- }
-
-/*  delete all selected button*/
-.bm-btn-danger {
-  background: #c62828;
-  border-color: #c62828;
-  color: #fff;
-}
-
-.bm-btn-danger:hover { 
-   filter: brightness(1.05); 
-  }
-
-#bookmark-delete-all-marked, 
- .bm-btn-danger{
-background: #dd192c;
-  border-color: #000000;
-  color: #fff;
- }
-
- #bookmark-delete-all-marked:hover,
- .bm-btn-danger:hover {
-  background: #ab0c26;
- }
-
- 
-
-/* Style the collapsed <select> control */
-.bm-select {
-  background: var(--color-input);
-  color: var(--color-text);
-  border: 1px solid var(--color-border);
-  border-radius: 6px;
-  padding: 6px 8px;
-}
-
-/* Help the UA pick the correct native palette for form controls */
-html[data-theme="dark"] .bm-select { color-scheme: dark; }
-html[data-theme="light"] .bm-select,
-:root:not([data-theme]) .bm-select { color-scheme: light; }
-
-/* Many browsers also honor option styling */
-.bm-select option {
-  background: var(--color-card);
-  color: var(--color-text);
-}
-
-/* (Optional) nicer arrow without changing behavior */
-.bm-select {
-  appearance: none;
-  background-image:
-    linear-gradient(45deg, transparent 50%, currentColor 50%),
-    linear-gradient(135deg, currentColor 50%, transparent 50%);
-  background-position:
-    calc(100% - 18px) 50%,
-    calc(100% - 12px) 50%;
-  background-size: 6px 6px, 6px 6px;
-  background-repeat: no-repeat;
-  padding-right: 28px; /* room for arrow */
-}
-
- 
- 
-
-.modal-header, .modal-row, .modal-actions{
-background-color: var(--color-card) ;
-
-    background: var(--background-color);
-
-padding-left: 10px;
- 
-padding-bottom: 10px;
-font-size: 1rem;
- 
-
-}
-
- 
-
-/* Fixed header (title + URL) */
-.modal-header {
-  font-size: 1.2rem;
-  padding: 10px 16px 0;
-  flex: 0 0 auto;              /* do not grow/shrink */
-  display: grid;
-  gap: 8px;
-  text-align: center;
-
-  background: var(--background-color);
-}
-
-.modal-export-folder{
-color: black;
-}
-
 
 /* Export pop-up text box. Light theme overrides this to white below. */
 #export-textarea {
@@ -3984,61 +858,7 @@ background-color: var(--background-color-alt);
 }
 
 
-#suggestions-control{
-  padding-left: 30px;
-  padding-right: 30px;
-}
-
-/* keep the confirm-modal hidden*/
-#confirm-modal,
-#confirm-modal.hidden {
-  display: none !important;
-  visibility: hidden !important;
-  position: fixed !important;
-  inset: 0 !important;
-  z-index: -1 !important;
-}
-
-
-/* Absolute kill switch for the legacy modal, even if someone toggles classes */
-#confirm-modal { display: none !important; }
-
 /*end Main Bookmark Modal styles */
-/* Full-screen overlay */
-.modal-backdrop{
-  position: fixed;
-  inset: 0;
-  z-index: 12000;
-  background: rgba(0,0,0,0.35);
-  overflow: auto;
-  display: flex;
-  justify-content: center;
-  align-items: flex-start;
-  padding: 16px;
-  
-}
- 
-#bookmark-modal{
-  width: min(92vw, 550px);
-  min-width: 280px;
- 
-  max-height: calc(100vh - 32px);
-  overflow: auto;
-
-  font-size: var(--fs-sm);
-  padding: 10px;
-
-  background: rgb(208, 207, 207);
-  border-radius: 10px;
-  box-shadow: 0 2px 12px rgba(25,118,210,0.18), 0 1.5px 6px #0002;
-}
- 
-
- 
-
-.bookmark-modal-body {          /* keep your existing styles */
-  margin: 0;                    /* important: no external margins */
-}
 
  
 @keyframes fade-in {
@@ -4061,14 +881,6 @@ background-color: var(--background-color-alt);
   to {
     transform: scale(1);
     opacity: 1;
-  }
-}
-
-/* accessibility: respect reduced motion */
-@media (prefers-reduced-motion: reduce) {
-  .modal-backdrop,
-  .bookmark-modal-body {
-    animation: none !important;
   }
 }
 
@@ -4110,17 +922,13 @@ background-color: var(--background-color-alt);
     
 .options-section label { display: block; margin: 0.3em 0 0.3em 0; font-weight: 500;  color:var(--color-text);}
     
-.about-section, .privacy-section { font-size: 1.35em;  color:var(--color-text); padding-bottom: 0.0em; }
+.about-section { font-size: 1.35em;  color:var(--color-text); padding-bottom: 0.0em; }
     
 
 
 .options-page {
   min-height: 100vh;
   padding: 10px 0;   /* 10px gap top and bottom */
-}
-
-.options-page-link{
-  display: inline;
 }
 
  .form-row {
@@ -4181,35 +989,16 @@ background-color: var(--background-color-alt);
 
 /* Make each history row a single-line flex row */
 .tab-search-result {
-  display: flex;
-  align-items: center;
   gap: 8px;                  /* small, consistent gaps */
   min-height: 28px;
   width:98%;
 }
 
-/* 2) Fixed-width badge slot (the badge may be empty) */
+
 .badge-slot {
-  display: inline-flex;
-  align-items: center;
   justify-content: flex-start;
-  width: 40px;               /* fits "Open ×99" comfortably; tweak to taste */
-  flex: 0 0 40px;
-}
-
-/* Your existing badge styling */
-.badge-open {
-  margin-left: 0;            /* moved margin to the time box below */
-  padding: 2px 6px;
-  border-radius: 10px;
-  font-size: .75rem;
-  background: var(--color-accent-openflag, #1976d2);
-  color: #fff;
-  white-space: nowrap;
-}
-
-
-.badge-slot { display:inline-flex; align-items:center; min-width:64px; }
+  width: 40px;
+  flex: 0 0 40px; display:inline-flex; align-items:center; min-width:64px; }
 
 .badge{
   font-size: 11px;
@@ -4218,16 +1007,6 @@ background-color: var(--background-color-alt);
   font-weight: 600;
   user-select: none;
   white-space: nowrap;
-}
-
-.badge-active{
-  background: rgba(0,0,0,.08);
-   background: var(--color-accent-openflag, #1976d2);
-    color: #fff;
-}
-
-.badge-reopen{
-  background: rgba(0,0,0,.12); /* you can swap to your accent color later */
 }
 
 
@@ -4242,7 +1021,7 @@ background-color: var(--background-color-alt);
   white-space: nowrap;
   font-variant-numeric: tabular-nums; /* steadier digits if font supports */
 }
-.tab-history-time {
+.tab-history-time { margin-left: auto;
   opacity: .7;
   font-size: .85rem;
   white-space: nowrap;
@@ -4251,10 +1030,14 @@ background-color: var(--background-color-alt);
 }
 
 /* Favicon + text that come after the left cluster */
-.tab-search-favicon { width: 16px; height: 16px; flex: 0 0 auto; }
+.tab-search-favicon {
+  flex-shrink: 0; width: 16px; height: 16px; flex: 0 0 auto; }
 
-.tab-search-title { 
-  white-space: nowrap; 
+.tab-search-title {
+  font-size: 1.4em;
+  color: var(--color-text, #222);
+  max-width: 440px;
+   cursor: pointer; 
   min-width: 0;              /* enables ellipsis inside flex */
   overflow: hidden;
   text-overflow: ellipsis;
@@ -4264,8 +1047,11 @@ background-color: var(--background-color-alt);
 }
 
 .tab-search-url {
+  font-size: 0.9em;
+  color: var(--color-text, #666);
+  max-width: 200px;
+   cursor: pointer;
   opacity: .75; 
-  white-space: nowrap; 
   min-width: 0;              /* enables ellipsis inside flex */
   overflow: hidden;
   text-overflow: ellipsis;
@@ -4303,245 +1089,18 @@ background-color: var(--background-color-alt);
   padding: 8px 12px;
 }
 
-/* Keep clock left, settings right */
-.top-slot.left  { justify-self: start; }
-.top-slot.center{ justify-self: center; }
-.top-slot.right { justify-self: end; }
 
+/* Search pills row (middle) */
 
-/* Pro chips row (middle) */
-/* Make every chip inside the pro-tools row behave the same */
-#pro-tools > * {
-  display: inline-flex;            /* anchors and divs render the same */
-  align-items: center;
-  gap: 8px;
-}
-
-/* Give the basic chip look to anchors (AI, upgrade, etc.) */
-
-#pro-tools { display: flex; 
-  flex-wrap: 
-  wrap; gap: 4px 8px; 
-  }
+/* The search pills row */
 /*keep separation between chips*/
 
-#pro-tools > a.ctl {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  height: 30px;
-  padding: 0 12px;
-  border: 1.5px solid var(--color-border);
-  border-radius: 8px;
-  background: var(--color-card);
-  color: var(--color-text);
-  text-decoration: none;
-  box-shadow: 0 1px 4px var(--color-shadow);
-  cursor: pointer;
-  white-space: nowrap;
-  appearance: none; -webkit-appearance: none; -moz-appearance: none;
-
-}
-
-
-#upgrade-banner {
-  display: inline-flex;
-  align-items: center;
-  padding: 4px 10px;
-  border-radius: 999px;
-  text-decoration: none;
-  background: color-mix(in oklab, var(--color-accent, #2563eb) 12%, transparent);
-  border: 1px solid color-mix(in oklab, var(--color-accent, #2563eb) 50%, transparent);
-  color: var(--color-text);
-  box-shadow: 0 1px 4px color-mix(in oklab, var(--color-shadow, #000) 12%, transparent);
-}
-
-
-/* Input “chips” (your search containers) should not blow up the row */
-#pro-tools .ctl input {
-  /* prevents inputs from stretching the whole row */
-  max-width: 160px;                /* tweak search chip width */
-  width: 18rem;                 /*   a nice default */
-}
-
-
-/* Upgrade banner (middle) — visible when not pro */
-.upgrade-banner {
-  display: inline-flex;
-  align-items: center;
-  padding: 8px 12px;
-  border-radius: 999px;
-  font-size: .9rem;
-  text-decoration: none;
-  background: color-mix(in oklab, var(--color-accent, #2563eb) 12%, transparent);
-  border: 1px solid color-mix(in oklab, var(--color-accent, #2563eb) 50%, transparent);
-  color: var(--color-text);
-  box-shadow: 0 1px 4px color-mix(in oklab, var(--color-shadow, #000) 12%, transparent);
-}
 
  
 
-.trial-msg
-{background: yellow;
-color: var(--color-alt);}
-
-/* Thin trial banner (row above) */
-.trial-banner {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  border-radius: 6px;
-  font-size: .9rem;
-  padding: 2px 5px;
-  
-  margin-bottom: 10px;
-  /*background: color-mix(in oklab, var(--color-accent, #2563eb) 10%, transparent);*/
-  border: 1px solid var(--color-border);
-
-  background: yellow;
-  color: var(--color-alt);
-
-  text-decoration: none;
-}
-
-/* Only this middle phrase gets an underline */
-#trial-banner .trial-link-text {
-  text-decoration: underline;
-}
-
-/* Explicitly no underline on days text (belt & suspenders) */
-#trial-banner .trial-days {
-  text-decoration: none;
-}
-
-
-.trial-banner .trial-link {
-  text-decoration: underline;
-  font-weight: 600;
-}
 
 /* Hide helpers driven by JS */
 .hidden { display: none !important; }
-
-/* Optional: when not pro, you could also hide .pro-only by container class:
-   .is-not-pro .pro-only { display: none !important; }
-*/
-
-/* Defaults */
-#trial-banner { display: none; }
-#upgrade-banner { display: none;
-background: yellow;
-color: var(--color-alt);
-}
-
-/* Pro active */
-body.is-pro     #pro-tools      { display: inline-flex; }
-body.is-pro     #upgrade-banner { display: none; }
-body.is-pro.is-trial #trial-banner { display: flex; }
-
-/* Not Pro */
-body.is-not-pro #pro-tools      { display: none; }
-body.is-not-pro #upgrade-banner { display: inline-flex; }
-body.is-not-pro #trial-banner   { display: none; }
-
-
-/* Pro-only controls */
-body.is-pro .pro-only        { display: initial; } /* or flex/inline-flex as needed */
-body.is-not-pro .pro-only    { display: none; }
-
-/* Center-slot upgrade banner swap */
-body.is-pro     #upgrade-banner { display:none; }
-body.is-not-pro #upgrade-banner { display:flex; } /* or block */
-
-/* Thin trial ribbon (if/when you add a stored flag) */
-body.is-trial #trial-banner { display:block; }
-
- /* ===== Export Modal ===== */
-.export-backdrop {
-  position: fixed;
-  inset: 0;
-  background: rgba(0,0,0,.35);
-  z-index: 13999;
-}
-
-.export-dialog {
-  position: fixed;
-  top: 10%;
-  left: 50%;
-  transform: translateX(-50%);
-  width: min(560px, 92vw);
-  max-height: min(80vh, 700px);
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
-  z-index: 14000;
-
-  /* theme-aware surface */
-  background: var(--color-card, #fff);
-  color: var(--color-text, #111);
-  border: 1px solid var(--color-border, #e0e0e0);
-  border-radius: 12px;
-  box-shadow: 0 4px 18px rgba(0,0,0,.28);
-  font-family: system-ui, -apple-system, Segoe UI, Roboto, "Helvetica Neue", Arial, sans-serif;
-}
-
-.export-header {
-  padding: 16px;
-  border-bottom: 1px solid var(--color-border, #e0e0e0);
-  background: var(--color-bg-alt, #f3f3f3);
-  flex: 0 0 auto;
-  ext-align: center;
-}
-
-.export-header h3 {
-  margin: 0;
-  font-size: 1rem;
-  font-weight: 600;
-}
-
-.export-body {
-  padding: 12px;
-  background: var(--color-card, #fff);
-  overflow-y: auto;
-  flex: 1 1 auto;
-}
-
-.export-textarea {
-  width: 100%;
-  min-height: 100px;
-  height: auto;              /* JS will auto-size */
-  resize: none;
-  overflow: hidden;
-  border: none;
-  outline: none;
-  box-sizing: border-box;
-  line-height: 1.4;
-  font-size: var(--fs-md);
-  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
-  background: var(--color-bg-alt, #f6f6f6);
-  color: var(--color-text, #111);
-  padding: 8px;
-  border-radius: 8px;
-}
-.export-footer {
-  padding: 12px;
-  border-top: 1px solid var(--color-border, #e0e0e0);
-  background: var(--color-bg-alt, #f9f9f9);
-
-  /* center actions, keep feedback on right */
-  display: grid;
-  grid-template-columns: 1fr auto 1fr;
-  align-items: center;
-  gap: 8px;
-}
-
-.export-actions {
-  grid-column: 2;                    /* center column */
-  display: inline-flex;
-  gap: 8px;
-  justify-content: center;
-}
 
 #copy-feedback {
   grid-column: 3;                    /* right column */
@@ -4570,44 +1129,22 @@ body.is-trial #trial-banner { display:block; }
 
 /* Theme-independent request: fixed green/red */
 .btn-copy {
-  background: #2e7d32;      /* green 700 */
+  background: var(--nm-green);
   color: #fff;
 }
-.btn-copy:hover { background: #1b5e20; }
+.btn-copy:hover { background: var(--nm-green-hover); }
 
 .btn-close {
-  background: #c62828;      /* red 700 */
+  background: var(--nm-red);
   color: #fff;
 }
-.btn-close:hover { background: #8e0000; }
+.btn-close:hover { background: var(--nm-red-hover); }
 
 /* Focus ring (both themes) */
 .btn:focus-visible {
   outline: 3px solid rgba(33, 150, 243, .28);
   outline-offset: 2px;
 }
-
-/* Dark theme refinements (if you use data-theme="dark") */
-:root[data-theme="dark"] .export-dialog {
-  background: var(--color-card, #1f1f1f);
-  color: var(--color-text, #eaeaea);
-  border-color: var(--color-border, #3a3a3a);
-  box-shadow: 0 8px 28px rgba(0,0,0,.6);
-}
-:root[data-theme="dark"] .export-header,
-:root[data-theme="dark"] .export-footer {
-  background: var(--color-bg-alt, #171717);
-  border-color: var(--color-border, #3a3a3a);
-  
-}
-:root[data-theme="dark"] .export-textarea {
-  background: var(--color-bg-alt, #141414);
-  color: var(--color-text, #eaeaea);
-
-  justify-content: center; /* Center grid items horizontally */
-}
-
-.bm-tile.moving { outline: 2px solid var(--color-accent); transition: outline 300ms ease; }
 
 
 /* Container (your .engine-combo or parent must be position:relative if you want absolute menu) */
@@ -4630,6 +1167,12 @@ body.is-trial #trial-banner { display:block; }
 .engine-menu.open { display: block;  z-index: 6001; }
 
 .engine-item {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-weight: 500;
   padding: 6px 10px;
   border-radius: 6px;
   cursor: pointer;
@@ -4638,48 +1181,8 @@ body.is-trial #trial-banner { display:block; }
 .engine-item:hover { background: var(--color-hover, rgba(0,0,0,.06)); }
 
 
-/*Add bookmark modal */
-#bm-save {
-  background: rgb(0, 148, 57);
-  border-color: #000000;
-  color: #fff;
-  font-size: 1rem;
-  padding-left: 40px;
-  padding-right: 40px;
-}
-
-#bm-save:hover { 
-  background: #007139; 
-}
-
-
   /* clear button for four search bars */
-
-  /* parent must be relatively positioned */
-.input-clear-wrap { position: relative; }
 /* the × button */
-
-
-.input-clear {
-  position: absolute;
-  right: 6px;
-  top: 50%;
-  transform: translateY(-50%);
-  border: 0;
-  background: transparent;
-  font-size: 18px;
-  line-height: 1;
-  cursor: pointer;
-  display: none;                 /* toggled by JS */
-  color: var(--color-text, #111); /* theme-aware */
-  opacity: 0.7;
-}
-.input-clear:hover,
-.input-clear:focus { opacity: 1; }
-.input-clear:focus {
-  outline: 2px solid var(--focus, #66f);
-  outline-offset: 2px;
-}
 
 /* color is handled by var(--color-text) above, which switches with [data-theme] */
 
@@ -4692,118 +1195,6 @@ body.is-trial #trial-banner { display:block; }
 
 
 /* === TAB-TO-BOOKMARK MODAL FINAL OVERRIDES === */
-
-/* Card: fixed-height flex column; scrolling only inside children */
-#tab-to-bookmark-modal .modal-card {
-  display: flex;
-  flex-direction: column;
-  width: min(560px, 96vw);
-  height: min(92vh, 720px);
-  max-height: min(92vh, 720px);
-  overflow: hidden; /* don't scroll the whole card; let inner areas scroll */
-}
-
-
-/* Middle: takes remaining space, but doesn't scroll itself */
-#tab-to-bookmark-modal .modal-scroll {
-  flex: 1 1 auto;
-  min-height: 0;
-  padding: 10px 16px 0;
-  display: flex;
-  flex-direction: column;
-  overflow: hidden; /* important: only folder-tree scrolls */
-}
-
-/* Field that wraps the folder-tree */
-#tab-to-bookmark-modal .field.field-tree {
-  flex: 1 1 auto;
-  min-height: 0;
-  display: flex;
-  flex-direction: column;
-}
-
-/* Folder tree: THIS is the scroll box */
-#tab-to-bookmark-modal .folder-tree {
-  flex: 1 1 auto;
-  min-height: 200px;    
-  max-height: 100%;
-  overflow-y: auto;    
-  margin-top: 6px;
-}
-
-/* Title + URL textareas: fixed to ~3 lines, scroll internally */
-#tab-to-bookmark-modal #bm-title-input,
-#tab-to-bookmark-modal #bm-url-input {
-  height: 3.9em;
-  max-height: 3.9em;
-  min-height: 2.9em;
-  overflow-y: auto;    /* show scroll if content is long */
-  resize: none;        /* don't let user drag them bigger */
-  white-space: pre-wrap;
-  word-break: break-word;
-}
-
-/* URL specifically: keep monospaced + break long URLs */
-#tab-to-bookmark-modal #bm-url-input {
-  font-family: ui-monospace, Menlo, Consolas, monospace;
-  word-break: break-all;
-}
-
-.allow-non-http{
-  font-size:var(--fs-md);
-}
-
-/* When Tabs dropdown is open: hide label + remove reserved padding */
-#find-tabs-container.is-open::before {
-  content: "";
-  
-
-}
-
-#find-tabs-container.is-open #tab-switcher-bar {
-  padding-left: 25px; /* enough space for the magnifier; match your icon offset */
-  /*this appears only in text entry mode 'type to search' */
- 
-   top: 55%;
-}
-
-
-/* Make containers positioning contexts */
-#find-tabs-container,
-#find-tabs-closed {
-  position: relative;
-  display: inline-block;
- 
-}
-
-/* Draw the label ("Tabs (4)" / "History (500)") inside the pill */
-#find-tabs-container::before,
-#find-tabs-closed::before {
-  content: attr(data-label);              /* <-- pulled from dataset.label */
-  position: absolute;
-  left: 25px;                             /* after the mag glass icon */
-  top: 50%;
-  transform: translateY(-50%);
-   
-  font-size: var(--fs-sm);
-
-  color: color-mix(in srgb, var(--color-text,#111) 100%, transparent);
-  pointer-events: none;                   /* clicks go through to the input */
-  white-space: nowrap;
-  font-weight: bold;
-/*  background: yellow; */
-}
-
-/* Inputs: give room for the label, then user text */
-#tab-switcher-bar,
-#tab-history-bar {
-  width: 160px;  /* slightly wider for these two */
-  padding-left: 20px;  /* enough space for "Tabs (999)" */
-  
-  font-weight: bold;
-  -webkit-text-fill-color: var(--color-text); /* big one for greyed-out rendering */
-  
-}
 
 
 /* Navmark branding image  at root */
@@ -4836,29 +1227,6 @@ body.is-trial #trial-banner { display:block; }
 :root[data-theme="dark"] .brand-for-light,
 :root:not([data-theme="dark"]) .brand-for-dark { display: none !important; }
 
-/* Small globe in the top-level "Navmark" breadcrumb */
-.breadcrumb-orb {
-  width: 1.1em;
-  height: 1.1em;
-  margin-right: 0.4em;
-  flex: none;
-  pointer-events: none;
-}
-
-/*debug and delete - speeds render currently*/
-.no-transitions * {
-  transition: none !important;
-  animation: none !important;
-}
-
-#ai-suggest {
-  cursor: pointer;
-}
-
-#ctl-datetime{
-  background: yellow;
-}
-
 /* for options.html return button */
 #return-floating {
   position: fixed;
@@ -4876,26 +1244,17 @@ body.is-trial #trial-banner { display:block; }
 }
 #return-floating:hover { opacity: 1; }
 
-
-.option-page-link{
-  color: var(--color-text); 
-}
-
-.option-page-link:hover{
-  color: black; 
-  background: yellow;
-}
-
 .option-page-link {
   color: var(--color-accent);
   text-decoration: underline;
 }
 .option-page-link:hover {
+  color: black; 
+  background: yellow;
   text-decoration-thickness: 2px;
 }
 
-.options-page h1 { 
-  margin-top: 0.5 em;
+.options-page h1 {
   margin-bottom: 0.4em;
   font-size: 30px;
 text-align: center;}
@@ -4927,15 +1286,21 @@ text-align: center;}
 
 .selected{background-color: var(--background-color-alt);}
 
-/* Panel: vertical layout */
-.dropdown-panel {
-  display: flex;
-  flex-direction: column; 
-}
-
 /* Keep the header and the scrollbar inside the panel's rounded corners.
    (overflow on the panel clips its children, never its own shadow.) */
 .dropdown-panel {
+background: var(--color-bg-alt);
+
+  border: 2px solid var(--dropdown-border, #e0e0e0) !important;
+  border-radius: 8px;
+  background-clip: padding-box;
+  box-shadow: 0 4px 24px rgba(25,118,210,.12), 0 1.5px 6px #0001;
+  z-index: 9999;
+  max-height: var(--dropdown-max-h, 70vh);
+  width: var(--breadcrumb-width);
+  max-width: var(--breadcrumb-width);
+  display: flex;
+  flex-direction: column;
   overflow: hidden;
 }
 
@@ -4952,23 +1317,14 @@ text-align: center;}
   z-index: 1;
 }
 
-/* Body: the only scrollable area */
+/* Body: the only scrollable area. Up and down only: no dropdown ever scrolls
+   sideways; rows that are too wide must shorten their text with "..." instead. */
 .dropdown-panel .dropdown-body {
   flex: 1 1 auto;
   overflow-y: auto;
+  overflow-x: hidden;
   max-height: calc(var(--dropdown-max-h, 70vh) - 50px); /* 50px for header taller/shorter */
    
-}
-
-
-/* Header already flex; title on left, hints + close on right */
-.dropdown-header {
-  display: flex;
-  align-items: center;
-  padding: 4px 8px;
-  border-bottom: 1px solid var(--color-border, #e0e0e0);
-  background: var(--color-bg, #ffffff);
-  
 }
 
 .dropdown-header .dropdown-title {
@@ -4995,15 +1351,16 @@ text-align: center;}
   height: 22px;
   border-radius: 50%;
   border: 1px solid var(--color-border, #888);
-  font-size: ver(--fs-2xl);
   
-  background-color: red;
+  background-color: var(--nm-red);
   color: white;
   font-weight: bold;
 }
 
+/* Hover: the red darkens, like the other red buttons (was a border color
+   change that only showed in dark theme). */
 .dropdown-close-btn:hover .dropdown-close-icon {
-  border-color: var(--color-accent, #1976d2);
+  background-color: var(--nm-red-hover);
 }
 
 .dropdown-close-btn {
@@ -5054,6 +1411,8 @@ body.dark .keycap {
 
 /* Screen-reader-only helper */
 .sr-only {
+  position: absolute !important;
+  background-color: red;
   position: absolute;
   width: 1px;
   height: 1px;
@@ -5067,80 +1426,30 @@ body.dark .keycap {
    
 }
 
-
-/* scope to the tabs dropdown to avoid side-effects elsewhere */
-#tab-switcher-dropdown .tab-search-result {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  width: 100%;
-  min-height: 28px;
-  box-sizing: border-box;
-  overflow-x: hidden;
- 
-}
-
-/* fixed-width action strip: never shrinks, never grows */
-#tab-switcher-dropdown .tab-actions {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  flex: 0 0 var(--tabs-actions-w, 160px); /* tweak width here */
-  min-width: var(--tabs-actions-w, 160px);
-  overflow-x: hidden;
-}
-
-/* main content flexes; can shrink; allows children to ellipsize */
-#tab-switcher-dropdown .tab-main {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex: 1 1 auto;
-  min-width: 0;          /* critical so inner items can shrink */
-  padding: 4px 6px;
-  border-radius: 6px;
-  cursor: pointer;
-  
-}
- 
-
-/* main content flexes; can shrink; allows children to ellipsize */
-#tab-switcher-dropdown .tab-main {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex: 1 1 auto;
-  min-width: 0;          /* critical so inner items can shrink */
-  padding: 4px 6px;
-  border-radius: 6px;
-  cursor: pointer;
-}
-
-
-/* hover highlight only on the clickable area */
-#tab-switcher-dropdown .tab-main:hover,
-#tab-switcher-dropdown .tab-main:focus {
-   
-  background: var(--tab-row-selected, #f0f7ff);
-}
-
-
-/* Ensure events land where we expect */
-#tab-switcher-dropdown .tab-search-result { pointer-events: auto; }
-#tab-switcher-dropdown .tab-actions { pointer-events: auto; overflow: hidden; } /* contain hit slop */
-#tab-switcher-dropdown .tab-main    { pointer-events: auto; display: flex; }
-
 /* If you earlier set .tab-search-result:hover background, neutralize row hover */
 #tab-switcher-dropdown .tab-search-result:hover { background: transparent; }
 
 
 #tab-switcher-dropdown .tab-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: 0 0 var(--tabs-actions-w, 160px);
+  min-width: var(--tabs-actions-w, 160px);
+  overflow-x: hidden; pointer-events: auto;
   position: relative;
   z-index: 1;                 /* explicit stacking, but contained by overflow */
   overflow: hidden;           /* critical so ::after inset doesn't spill over */
 }
 
 #tab-switcher-dropdown .tab-main {
+  align-items: center;
+  gap: 8px;
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 4px 6px;
+  border-radius: 6px;
+  cursor: pointer; pointer-events: auto; display: flex;
   position: relative;
   z-index: 0;
 }
@@ -5155,7 +1464,7 @@ body.dark .keycap {
 
 /* title and url get fixed columns; truncate with ellipsis */
 #tab-switcher-dropdown .tab-search-title {
-  flex: 0 0 var(--tabs-title-w, 440px);
+  flex: 0 1 var(--tabs-title-w, 440px); /* may shrink so the row fits the dropdown */
   max-width: var(--tabs-title-w, 440px);
   min-width: 0;                    /* allows ellipsis */
   overflow: hidden;
@@ -5166,7 +1475,7 @@ body.dark .keycap {
 }
 
 #tab-switcher-dropdown .tab-search-url {
-  flex: 0 0 var(--tabs-url-w, 220px);
+  flex: 0 1 var(--tabs-url-w, 220px); /* may shrink; ends in "..." instead of being cut off */
   max-width: var(--tabs-url-w, 220px);
   min-width: 0;
   overflow: hidden;
@@ -5207,6 +1516,13 @@ body.dark .keycap {
 
 /* 2) Base row in tabs dropdown (layout only) */
 #tab-switcher-dropdown .tab-search-result {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 28px;
+  box-sizing: border-box;
+  overflow-x: hidden; pointer-events: auto;
   position: relative;
   /* we already set display/gap/etc. above; no need to repeat */
 }
@@ -5240,121 +1556,24 @@ body.dark .keycap {
   margin: 0 8px;
 }
 
-.tab-lock-btn {
-  border: none;
-  background: transparent;
-  cursor: pointer;
-  font-size: 16px;
-  line-height: 1;
-}
-
-.tab-pin-indicator {
-  font-size: 16px;
-  line-height: 1;
-  opacity: 0.9;
-}
-
-.tab-close-btn.is-disabled {
-  opacity: 0.35;
-  cursor: not-allowed;
-
-}
-
-.tab-close-btn.is-disabled:hover {
-  filter: none;
-  background: black;
-}
-
 /* keep all three on one line */
 .tabs-bulk-actions{
   display: flex;
-  align-items: left;
   gap: 8px;
   flex-wrap: nowrap;          /* <-- key */
   white-space: nowrap;        /* extra safety */
 }
 
-.tabs-save-close-unpinned-btn,
-.tabs-save-close-all-btn,
-.tabs-close-unpinned-btn {
-  padding-left: 5px;
-  margin-left: 10px;
-  font-size: var(--fs-xs);
-  background: rgb(154, 160, 250);
-  border-radius: 5px;
-  border: 2px;
-  font-weight:400;
-}
-
-.tabs-close-unpinned-btn{
-  
-}
-
 
 /* adjust selector name to whatever ensureDropdownHeader uses */
-.dropdown-header,
-.tab-dropdown-header,
-.dropdown-title-row {
+.dropdown-header {
+  padding: 4px 8px;
+  border-bottom: 1px solid var(--color-border, #e0e0e0);
+  background: var(--color-bg, #ffffff);
   display: flex;
   align-items: center;
   justify-content: space-between; /* title left, button right */
   gap: 10px;
-}
-
-.close-unpinned-holder {
-  display: flex;
-  align-items: center;
-}
-
-/* pretty button */
-.tabs-save-close-unpinned-btn,
-.tabs-save-close-all-btn,
-.tabs-close-unpinned-btn {
-  font-size: var(--fs-sm);
-  color: white;
-  padding: 3px 10px;
-  border-radius: 5px;
-  border: none;
-  
-  background: var(--color-tab-ctl-btn-bg);
-  cursor: pointer;
-}
-
-.tabs-save-close-unpinned-btn:hover,
-.tabs-save-close-all-btn:hover,
-.tabs-close-unpinned-btn:hover {
-  filter: brightness(1.2);
-  font-weight: 400;
-}
-
-/*last make each button type different color*/
-.tabs-save-close-unpinned-btn,
-.tabs-save-close-all-btn{
-  background: rgb(0, 148, 57);
-}
-
-.tabs-close-unpinned-btn{
-   background: #ac1323;
-}
-
-.tabs-treat-pinned-checkbox {
-  width: 20px;
-  height: 20px; 
-  background-color: red;
-}
-
-.tabs-treat-pinned{
-  background: yellow;
-  width: 140px;
-  height: 30px;
-}
-
-
-/* grey out disabled close btn*/
-.tab-close-btn.is-disabled {
-  opacity: 0.35;
-  cursor: not-allowed;
-  filter: grayscale(1);
 }
 
 .tab-search-result .tab-close-warning {
@@ -5384,84 +1603,6 @@ body.dark .keycap {
   width: 22px;   /* tune */
   height: 22px;
   display: block;
-}
-
- /* Folder delete: full-screen overlay + centering */
-#folder-delete-modal {
-  position: fixed;
-  inset: 0;
-  z-index: 20000;
-
-  display: none;              /* JS toggles */
-  align-items: center;
-  justify-content: center;
-
-  padding: 24px;
-  background: rgba(0,0,0,.55);
-  backdrop-filter: blur(1px);
-}
-
-/* The dialog */
-#folder-delete-modal .modal-card {
-  width: min(520px, 92vw);
-  max-height: 86vh;
-  overflow: auto;
-
-  background: var(--color-card, #fff);
-  color: var(--color-text, #111);
-  border: 1px solid var(--color-border, #e0e0e0);
-  border-radius: 12px;
-  box-shadow: 0 10px 40px rgba(0,0,0,.25);
-
-  padding: 16px 18px;
-  box-sizing: border-box;
-
-  border-top: 6px solid #b00020;
-}
-
-#folder-delete-modal #folder-delete-title {
-  margin: 0 0 8px 0;
-  font-size: 1rem;
-  font-weight: 800;
-}
-
-#folder-delete-modal #folder-delete-message {
-  margin: 0 0 14px 0;
-  line-height: 1.35;
-}
-
-#folder-delete-modal #folder-delete-message::after {
-  content: "This cannot be undone.";
-  display: block;
-  margin-top: 8px;
-  font-weight: 800;
-  color: #b00020;
-}
-
-#folder-delete-modal .modal-actions {
-  display: flex;
-  justify-content: flex-end;
-  gap: 10px;
-  margin-top: 12px;
-}
-
-#folder-delete-cancel {
-  border: 1px solid var(--color-border, #e0e0e0);
-  background: transparent;
-  color: var(--color-text, #111);
-  border-radius: 8px;
-  padding: 8px 12px;
-  margin-right: 230px;
-  font-weight: 700;
-}
-
-#folder-delete-confirm {
-  border: 1px solid #b00020;
-  background: #b00020;
-  color: #fff;
-  border-radius: 8px;
-  padding: 8px 12px;
-  font-weight: 800;
 }
 
 
@@ -5522,48 +1663,11 @@ body.dark .keycap {
 
 
 /* multidrag css multi drag*/
-/* multi drag ghost container */
-.drag-ghost-multi {
-  position: absolute;
-  top: -9999px;
-  left: -9999px;
-  pointer-events: none;
-}
-
-/* each stacked layer should look like a card snapshot */
-.drag-ghost-layer {
-  box-shadow: 0 6px 18px rgba(0,0,0,0.18);
-  border-radius: 12px;
-}
-
-/* badge */
-.drag-ghost-badge {
-  position: absolute;
-  right: -38px;
-  top: -38px;
-  font-size: 12px;
-  font-weight: 700;
-  padding: 4px 8px;
-  border-radius: 999px;
-  background: rgba(0,0,0,0.75);
-  color: #fff;
-}
-
-/* grid feedback while dragging a multi-selection */
-.bookmark-card.drag-selected {
-  outline: 2px solid rgba(0, 120, 255, 0.65);
-  outline-offset: 2px;
-}
 
 
 /*ghosts during multicard drag */
 
 /* subtle emphasis on all selected items during a multi-drag */
-/* grid feedback while dragging a multi-selection */
-.bookmark-card.drag-selected {
-  outline: 2px solid rgba(0, 120, 255, 0.65);
-  outline-offset: 2px;
-}
 
 /* the multi-drag ghost container (offscreen) */
  /* multi drag ghost container */
@@ -5594,11 +1698,6 @@ body.dark .keycap {
   font-weight: 800;
   color: rgba(255,255,255,0.95);
   text-shadow: 0 2px 8px rgba(0,0,0,0.55);
-}
-
-/* slightly dim unselected when there is a selection */
-.bookmark-grid.has-selection .bookmark-card:not(.bookmark-marked) {
-  opacity: 0.52;
 }
 
 /* ──────────────────────────────────────────────
@@ -5662,53 +1761,6 @@ body.dark .keycap {
   text-align: center;
 }
 
-/* CTA: clear, friendly, not "danger" */
-.bm-hovercard__cta{
-  display: block;
-  width: 90%;
-  padding: 9px 10px;
-  border-radius: 10px;
-
-  border: 1px solid var(--color-border);
-  background: rgba(255,255,255,0.06);
-  color: inherit;
-
-  background: rgb(0, 148, 57);
-  border-color: #000000;
-  color: #fff;
-
-  cursor: pointer;
-  user-select: none;
-
-  font-size: var(--fs-sm);
-  font-weight: 600;
-  line-height: 1.2;
-
-  /* looks like a single intentional action row */
-  text-align: center;
-
-  transition: background 120ms ease, border-color 120ms ease, transform 120ms ease;
-}
-
-.bm-hovercard__cta:hover{
-  background: rgba(255,255,255,0.10);
-   background: #007139;
-}
-
-.bm-hovercard__cta:active{
-  transform: translateY(1px);
-}
-
-/* Keyboard accessibility */
-.bm-hovercard__cta:focus{
-  outline: none;
-}
-
-.bm-hovercard__cta:focus-visible{
-  outline: 2px solid var(--color-accent, #4f86ff);
-  outline-offset: 2px;
-}
-
 /* Tips: two short, quiet lines of how-tos */
 .bm-hovercard__tips{
   margin: 8px 0 0;
@@ -5730,193 +1782,12 @@ body.dark .keycap {
   }
 }
 
-.bookmark-card .hover-actions { opacity: 0; pointer-events: none; }
-.bookmark-card:hover .hover-actions { opacity: 1; pointer-events: auto; }
-
-
-.bm-hovercard__dismiss{
-  margin-top: 8px;
-  font-size: 0.6875rem; /* 11px */
-  opacity: 1;
-  text-align: center;
-  cursor: pointer;
-  user-select: none;
-  padding: 4px 0px;
-  border-radius: 8px;
-  border: 1px solid rgba(127,127,127,.25);
-  
-  background-color: #b00101; 
-  color: white;
-  border-color: #000000;
-  /*font-weight: bold;*/
-}
-
-.bm-hovercard__dismiss:hover{ 
-  opacity: 1; 
-  background: #ab0c26;
-  
-}
-
-.bm-hovercard__dismiss:focus-visible{
-  outline: 2px solid var(--color-accent, #4f86ff);
-  outline-offset: 2px;
-}
-
-
-.bm-create-cancel{
-  background: red;
-}
-
-.bm-create-cancel:hover{
-  background: orange;
-}
-
 
 /*new general multi close tab folder bookmarks modal*/
-/* Shared overlay modal wrapper */
-.nm-modal {
-  position: fixed;
-  inset: 0;
-  display: none;              /* JS toggles to flex */
-  align-items: center;
-  justify-content: center;
-  padding: 18px;
-  background: rgba(0,0,0,.35);
-  z-index: 20000;
-
-  border-color: yellow;
-  border-width: 2px;
-  
-
-}
 
 /* Make your existing card look like a dialog */
 
-.modal-card{
- 
-}
-
-
-.nm-modal .modal-card {
-  width: min(450px, 92vw);
-  max-height: 85vh;
-  overflow: auto;
-  border-radius: 14px;
-  box-shadow: 0 16px 48px rgba(0,0,0,.25);
-
-  background: var(--background-color);
-   
-  padding:20px;
-
-    border: 8px solid red;
- }
-
-/* Buttons area */
-.nm-modal .modal-actions {
-  display: flex;
-  justify-content: flex-end;
-  gap: 10px;
-  margin-top: 14px;
-
-    
-  align-items: center;
-  background: var(--background-color);
-
-}
-
-/* Optional: make OK button look “danger” if you toggle a class */
-#nm-confirm-ok.btn-danger {
-  background: #d92c2c;
-  color: white;
-  border: none;
-}
-
-
-#nm-confirm-modal {
-  position: fixed;
-  inset: 0;
-  display: none;          /* default hidden */
-  align-items: center;
-  justify-content: center;
-  background: rgba(0,0,0,.55);
-  z-index: 20000;
-  padding: 24px;
-}
-
-#nm-confirm-title{
-  padding-left: 20px; 
-  font-size: var(--fs-lg);
-  color: var(--color-text);
-
-}
-
-#nm-confirm-message{
-  padding-left: 20px;
-  font-size: var(--fs-lg);
-  color: var(--color-text);
-}
-
-#nm-confirm-ok {
-  background: #b00020;
-  color: #fff;
-  font-weight: 800;
-  border-radius: 8px;
-  padding:10px;
-}
-#nm-confirm-ok:hover{
-  opacity: 0.8px;
-  background: #cd0707;
-}
-
-
-#nm-confirm-cancel {
-  background: transparent;
-  border: 1px solid var(--color-border);
-  color: var(--color-text);
-  border-radius: 8px;
-  margin-right: auto;
-  padding:10px;
-  background: grey;
-
-}
-
-#nm-confirm-cancel:hover{
-  opacity: 0.8px;
- background: rgb(180, 180, 180);
-}
-
-#nm-confirm-modal.alert .modal-actions { 
-  justify-content: center; 
-}
-
 /*---- fade search pills when dropdowns are down -----*/
-
-/* Make these feel like typing fields, not buttons */
-.find-search-input {
-  cursor: text;
- /* caret-color: auto; */
- 
-}
-
-/* Placeholder should look like a hint, not a label */
-.find-search-input::placeholder {
-  opacity: 0.45;          /* strong fade */
-  font-weight: 500;
-}
-
-/* On focus: loud, clear “you can type” affordance */
-.find-search-input:focus {
-  outline: none;
-  box-shadow: 0 0 0 3px rgba(0,0,0,.14);
-}
-
-/* When dropdown is open, fade placeholder even more */
-.find-search-input.dropdown-open::placeholder {
-  opacity: 1.0;
-   
-
-
-}
 
 
 /* How-To page: collapsible detail sections (click a heading to open) */

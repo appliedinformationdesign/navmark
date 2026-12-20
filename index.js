@@ -1,11 +1,51 @@
-//index.js
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2025-2027 Miles Hochstein
+// Navmark by Applied Information Design · https://appliedinformationdesign.com
+
+// index.js — the main Navmark page (index.html: the new tab page).
+//
+// Everything you see on the new tab page is driven from here: the top bar
+// (clock, the Bookmarks / Folders / Tabs / Recent search pills and their
+// dropdowns, web search, the Settings menu), the breadcrumb and neighbor-folder
+// dots, the bookmark grid and folder cards, drag and drop, and the bookmark
+// pop-ups (hover pop-up, Bookmark Manager, Add New Bookmark, Add Folder).
+//
+// Rough map, top to bottom (search for these names to jump there):
+//   - imports, global constants and shared state (`let currentFolderId`, ...)
+//   - scroll lock, Esc router, drag auto-scroll, dragSettled
+//   - reflowGridFromOrder: re-lay the grid after a reorder
+//   - Dropdowns manager (used by Tabs), ensureDropdownHeader (shared header)
+//   - setup functions, mapChromeTreeToFolderTree (Chrome tree -> Navmark tree)
+//   - renderFolderView: draws a folder's page; renderBookmarkCard, renderFolderCard
+//   - hover pop-up (buildPreview), drag and drop (bindDragAndDrop, bindGridGapDrops)
+//   - renderBreadcrumb, renderSiblingNav (neighbor-folder dots), grid columns
+//   - Add Folder pop-up, Bookmark Manager / Add New Bookmark (showBookmarkModal)
+//   - URL checking (normalizeUrlForBookmark), export, folder pickers
+//   - search dropdowns: findBookmarks, findTabs (+ Save and Close Tabs),
+//     findHistorySearch (Recent), findFolders
+//   - web search (initSearchEnginesUI), Settings menu (initHelpMenuUI)
+//   - Navmark dialogs (navmarkConfirm, navmarkAlert, nmNotice)
+//   - startup: guardNewTabThenBoot -> loadConfigThenBoot -> onReady
+//
+// Some modules hold their own parts: folderList.js (folder quick list),
+// gridFolders.js (folders inside the grid), settingsPanel.js / settingsForm.js
+// (Settings), clickHistory.js (My Bookmark Use), aipublic.js (Discover), and
+// utils/ (search engines, theme, Bookmarks Bar lookup, usage counts, drag scroll).
+//
+// Storage keys used here include bookmarkUserOrder<folderId> (local: the drag
+// order of a folder, which Navmark keeps; Chrome's own order is not changed),
+// markedBookmarks (local: selected bookmarks) and the settings in storage.sync.
+//
+// Note: this file is large and has older code left in it. Anything described in
+// a comment as "not called", "leftover" or "old" is unused; see the Code quality
+// log in the plan doc before relying on it.
 // @ts-check
 // above: encourage VScode to highlight unattached function calls
 // Navmark
 
 import { openPublicAIModal } from './aipublic.js';
 import { openSettingsPanel } from './settingsPanel.js';
-import { openClickHistory, closeClickHistory } from './clickHistory.js';
+import { openClickHistory } from './clickHistory.js';
 import {
      recordBookmarkOpens,
      getBookmarkUsage,
@@ -54,8 +94,9 @@ import {
 //-- global CONST DEFINITIONS HERE --
 const folderGrid = document.getElementById('folder-grid');
 const bookmarkGrid = document.getElementById('bookmark-grid');
-const navStack = [];
 const IGNORE_ARTICLES = /^(the|a|an)\s+/i; //for sibling sort
+// Title helpers for sorting the neighbor-folder dots A to Z: cleanTitle gives
+// "Untitled" for empty names; sortKey also drops a leading "The", "A" or "An".
 const cleanTitle = (t) => t?.trim() || 'Untitled'; //sibling sort
 const sortKey = (t) => cleanTitle(t).replace(IGNORE_ARTICLES, '').toLowerCase(); //sibling sort
 const navContainerId = 'sibling-nav-bar'; //sibling sort race condition prevent
@@ -65,6 +106,8 @@ const collator = new Intl.Collator(undefined, { sensitivity: 'base', numeric: tr
 
 const DEV = localStorage.DEV_LOGS === '1';
 
+// Developer logging: these print only when localStorage.DEV_LOGS is '1',
+// so normal users see a quiet console. log, debug and warn mirror console.*.
 const log = (...a) => DEV && console.log(...a);
 const debug = (...a) => DEV && console.debug(...a);
 const warn = (...a) => DEV && console.warn(...a); // optional for noisy warns
@@ -85,28 +128,33 @@ const DEFAULT_SETTINGS = { [KEY_USE_NAVMARK_ON_NEW_TAB]: true };
 
      let activeLocks = 0;
 
+     // Adds the CSS class that stops the page behind a dropdown from scrolling.
      function applyLock() {
           document.documentElement.classList.add('dropdown-lock');
           document.body.classList.add('dropdown-lock');
      }
 
+     // Removes the scroll-stop class so the page scrolls again.
      function clearLock() {
           document.documentElement.classList.remove('dropdown-lock');
           document.body.classList.remove('dropdown-lock');
      }
 
+     // Counts one more open dropdown; the first one turns the scroll lock on.
      function lock() {
           activeLocks++;
           log('[lock] +1 →', activeLocks); // use log for now
           if (activeLocks === 1) applyLock();
      } //lock background scroll
 
+     // Counts one dropdown closing; the lock comes off when none are left open.
      function unlock() {
           if (activeLocks > 0) activeLocks--;
           log('[lock] -1 →', activeLocks);
           if (activeLocks === 0) clearLock();
      } //unlock background scroll when dropdown closes
 
+     // Forgets all locks at once (used when the page is hidden or unloaded).
      function reset() {
           activeLocks = 0;
           clearLock();
@@ -192,7 +240,7 @@ window.__DBG = {
 
      // IDs the grid currently shows (what the user sees)
      domIds() {
-          const grid = document.querySelector('#grid-container');
+          const grid = document.querySelector('#bookmark-grid');
           if (!grid) return [];
           return [...grid.querySelectorAll('.bookmark-card[data-bmid]')].map(
                (el) => el.dataset.bmid
@@ -259,22 +307,6 @@ scrim?.addEventListener('pointerdown', () => window.__closeAIModal?.());
 })();
 
 ////////////////////////////////////////////////////////////////////////////////////
-/** syncUserOrderWithChrome(folderId, options?)
- * Reconciles user order with live Chrome children for a folder.
- * - Preserves user-defined order for IDs that still exist.
- * - Removes IDs that no longer exist in Chrome (deleted/moved elsewhere).
- * - Appends any new Chrome bookmark IDs (not present in user order) to the end (or in Chrome order).
- * - Never reorders existing overlapping portion of the user array.
- *
- * @param {string|number} folderId
- * @param {Object} [opts]
- * @param {'end'|'chrome'} [opts.appendMode='end']  Where to place new IDs absent from user order:
- *        - 'end'   → append in the order Chrome returns (natural children order) but after all user-kept IDs
- *        - 'chrome'→ rebuild as [userKeptIds in their order, then remaining chromeIds in Chrome's native order]
- * @param {boolean} [opts.write=true]  If false, returns the repaired array without writing.
- * @param {boolean} [opts.log=false]   If true, console.debugs what changed.
- * @returns {Promise<{before: string[], after: string[], added: string[], removed: string[], deduped: string[]}>}
- */
 
 //manage favicon toggle
 let USE_FAVICON_SERVICE = true;
@@ -290,8 +322,8 @@ chrome.storage.onChanged.addListener((changes, area) => {
      if (currentFolderId) refreshBookmarkTreeAndRender(currentFolderId);
 });
 
-//gets a favicon or a letter depending on user toggle
-//call in bookmarks, tabs, and history search dropdowns
+// The one place that picks a card or list icon: Google's site icon for http(s)
+// pages, or a letter icon when Site icons is off or the address isn't a web page.
 function getInitialIconSrc(title, url) {
      const label = title || url || '?';
 
@@ -317,7 +349,28 @@ function getInitialIconSrc(title, url) {
 //initial status for create bookmark modal
 window.__bmReturn = 'none';
 
-async function syncUserOrderWithChrome(folderId, opts = {}) {
+/**
+ * syncUserOrderWithChrome(folderId, options?)
+ * Repairs Navmark's saved drag order for one folder so it matches the bookmarks
+ * Chrome really has there. Keeps the user's order for bookmarks that still exist,
+ * drops ones that were deleted or moved away, removes duplicates, and adds new
+ * bookmarks at the end. (appendMode 'end' and 'chrome' currently do the same thing.)
+ *
+ * @param {string|number} folderId
+ * @param {Object} [opts]
+ * @param {'end'|'chrome'} [opts.appendMode='end']  Where new ids go (both modes append today).
+ * @param {boolean} [opts.write=true]  If false, returns the repaired array without saving it.
+ * @param {boolean} [opts.log=false]   If true, prints what changed to the console.
+ * @returns {Promise<{before: string[], after: string[], added: string[], removed: string[], deduped: string[]}>}
+ */
+function syncUserOrderWithChrome(folderId, opts = {}) {
+     // Inside the order lock so a repair can't overwrite a bookmark the background
+     // is adding at the same moment (utils/bookmarkOrder.js).
+     return withBookmarkOrderLock(() => syncUserOrderWithChromeNow(folderId, opts));
+}
+
+// The repair work for syncUserOrderWithChrome; call only inside the order lock.
+async function syncUserOrderWithChromeNow(folderId, opts = {}) {
      const { appendMode = 'end', write = true, log = false } = opts;
      const fid = String(folderId);
      const key = `bookmarkUserOrder${fid}`;
@@ -393,7 +446,8 @@ setInterval(() => {
      for (const [id, t] of __createdSeen) if (now - t > CREATED_TTL_MS) __createdSeen.delete(id);
 }, 5000);
 
-// helper
+// True if this bookmark id was already seen being created in the last 2.5 seconds
+// (and records it if not). Stops one new bookmark from being handled twice.
 function seenCreated(id) {
      const now = Date.now();
      const last = __createdSeen.get(id) || 0;
@@ -419,8 +473,7 @@ function seenCreated(id) {
                if (e.key !== 'Escape') return;
 
                // 1) Modal wins
-               const modal = document.getElementById('tab-to-bookmark-modal');
-               if (modal?.classList.contains('open') || window.modalOpen) {
+               if (window.modalOpen) {
                     // let existing modal ESC handler close it
                     return;
                }
@@ -492,50 +545,22 @@ function seenCreated(id) {
 // -- Global State (mutable/shared across functions) --
 let _siblingNavRenderToken = 0; //sibling sort
 let ui; //make this global so assignment in onReady available everywhere.
-let isProUser = false; // ✅ Declare *before* any function might use it
-let beginEditParentFolder = null; //preserves parentValue of subfolder after edit title
-let justDroppedBookmark = false;
-let justDroppedFolder = true; //CANDIDATE FOR DELETION - NOT USED
 let bookmarkMap = new Map();
 let bookmarksTree;
-let suppressMoveCount = 0; //candidate for delection - not used
 let currentFolderId = null;
 let currentFolder = null;
-let folderTitle = null;
-let pendingBookmarkId = null;
-let pendingBookmarkUrl = '';
-let pendingFolderId = null; //NEW
-let justDropped = false; // ✅ Prevent double render after drop
 let addBookmarkModal = null; // --- Add Bookmark Modal Logic ---
-let initialLoadComplete = false; //prevent double bookmark grid load at start
 let currentDraggedBookmarkId = null; //setting global to fix doublebookmark grid
 let currentDraggedFolderId = null; // folder card being dragged (for the grid gap line)
-let dropHandled = false; //setting global to fix doublebookmark grid
-let renderInProgress = false; //NOT USED
-let renderTaskRunning = false; //slow down renderFolderview
-let pendingRenderArgs = null; //slow down renderFolderview
-let lastRenderFolderId = null;
 let lastRenderTime = 0;
-let suppressNextMovedRefresh = false; //prevent double bookmark grid on move bookmark
-let lastClickedMarkBtn = null;
-let currentWindowId = null;
-let lastReorderedBookmarkId = null; //for bookmark fade away tracking
-let showFolderCallCount = 0; //TEMP DIAGNOSTIC
 let lastRenderId = null; ///////// Smart renderFolderView Trace Snippet
-let pendingBookmark = null;
-let modalOpen = false; //to keep tab dropdown open while interacting with modal
-let teardownShield = null; //keep tab dropdown open while interacting with modal
 
 // ⬅️ put near other globals
 let tabInput = null;
 let tabDropdown = null;
 
 let BOOTING = true;
-let START_FOLDER_ID = null; //this is used, do not delete
-
 let closeHistoryDropdown = null;
-
-let customEngines = []; // hydrated from storage
 
 let renderQueue = Promise.resolve(); // serializes renders
 
@@ -597,11 +622,14 @@ function showRootBranding() {
      section.insertBefore(wrapper, section.firstChild);
 }
 
+// Removes the Navmark logo from the top-level page, if it is showing.
 function hideRootBranding() {
      const node = document.getElementById(BRANDING_ID);
      if (node && node.parentNode) node.parentNode.removeChild(node);
 }
 
+// Shows the Navmark logo only on the empty top level (the invisible root folder),
+// and hides the empty grid there so it takes no space; hides the logo everywhere else.
 function updateRootBrandingGuard(currentFolderId) {
      const grid = document.getElementById('bookmark-grid');
      const hasBookmarks = !!(grid && grid.children && grid.children.length > 0);
@@ -630,6 +658,8 @@ function updateRootBrandingGuard(currentFolderId) {
 //----------------------------------------------------
 
 import { createDragAutoScroller } from './utils/dragScroller.js';
+import { withBookmarkOrderLock } from './utils/bookmarkOrder.js';
+import { matchQueryWords, wordsOf, plainWordsRank, filterByRank } from './utils/searchMatch.js';
 
 const dragAutoScroll = createDragAutoScroller({
      edgePx: 100,
@@ -638,20 +668,6 @@ const dragAutoScroll = createDragAutoScroller({
      // If we scroll a div instead of the window, return that element here:
      // getScrollTarget: () => document.querySelector("#bookmark-grid-scroll"),
 });
-
-/*  SUGGESTED DELETE AFTER TESTING
-function onDragStart(e) {
-     autoScroll.start();
-}
-
-function onDragMove(e) {
-     autoScroll.updatePointer(e);
-}
-
-function onDragEnd(e) {
-     autoScroll.stop();
-}
-*/
 
 //feed pointer updates globally (capture) + start/stop globally
 //override chrome native scroll
@@ -709,6 +725,7 @@ function dragSettled(maxMs = 500) {
                dragEndWaiters = dragEndWaiters.filter((d) => d !== done);
                resolve();
           }, maxMs);
+          // Called when dragend arrives: cancels the 500 ms fallback timer and lets the redraw go ahead.
           function done() {
                clearTimeout(timer);
                resolve();
@@ -721,19 +738,14 @@ function dragSettled(maxMs = 500) {
 //--END BOOKMARK DRAG SCROLLING
 //----------------------------------------------------
 
-// mark dirty when anything changes
+// Marks the bookmark search index and the cached tree as out of date, so the next
+// search rebuilds them. Called whenever bookmarks are added, removed, moved or renamed.
 function markBookmarksDirty() {
      __bmIndexDirty = true;
      // also invalidate the tree snapshot so paths are correct
      window.bookmarksTree = null;
 }
 
-const PRO_KEYS = {
-     isPro: 'isProUser',
-     devOverride: 'proDevOverride',
-};
-
-const DEFAULT_TRIAL_DAYS = 7;
 const KEY_HIDE_CLOCK = 'hideClock';
 const KEY_HIDE_FOLDER_DOTS = 'hideFolderDots';
 
@@ -752,15 +764,6 @@ const UI_DEFAULTS = {
      startFolderId: '1',
      startFolderLabel: 'Bookmarks Bar',
 };
-
-let CONFIG = { ...UI_DEFAULTS }; // filled in loadConfigThenBoot
-
-const DEFAULT_ENGINES = [
-     { key: 'google', label: 'Google', url: 'https://www.google.com/search?q={q}' },
-     { key: 'bing', label: 'Bing', url: 'https://www.bing.com/search?q={q}' },
-     { key: 'ddg', label: 'DuckDuckGo', url: 'https://duckduckgo.com/?q={q}' },
-     { key: 'brave', label: 'Brave', url: 'https://search.brave.com/search?q={q}' },
-];
 
 // Container holding the current folder's tiles
 const gridEl = () => document.getElementById('bookmark-grid');
@@ -930,22 +933,9 @@ chrome.runtime.onMessage.addListener(async (msg, sender, sendResponse) => {
           return;
      }
 
-     if (action === 'changed') {
-          const el = tileById(data.id);
-          if (el) updateTileContent(el, data); // see Step 3
-          return;
-     }
+     // 'changed' (title/URL edits) is handled by setupMessageRouterHandlers
+     // via updateBookmarkCardInGrid.
 });
-
-function updateTileContent(el, { title, url }) {
-     if (title != null)
-          el.querySelector('.bm-title')?.replaceChildren(document.createTextNode(title));
-     if (url != null) {
-          el.querySelector('.bm-link')?.setAttribute('href', url);
-          const img = el.querySelector('.bm-favicon img');
-          if (img) img.src = getFaviconUrl(url);
-     }
-}
 
 /////////////////////////////////////////////
 // =====  Dropdown Manager   =====
@@ -959,6 +949,8 @@ function updateTileContent(el, { title, url }) {
      // outside; that click must not count as "clicked outside, close".
      let pressStartedInside = false;
 
+     // Opens a dropdown panel (closing any other one first), marks its button
+     // expanded, and turns on the page scroll lock.
      function open(toggleEl, panelEl) {
           if (state.panel && state.panel !== panelEl) close();
           state.panel = panelEl;
@@ -970,6 +962,8 @@ function updateTileContent(el, { title, url }) {
           window.__dropdownLockManager?.lock();
      }
 
+     // Closes the open dropdown, notes the time (so a click that closed it doesn't also
+     // clear the bookmark selection), and releases the scroll lock.
      function close() {
           if (!state.panel) return;
 
@@ -985,6 +979,7 @@ function updateTileContent(el, { title, url }) {
           window.__dropdownLockManager?.unlock();
      }
 
+     // True if this panel is the dropdown the manager currently has open.
      function isOpen(panelEl) {
           return !!state.panel && state.panel === panelEl;
      }
@@ -994,10 +989,7 @@ function updateTileContent(el, { title, url }) {
           'pointerdown',
           (e) => {
                // ⬇⬇⬇ IMPORTANT: ignore while modal is open
-               if (
-                    window.modalOpen ||
-                    document.getElementById('tab-to-bookmark-modal')?.classList.contains('open')
-               ) {
+               if (window.modalOpen) {
                     return;
                }
 
@@ -1026,10 +1018,7 @@ function updateTileContent(el, { title, url }) {
           'click',
           (e) => {
                // ⬇⬇⬇ ignore while modal open
-               if (
-                    window.modalOpen ||
-                    document.getElementById('tab-to-bookmark-modal')?.classList.contains('open')
-               ) {
+               if (window.modalOpen) {
                     return;
                }
 
@@ -1059,10 +1048,7 @@ function updateTileContent(el, { title, url }) {
           'touchstart',
           (e) => {
                // ⬇⬇⬇ ignore while modal open
-               if (
-                    window.modalOpen ||
-                    document.getElementById('tab-to-bookmark-modal')?.classList.contains('open')
-               ) {
+               if (window.modalOpen) {
                     return;
                }
 
@@ -1083,10 +1069,7 @@ function updateTileContent(el, { title, url }) {
      // ESC to close (but ignore while modal open)
 
      document.addEventListener('keydown', (e) => {
-          if (
-               window.modalOpen ||
-               document.getElementById('tab-to-bookmark-modal')?.classList.contains('open')
-          ) {
+          if (window.modalOpen) {
                return;
           }
           if (e.key === 'Escape') close();
@@ -1100,6 +1083,7 @@ window.__DBG_LOG_LISTENERS__ = false;
 if (window.__DBG_LOG_LISTENERS__) {
      (() => {
           const oldAdd = EventTarget.prototype.addEventListener;
+          // Debug only (off): wraps addEventListener to log who adds page-wide click/pointer listeners.
           EventTarget.prototype.addEventListener = function (type, listener, opts) {
                const isDoc = this === document || this === window;
                if (isDoc && /^(pointerdown|mousedown|click|touchstart)$/.test(type)) {
@@ -1117,9 +1101,7 @@ if (window.__DBG_LOG_LISTENERS__) {
      })();
 }
 
-// index.js  Make the click handler idempotent: always nuke any previous modal (or stray overlay) before reopening, and don't let the click bubble.
-const aiBtn = document.getElementById('ai-suggestions-btn');
-
+// Returns the Recent dropdown panel element.
 function getHistoryDropdownEl() {
      return document.getElementById('tab-history-dropdown');
 }
@@ -1129,40 +1111,8 @@ if (typeof window.browser !== 'undefined' && typeof window.chrome === 'undefined
      window.chrome = window.browser;
 }
 
-//begin tab save material
-//Build a folders-only tree from Chrome's tree
-// Folders-only copy of the tree for the tab-save picker; skips the untitled root.
-function filterFoldersOnly(nodes) {
-     const out = [];
-     for (const n of nodes) {
-          const isFolder = !n.url;
-          if (isFolder) {
-               const children = n.children ? filterFoldersOnly(n.children) : [];
-
-               const hasTitle = !!n.title;
-               const isBookmarksBar = n.folderType === 'bookmarks-bar' || n.id === '1';
-
-               if (!hasTitle && !isBookmarksBar) {
-                    // This is the unnamed top/root folder: don't show it,
-                    // but DO bubble up its children.
-                    out.push(...children);
-               } else {
-                    // Normal folder (or Bookmarks Bar)
-                    out.push({
-                         id: String(n.id),
-                         title: folderDisplayTitle(n.title || (isBookmarksBar ? 'Bookmarks Bar' : 'Folder'), n.id),
-                         children,
-                    });
-               }
-          } else if (n.children) {
-               // Defensive: some nodes can have both; but Chrome normally doesn't
-               out.push(...filterFoldersOnly(n.children));
-          }
-     }
-     return out;
-}
-
-////////////////////////////////////////////////////
+// True for browser-internal addresses (chrome://, edge://, etc.) that an extension
+// is not allowed to open in a tab.
 function isRestrictedInternalUrl(u) {
      return /^(chrome|chrome-devtools|edge|brave|opera):\/\//i.test(u);
 }
@@ -1173,12 +1123,12 @@ async function openBookmarkUrl(u, bookmarkId) {
      if (isRestrictedInternalUrl(u)) {
           try {
                await navigator.clipboard.writeText(u);
-               alert(
+               nmNotice(
                     "This is a browser-internal page and can't be opened from here.\n" +
                          "The URL has been copied\u2014paste it in the address bar or open it from Chrome's native bookmarks."
                );
           } catch {
-               alert(
+               nmNotice(
                     "This is a browser-internal page and can't be opened from here.\n" +
                          'Please paste this into the address bar:\n' +
                          u
@@ -1196,9 +1146,9 @@ async function openBookmarkUrl(u, bookmarkId) {
      }
 }
 
-///revised version
-// Legacy name, NEW behavior: opens unified modal in "create" mode
-
+// Old name kept for existing callers: opens the Add New Bookmark pop-up prefilled
+// with a tab's title and URL, suggesting the last open or start folder.
+// Returns right away; it does not wait for Save or Cancel.
 async function openTabToBookmarkModal({ title = '', url = '', suggestedFolderId, onCancel } = {}) {
      // Keep the return context logic if we still use it elsewhere
      if (window.__bmReturn !== 'tabs' && window.__bmReturn !== 'history') {
@@ -1228,8 +1178,10 @@ async function openTabToBookmarkModal({ title = '', url = '', suggestedFolderId,
      return { action: 'opened' };
 }
 
-// Global helper for all dropdown panels: Folders, Bookmarks, Tabs, History, etc. including x close
-
+// Gives any dropdown panel the shared header: title, keyboard hints, round × close
+// button, and a scrolling body that the panel's rows move into. Safe to call again.
+// Note: the header swallows clicks (code quality log #26), so header buttons are
+// wired with page-level listeners elsewhere.
 function ensureDropdownHeader(panel, titleText = '', onClose) {
      if (!panel) return null;
 
@@ -1249,6 +1201,7 @@ function ensureDropdownHeader(panel, titleText = '', onClose) {
      if (!header.dataset.keepFocusOnHeader) {
           header.dataset.keepFocusOnHeader = '1';
 
+          // Stops a click on the header from taking focus away from the search box.
           const keepFocus = (e) => {
                // Let the X button behave normally
                if (e.target.closest('.dropdown-close-btn')) return;
@@ -1332,8 +1285,8 @@ function ensureDropdownHeader(panel, titleText = '', onClose) {
           closeBtn = document.createElement('button');
           closeBtn.type = 'button';
           closeBtn.className = 'dropdown-close-btn';
+          // No tooltip: a red × is understood; screen readers still get the label.
           closeBtn.setAttribute('aria-label', 'Close');
-          closeBtn.title = 'Close';
 
           closeBtn.innerHTML = `
                <span class="dropdown-close-icon" aria-hidden="true">×</span>
@@ -1351,9 +1304,12 @@ function ensureDropdownHeader(panel, titleText = '', onClose) {
      if (typeof onClose === 'function' && !closeBtn.dataset.wiredClose) {
           closeBtn.dataset.wiredClose = '1';
           closeBtn.tabIndex = -1;
+          // Keeps the × from taking keyboard focus when pressed.
           const noFocus = (e) => e.preventDefault();
           closeBtn.addEventListener('pointerdown', noFocus);
           closeBtn.addEventListener('mousedown', noFocus);
+          // What the × does: run the dropdown's close handler, take focus out of its
+          // search box, and remember that box so the next Tab continues from it.
           closeBtn.__navmarkClose = (e) => {
                const owner = findInputOwning(panel);
                onClose(e);
@@ -1402,26 +1358,15 @@ function applyStoredTheme() {
      followSystemTheme();
 }
 
-//2
+// Applies the saved Grid columns setting once at startup.
 function setupGridLayout() {
      chrome.storage.sync.get(['gridColumns'], ({ gridColumns }) => {
           applyGridColumns(gridColumns);
      });
 }
 
-// 3) Initial render chooser — picks a valid start folder and renders it
-async function renderInitialFolderView() {
-     //console.log('[boot] renderInitialFolderView');
-     const startId = await getDefaultFolderIdFromStorage();
-     if (startId) {
-          await setCurrentFolderById(startId);
-     } else {
-          console.warn('No valid start folder found; UI will wait for user action.');
-     }
-}
-
-// --- init from storage on page load ---
-
+// Handles a bookmark moved while Navmark is open: reorders the card, adds it if
+// it arrived in this folder, or removes it if it left. Called by the message router.
 function handleBookmarkMoved({ id, parentId, oldParentId, index, oldIndex }) {
      const cur = typeof currentFolder === 'object' ? currentFolder.id : currentFolder;
 
@@ -1447,8 +1392,10 @@ function handleBookmarkMoved({ id, parentId, oldParentId, index, oldIndex }) {
 
 //TEMP HERE THEN MOVE UP
 const _addingNow = new Set();
+// Adds one bookmark card to the grid (at insertIndex, or before the Add ghost)
+// without redrawing the whole page. Skips folders, cards already shown (checked
+// again after the async lookup), and repeat calls while the same id is being added.
 function addBookmarkCardToGrid(bookmarkId, insertIndex) {
-     //console.log('firing addBookmarkCardToGrid');
 
      if (_addingNow.has(bookmarkId)) return;
      _addingNow.add(bookmarkId);
@@ -1470,6 +1417,13 @@ function addBookmarkCardToGrid(bookmarkId, insertIndex) {
           // 🚫 Skip folder / non-bookmark nodes
           if (!node || !node.url) {
                debug?.('addBookmarkCardToGrid: skipping non-URL node', node);
+               _addingNow.delete(bookmarkId);
+               return;
+          }
+
+          // A full folder redraw may have drawn this card while we waited for Chrome
+          // (happens when many bookmarks are saved at once): don't add a second copy.
+          if (cardById(bookmarkId)) {
                _addingNow.delete(bookmarkId);
                return;
           }
@@ -1506,18 +1460,22 @@ function addBookmarkCardToGrid(bookmarkId, insertIndex) {
 //the event-driven update layer
 
 let __routerBound = false;
+// Connects Navmark's handlers to the message router (messageRouter.js): bookmark
+// created/moved/removed/changed, theme and grid-column changes. Runs once.
+// Note: a separate chrome.runtime.onMessage listener near the top of this file
+// also reacts to 'bookmarkChanged' moves and creates (see the cleanup notes).
 function setupMessageRouterHandlers() {
      if (__routerBound) return;
      __routerBound = true;
 
-     //console.log('[router-bind] binding message router handlers');
 
      setupMessageRouter({
+          // A bookmark changed somewhere in Chrome: update just the affected card when
+          // possible, or redraw the folder after a delete.
           onBookmarkChange: (action, data) => {
                __bmIndexDirty = true; //for fast ached index
 
                const cur = typeof currentFolder === 'object' ? currentFolder.id : currentFolder;
-               //console.log('[router-cb] bookmarkChange:', action, data, 'currentFolder:', cur);
 
                if (action === 'moved') {
                     handleBookmarkMoved({
@@ -1559,41 +1517,23 @@ function setupMessageRouterHandlers() {
 
           onThemeChange: (theme) => applyTheme(theme),
 
+          // Settings changed in another Navmark page: re-apply the grid columns.
           onSettingsChange: (newSettings) => {
                if (newSettings.gridColumns) applyGridColumns(newSettings.gridColumns);
           },
 
           // and these are added to satisfy the router type
-          onProStatusChange: () => {},
           onBgColorUpdate: () => {},
           onBgColorReset: () => {},
           onOther: () => {},
      });
 }
 
-//7
-function setupBookmarkPositionSelect(ui) {
-     if (!ui) {
-          console.error('❌ ui is undefined at time of use in setupBoomkarkPositionSelect');
-     }
-     if (ui.bookmarkPositionSelect) {
-          attachBookmarkPositionHandlers({ bookmarkPositionSelect: ui.bookmarkPositionSelect });
-     }
-}
-
-
-// Navmark is now free and open source: every feature is always on.
-// The old Pro/Free/Trial body classes are kept so existing CSS keeps working.
-function applyProUI() {
-     document.body.classList.remove('is-not-pro', 'is-trial');
-     document.body.classList.add('is-pro');
-     requestAnimationFrame(updateDropdownPositionVars);
-}
 
 //END SETUP FUNCTIONS
 
 // --------------------
-// ✅ IMPORTED HELPERS FROM bookmarkUtils.js
+// ✅ BOOKMARK TREE HELPERS
 // --------------------
 
 // Convert a chrome.bookmarks node into Navmark's folder tree. When given the
@@ -1607,24 +1547,6 @@ function mapChromeTreeToFolderTree(chromeNode) {
                children: (chromeNode.children || []).filter((c) => !isHiddenRootFolder(c.id)),
           };
      }
-     // console.log('mapping chrome tree to folder tree in mapChromeTreetoFolderTree');
-
-     const folders = (chromeNode.children || [])
-          .filter((childNode) => childNode.url === undefined)
-          .map(mapChromeTreeToFolderTree);
-
-     const bookmarks = (chromeNode.children || [])
-          .filter((childNode) => childNode.url !== undefined)
-          .map((bookmarkNode) => ({
-               id: bookmarkNode.id,
-               title: bookmarkNode.title,
-               url: bookmarkNode.url,
-               index: bookmarkNode.index,
-               dateAdded: bookmarkNode.dateAdded, // used by the per-month open rate
-          }));
-
-     const folderCount = folders.length;
-     const bookmarkCount = bookmarks.length;
 
      return {
           id: chromeNode.id,
@@ -1656,13 +1578,15 @@ function mapChromeTreeToFolderTree(chromeNode) {
      };
 }
 
+// Returns the list of folders from the root down to targetFolder (for the
+// breadcrumb), or [] if it isn't found. Searches Navmark's folder tree.
 function computePathToFolder(targetFolder, rootFolder) {
      if (!targetFolder || !rootFolder) return [];
 
      const path = [];
 
+     // Depth-first search that keeps the current path; true once the target is found.
      function recurse(folder) {
-          //console.log('computePathToFolder INSIDE sez: ', folder);
 
           path.push(folder);
           if (folder.id === targetFolder.id) {
@@ -1682,6 +1606,7 @@ function computePathToFolder(targetFolder, rootFolder) {
      return found ? path : [];
 }
 
+// Saves a folder's bookmark order (list of ids) to local storage.
 function saveFolderOrder(folderId, orderArray) {
      const key = `bookmarkUserOrder${folderId}`;
      const data = {};
@@ -1702,34 +1627,34 @@ async function getFolderNodeById(id) {
 }
 
 // --------------------
-// ✅ THEME & LICENSE SETUP
+// ✅ THEME SETUP
 // --------------------
 
 //THEME SELECTOR
 // Apply the saved theme as early as possible (see utils/theme.js).
 applyStoredTheme();
 
-chrome.windows.getCurrent((window) => {
-     currentWindowId = window.id;
-});
-
+// True if the Bookmarks, Folders, Tabs or Recent dropdown is showing (checks their
+// display style). One of three similar checks (code quality log #14).
 function anyDropdownOpen() {
-     return ['bookmark-search-dropdown', 'tab-switcher-dropdown', 'folder-search-dropdown'].some(
-          (id) => document.getElementById(id)?.style.display === 'block'
-     );
+     return [
+          'bookmark-search-dropdown',
+          'tab-switcher-dropdown',
+          'folder-search-dropdown',
+          'tab-history-dropdown',
+     ].some((id) => document.getElementById(id)?.style.display === 'block');
 }
 
-function isAnyDropdownOpen() {
-     // Prefer your manager state (single source of truth)
-     return !!window.Dropdowns?._state?.panel;
-}
-
-// drop down anchoring
+// Measures where dropdowns should sit under the top bar. While one is open, a
+// resize or scroll re-measures only its left edge and width, never its top: an
+// open dropdown stays put and the page scrolls behind it (all four dropdowns
+// behave like Recent always did).
 function initDropdownAnchoring() {
      updateDropdownAnchorVars(); // first measurement
 
+     // Keeps an open dropdown lined up left and right with the breadcrumb.
      const onViewportChange = () => {
-          if (anyDropdownOpen()) updateDropdownAnchorVars();
+          if (anyDropdownOpen()) updateDropdownAnchorVars(undefined, { horizontalOnly: true });
      };
      window.addEventListener('resize', onViewportChange, { passive: true });
      window.addEventListener('scroll', onViewportChange, { passive: true });
@@ -1738,32 +1663,13 @@ function initDropdownAnchoring() {
 // --------------------
 // ✅ DOM UTILITY COLLECTORS
 // --------------------
+// Looks up the page's main elements once and returns them by name (stored in the
+// global `ui`).
 function collectUIElements() {
      return {
-          grid: document.getElementById('grid'),
-          setDefaultButton: document.getElementById('set-default-button'),
-          clearDefaultButton: document.getElementById('clear-default-button'),
           breadcrumbDiv: document.getElementById('breadcrumb'),
-          moveTopSelect: document.getElementById('modal-move-top-select'),
-          confirmModal: document.getElementById('confirm-modal'),
-          titleInput: document.getElementById('modal-title-input'),
-          urlInput: document.getElementById('modal-url-input'),
-          closeButton: document.getElementById('modal-close'),
-          deleteButton: document.getElementById('modal-delete'),
-          openLinkButton: document.getElementById('modal-open-link'),
-          copyUrlButton: document.getElementById('modal-copy-url'),
-          folderConfirmModal: document.getElementById('folder-confirm-modal'),
-          folderTitleInput: document.getElementById('folder-modal-title-input'),
-          folderCloseButton: document.getElementById('folder-modal-close'),
-          folderSaveButton: document.getElementById('folder-modal-save'),
-          folderDeleteButton: document.getElementById('folder-modal-delete'),
           bookmarkGrid: document.getElementById('bookmark-grid'),
           folderGrid: document.getElementById('folder-grid'),
-          openBookmarkURL: document.getElementById('openBookmarkURL'),
-          modalMassActions: document.getElementById('modal-mass-actions'),
-          modalOpenAllMarked: document.getElementById('modal-open-all-marked'),
-          modalDeleteAllMarked: document.getElementById('modal-delete-all-marked'),
-          bookmarkPositionSelect: document.getElementById('bookmark-position-select'),
      };
 }
 
@@ -1771,6 +1677,8 @@ function collectUIElements() {
 // Multi bookmark drag and drop
 //Build a multi-drag preview (stack + badge)
 // --------------------
+// Builds the drag image shown when several selected bookmarks are dragged
+// together: stacked cards with the total count in the middle.
 function buildMultiDragGhost(count) {
      const n = Math.max(1, Number(count) || 1);
 
@@ -1827,6 +1735,9 @@ async function renderFolderView(targetFolder, parentFolder = null) {
 // content is in, then put the scroll back and unpin.
 let scrollHoldCount = 0;
 let scrollHoldPrevMinHeight = '';
+// Pins the page height and remembers the scroll (see the note above).
+// Returns a handle whose release() undoes the hold. Holds can nest; the page height
+// is unpinned only when the last one is released.
 function holdPageScroll() {
      const root = document.documentElement;
      const x = window.scrollX;
@@ -1837,6 +1748,7 @@ function holdPageScroll() {
      }
      let released = false;
      return {
+          // Unpins the page height (when this is the last hold) and puts the scroll back.
           release() {
                if (released) return;
                released = true;
@@ -1846,6 +1758,9 @@ function holdPageScroll() {
      };
 }
 
+// The work of renderFolderView: saves the current folder, repairs its saved order,
+// then draws the breadcrumb, neighbor-folder dots, bookmark cards, folder cards and
+// the Add ghosts. Called only through renderFolderView, which handles the scroll hold.
 async function renderFolderViewInner(targetFolder, parentFolder, folderId) {
      // Update globals *before* any logic that depends on them
      currentFolder = targetFolder;
@@ -1961,6 +1876,10 @@ async function renderFolderViewInner(targetFolder, parentFolder, folderId) {
           folderGrid.appendChild(folderCard);
      }
 
+     // Empty the grid again: while this redraw was waiting above, a "bookmark
+     // created" message may have added cards here, which would show twice.
+     bookmarkGrid.innerHTML = '';
+
      // Render bookmarks in user-defined order
      for (const b of targetFolder.bookmarks) {
           // renderBookmarkCard now returns null for non-bookmarks; extra guard anyway
@@ -1981,6 +1900,7 @@ async function renderFolderViewInner(targetFolder, parentFolder, folderId) {
      if (currentFolderId !== bookmarksTree.id) {
           const addCard = createAddBookmarkCard();
 
+          // Opens the Add New Bookmark pop-up for the folder being shown.
           const openGhostModal = () =>
                openTabToBookmarkModal({
                     title: '',
@@ -2033,6 +1953,7 @@ function createAddFolderCard() {
                 <span class="afg-label">Add Folder</span>
             </div>
         </div>`;
+     // Opens the Add Folder pop-up next to this ghost card.
      const open = (e) => {
           e.preventDefault();
           e.stopPropagation();
@@ -2049,6 +1970,8 @@ const STAR_OUTLINE_VIEWBOX = '0 -960 960 960';
 const STAR_OUTLINE_PATH = 'm323-245 157-94 157 95-42-178 138-120-182-16-71-168-71 167-182 16 138 120-42 178Zm-90 125 65-281L80-590l288-25 112-265 112 265 288 25-218 189 65 281-247-149-247 149Zm247-355Z';
 const STAR_OUTLINE_SVG = `<svg class="bm-title-star" viewBox="${STAR_OUTLINE_VIEWBOX}" aria-hidden="true"><path d="${STAR_OUTLINE_PATH}"/></svg>`;
 
+// Builds the dashed "Add Bookmark" ghost card (plus sign and outline star) that
+// sits at the end of the grid. The click handler is added by the caller.
 function createAddBookmarkCard() {
      const addCard = document.createElement('div');
      addCard.className = 'add-refresh-bookmark';
@@ -2095,14 +2018,16 @@ function createAddBookmarkCard() {
      return addCard;
 }
 
-//call before DomContentLoaded - setup background color and image
-// (shared with the Settings form; also re-applies live when another Navmark page changes it)
+// Applies the saved background color or image (the code lives in settingsForm.js,
+// shared with the Settings page). Runs before the page is drawn.
 function loadBackgroundTheme() {
      applyStoredBackground();
 }
 watchBackgroundChanges();
 
-//render bookmark card
+// Builds one bookmark card: favicon (or letter icon), title, select box and pencil,
+// then wires click-to-open, right-click manager, drag and drop, and the hover pop-up.
+// Returns the card; it is appended to bookmarkGrid only if one is passed in.
 function renderBookmarkCard(b, bookmarkGrid) {
      if (!b || !b.id || !b.url) {
           return null;
@@ -2121,45 +2046,14 @@ function renderBookmarkCard(b, bookmarkGrid) {
      card.dataset.bmid = b.id;
      //card.title = b.url || '';
 
-     // 🔧 NEW: decide initial icon based on the toggle
-     let finalIcon;
-
-     if (!USE_FAVICON_SERVICE) {
-          // Privacy mode: never hit Google
-          finalIcon = generateLetterIcon(b.title);
-     } else {
-          // Existing favicon logic
-          let faviconUrl = '';
-          try {
-               faviconUrl = b.url
-                    ? `https://www.google.com/s2/favicons?sz=48&domain=${new URL(b.url).hostname}`
-                    : '';
-          } catch (e) {
-               faviconUrl = '';
-               //console.log('favicon request to google is empty.');
-          }
-
-          try {
-               if (
-                    !faviconUrl ||
-                    faviconUrl ===
-                         'https://www.google.com/s2/favicons?sz=48&domain=nonexistentdomainforsure12345.com'
-               ) {
-                    finalIcon = generateLetterIcon(b.title);
-               } else {
-                    finalIcon = faviconUrl;
-               }
-          } catch (e) {
-               console.warn('⚠️ Fallback to letter icon due to error:', e);
-               finalIcon = generateLetterIcon(b.title);
-          }
-     }
+     // Site icon or letter icon (honors the Site icons setting).
+     const finalIcon = getInitialIconSrc(b.title, b.url);
 
      card.innerHTML = `
   <div class="bookmark-favicon-title">
     <div class="bookmark-favicon-row">
       <div class="favicon-only">
-        <img src="${finalIcon}" alt="Favicon" class="bookmark-favicon" />
+        <img src="${escapeHtml(finalIcon)}" alt="Favicon" class="bookmark-favicon" />
       </div>
 
       <div class="two-bookmark-controls">
@@ -2169,7 +2063,7 @@ function renderBookmarkCard(b, bookmarkGrid) {
     </div>
 
     <div class="bookmark-title-area">
-      <div class="bookmark-title">${b.title}</div>
+      <div class="bookmark-title">${escapeHtml(b.title)}</div>
     </div>
   </div>
 `;
@@ -2198,6 +2092,7 @@ function renderBookmarkCard(b, bookmarkGrid) {
      // 🔧 Optional: if we're not using remote favicons, we can skip the
      // globe-detection logic entirely.
      if (USE_FAVICON_SERVICE) {
+          // A 16x16 favicon is Google's generic globe: swap it for a letter icon.
           img.onload = () => {
                if (img.naturalWidth === 16 && img.naturalHeight === 16) {
                     getCachedOrGeneratedLetterIcon(b.id, b.title).then((icon) => {
@@ -2206,6 +2101,7 @@ function renderBookmarkCard(b, bookmarkGrid) {
                }
           };
 
+          // The favicon failed to load: use a letter icon instead.
           img.onerror = () => {
                if (DEV) console.warn('❌ Favicon failed to load — using letter icon');
                getCachedOrGeneratedLetterIcon(b.id, b.title).then((icon) => {
@@ -2228,7 +2124,8 @@ function renderBookmarkCard(b, bookmarkGrid) {
      return card;
 }
 
-//GENERATE LETTER WHEN FAVICON MISSING
+// Returns a letter icon for a bookmark, reusing one saved in local storage while
+// the title's first letter is unchanged. Saved icons are never cleaned up.
 async function getCachedOrGeneratedLetterIcon(bookmarkId, title) {
      const first = (title.trim()[0] || 'A').toUpperCase();
 
@@ -2259,8 +2156,9 @@ async function getCachedOrGeneratedLetterIcon(bookmarkId, title) {
      });
 }
 
+// Draws a square icon with the title's first letter on a color picked from that
+// letter (same letter, same color) and returns it as a data: URL image.
 function generateLetterIcon(title, size = 48) {
-     //console.log('begin generateLetterIcon');
 
      const canvas = document.createElement('canvas');
      canvas.width = size;
@@ -2282,7 +2180,9 @@ function generateLetterIcon(title, size = 48) {
      return canvas.toDataURL();
 }
 
-//MARK AND TOGGLE BOOKMARKS, USUALLY CALLED BY renderBookMarkCard
+// Wires a card's round select box (and Ctrl/Cmd-click) to mark or unmark the
+// bookmark for group actions. Marks are saved in local storage ('markedBookmarks').
+// Note: the select box click flips the mark in two places (see cleanup notes).
 function bindMarkToggle(card, b) {
      const markBtn = card.querySelector('.bookmark-mark-btn');
 
@@ -2324,6 +2224,7 @@ function bindMarkToggle(card, b) {
           true
      );
 
+     // Shows or hides the check mark and the selected outline on this card.
      function updateMarkedUI(marked) {
           if (marked) {
                card.classList.add('bookmark-marked');
@@ -2336,6 +2237,7 @@ function bindMarkToggle(card, b) {
           }
      }
 
+     // Flips this bookmark's saved mark and updates the card to match.
      function toggleMarked() {
           chrome.storage.local.get(['markedBookmarks'], ({ markedBookmarks }) => {
                const newMarked = { ...(markedBookmarks || {}) };
@@ -2360,6 +2262,7 @@ function bindOpenOnClick(card, b) {
      });
 }
 
+// Right-clicking a bookmark card opens the Bookmark Manager pop-up instead of the browser menu.
 function bindContextMenu(card, b) {
      card.addEventListener('contextmenu', (e) => {
           e.preventDefault();
@@ -2369,8 +2272,9 @@ function bindContextMenu(card, b) {
 
 let activeDragGhost = null;
 
-//Change position of bookmark in grid
-//drag bookmark in grid drag and drop drag drop
+// Makes a bookmark card draggable and a drop target. Dragging one card reorders it;
+// dragging several selected cards carries all their ids (to drop on a folder).
+// A folder card dropped here takes this card's place when folders are in the grid.
 function bindDragAndDrop(card, b) {
      card.setAttribute('draggable', 'true');
 
@@ -2465,7 +2369,6 @@ function bindDragAndDrop(card, b) {
 
           card.classList.remove('dragging', 'drag-over', 'drag-origin');
           currentDraggedBookmarkId = null;
-          dropHandled = false;
           delete card.dataset.dragMode;
 
           document
@@ -2539,8 +2442,6 @@ function bindDragAndDrop(card, b) {
                );
                if (draggedCardEl) draggedCardEl.classList.add('fading-away');
 
-               lastReorderedBookmarkId = draggedId;
-
                await reorderBookmarks(draggedId, targetId);
 
                // wait until the new DOM is definitely in place
@@ -2577,7 +2478,7 @@ function bindDragAndDrop(card, b) {
      });
 }
 
-// after select multiple bookmarks clear all marked bookmarks
+// Unselects every bookmark: clears the saved marks and the check marks on screen.
 function clearAllMarkedBookmarks() {
      chrome.storage.local.set({ markedBookmarks: {} }, () => {
           // Fast UI cleanup without rerender
@@ -2600,19 +2501,20 @@ function clearAllMarkedBookmarks() {
 let hoverTimer = null;
 let hoverTimerAnchorEl = null;
 let activePreview = null;
-let activeAnchorEl = null;
 
 let suppressHoverPreview = false; // temporary (modal open / drag)
 
 const HOVER_DELAY_MS = 950;
 const HIDE_DELAY_MS = 150;
 
+// Removes the hover pop-up, if one is showing.
 function removePreview() {
      if (activePreview) activePreview.remove();
      activePreview = null;
-     activeAnchorEl = null;
 }
 
+// Places the hover pop-up to the right of and a little below the card, flipping
+// left or up so it stays on screen. Removes it if the card is gone.
 function positionPreview(previewEl, anchorEl) {
      //keep hovercard from appearing with bookmark manager
      if (!anchorEl || !document.body.contains(anchorEl)) {
@@ -2654,6 +2556,8 @@ function positionPreview(previewEl, anchorEl) {
 const KEY_HIDE_HOVERCARD = 'opt.hideHovercard';
 let hideHovercard = false;
 
+// Loads the "hide the bookmark pop-up" setting and follows changes from Settings
+// (both the message and the storage change). See log #10 for the duplicate wiring.
 function initHovercardPref() {
      chrome.storage.sync.get({ [KEY_HIDE_HOVERCARD]: false }, (res) => {
           hideHovercard = !!res[KEY_HIDE_HOVERCARD];
@@ -2676,8 +2580,20 @@ function initHovercardPref() {
      });
 }
 
-// Make a readable hovercard title preview (bookmark title, with sane fallbacks)
+// Makes any text safe to put inside HTML: turns & < > " ' into their HTML codes,
+// so a title like "Tom & Jerry <3" shows exactly as typed and can never add markup.
+// Use it for every title, URL or folder name that goes into innerHTML.
+function escapeHtml(text) {
+     return String(text ?? '').replace(
+          /[&<>"']/g,
+          (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]
+     );
+}
+
+// Makes a readable title for the hover pop-up: the bookmark title, or the site and
+// path when the title is empty or very short, cut to max characters.
 function shortTitle(title, url = '', max = 200) {
+     // Collapses runs of spaces and trims.
      const clean = (s) =>
           String(s || '')
                .replace(/\s+/g, ' ')
@@ -2729,8 +2645,9 @@ function usageStripFor(b) {
      return usageStatsHtml(summarizeUsage(usageCache, b));
 }
 
-// Build and show the bookmark hover pop-up: title, URL, open counts, Bookmark Manager button,
-// one line of usage tips, and a button to hide the pop-up for good.
+// Builds and shows the bookmark hover pop-up: title, URL, open counts, Bookmark Manager
+// button, usage tips, and a button to hide the pop-up for good. Stays open while the
+// pointer moves between the card and the pop-up.
 function buildPreview(b, anchorEl) {
      if (hideHovercard) return; //notice user pref for hide
      if (suppressHoverPreview) return; //stop hovercard on manage bookmarks open
@@ -2746,9 +2663,9 @@ function buildPreview(b, anchorEl) {
 
      el.innerHTML = `
 
-<div class="bm-hovercard__title">${titleLine}</div>
+<div class="bm-hovercard__title">${escapeHtml(titleLine)}</div>
 
-<div class="bm-hovercard__url">${urlLine}</div>
+<div class="bm-hovercard__url">${escapeHtml(urlLine)}</div>
 
 <div class="bm-hovercard__cta" role="button" tabindex="0">
   Open in Bookmark Manager   
@@ -2822,10 +2739,9 @@ ${usageStripFor(b)}
      });
 
      activePreview = el;
-     activeAnchorEl = anchorEl;
 }
 
-// set user pref for hovercard visibility (sync + awaitable)
+// Saves the "hide the bookmark pop-up" setting and tells other Navmark pages.
 function setHideHovercard(value) {
      return new Promise((resolve) => {
           chrome.storage.sync.set({ [KEY_HIDE_HOVERCARD]: !!value }, () => {
@@ -2838,14 +2754,15 @@ function setHideHovercard(value) {
      });
 }
 
-// user clicked "Don't show again"
+// The pop-up's "Hide pop-up" button: hide it now and save the choice.
 async function disableHoverPreview() {
      hideHovercard = true; // immediate
      removePreview(); // remove current one now
      await setHideHovercard(true); // persist + notify
 }
 
-//make short url for bookmark manager rollover
+// Short address for the hover pop-up: site plus path, no "www." or query string,
+// cut to max characters.
 function shortUrl(url, max = 300) {
      try {
           const u = new URL(url);
@@ -2860,7 +2777,8 @@ function shortUrl(url, max = 300) {
      }
 }
 
-//ensure whole card is activation zone for hovercard
+// Shows the hover pop-up after the pointer rests on a card for about 1 second, and
+// hides it shortly after the pointer leaves both the card and the pop-up.
 function bindHoverManagerPreview(card, b) {
      if (!card || card.__hoverPreviewBound) return;
      card.__hoverPreviewBound = true;
@@ -2910,8 +2828,9 @@ document.addEventListener(
      true
 );
 
-// //////////////////////////////////////////////////
-//safe zone definition savezone
+// Installs one page-wide listener: a plain click on empty space unselects all
+// bookmarks. Clicks on cards, dropdowns, pop-ups, the breadcrumb, top-bar controls,
+// or a click that just closed a dropdown, leave the selection alone.
 function bindBackgroundClickToClearSelection() {
      if (window.__navmarkClearBound) return;
      window.__navmarkClearBound = true;
@@ -2948,6 +2867,7 @@ function bindBackgroundClickToClearSelection() {
                     return;
 
                const path = e.composedPath ? e.composedPath() : null;
+               // True if the click landed inside an element matching selector.
                const isInside = (selector) => {
                     if (path) return path.some((n) => n?.matches?.(selector));
                     return !!e.target.closest?.(selector);
@@ -2990,34 +2910,9 @@ function bindBackgroundClickToClearSelection() {
      ); // capture
 }
 
-//centralizing bookmarkmanager close to ensure hover reactivation always
-function closeBookmarkManagerModal() {
-     // remove the manager modal if present
-     document.querySelectorAll('.modal-backdrop').forEach((el) => el.remove());
-
-     // re-enable hover preview
-     suppressHoverPreview = false;
-}
-
 // //////////////////////////////////////////////////
 // //////////////////////////////////////////////////
 // //////////////////////////////////////////////////
-
-// 🔍 Find the parent folder ID of a given folderId in the bookmarksTree
-function findParentFolderId(targetId, node = bookmarksTree) {
-     if (!node.folders) return null;
-
-     for (const child of node.folders) {
-          if (child.id === targetId) {
-               return node.id;
-          }
-
-          const result = findParentFolderId(targetId, child);
-          if (result) return result;
-     }
-
-     return null;
-}
 
 /// add folder addfolder modal ///
 let addFolderCardModal = null;
@@ -3094,6 +2989,7 @@ function renderFolderCard(folder) {
      const origin = rootFolderOrigin(folder.id);
      const nb = folder.bookmarkCount || 0;
      const nf = folder.folderCount || 0;
+     // "1 bookmark", "2 bookmarks": number plus word, with an s unless it is 1.
      const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
      if (nb + nf === 0) card.classList.add('folder-empty');
 
@@ -3132,6 +3028,9 @@ function renderFolderCard(folder) {
 ///////////////////////////////////////////////////////////////////
  
 
+// True if any search dropdown or the folder list is open: asks the dropdown
+// manager first, then checks each panel's class and style. The most complete of
+// the three "is a dropdown open?" checks (log #14).
 function isAnyDropdownOpenRobust() {
      // 1) Source of truth: Dropdown manager
      if (window.Dropdowns?._state?.panel) return true;
@@ -3165,6 +3064,7 @@ function isAnyDropdownOpenRobust() {
 //   double-click → go to the folder's page
 //   right-click  → rename in place (top-level folders can't be renamed)
 function bindFolderCardClick(folderCard, folder) {
+     // True if the click was on the card's ×, pencil or rename box (those handle themselves).
      const onControl = (e) =>
           e.target.closest('.folder-delete-btn') ||
           e.target.closest('.edit-pencil') ||
@@ -3191,7 +3091,7 @@ function bindFolderCardClick(folderCard, folder) {
      });
 }
 
-//Delete a folder, usually called by renderfolderCard
+// Wires a folder card's × button to the delete-folder confirmation.
 function bindDeleteFolder(deleteBtn, folderCard, folder) {
      deleteBtn.addEventListener('click', (e) => {
           e.stopPropagation();
@@ -3199,7 +3099,7 @@ function bindDeleteFolder(deleteBtn, folderCard, folder) {
      });
 }
 
-//Pencil edit stylus edit the title of a folder called by renderfoldercard
+// Wires a folder card's pencil button to rename the folder in place.
 function bindEditFolderTitle(pencilBtn, folderCard, folder) {
      pencilBtn.addEventListener('click', (e) => {
           e.stopPropagation();
@@ -3251,6 +3151,7 @@ function startFolderRename(folderCard, folder) {
           }
      });
 
+     // Puts the plain title text back in place of the rename box.
      function restoreTitle(title) {
           titleWrapper.innerHTML = '';
           const span = document.createElement('span');
@@ -3271,6 +3172,7 @@ let lastGridGap = null; // spot found by the latest grid dragover (null = none)
 const MOVED_MARK_MS = 5000;
 const MOVED_FADE_MS = 700;
 let movedMarkTimers = [];
+// Outlines the bookmark or folder card with this id for 5 seconds, then fades it.
 function markMovedItem(id) {
      clearMovedMark();
      const g = document.getElementById('bookmark-grid');
@@ -3293,6 +3195,8 @@ function clearMovedMark() {
           .forEach((el) => el.classList.remove('moved-here', 'moved-here-out'));
 }
 document.addEventListener('dragstart', clearMovedMark, true);
+// The gap spot for the current drag, or null when the gap line doesn't apply
+// (several selected bookmarks, or nothing of ours is being dragged).
 function gridGapForDrag(e) {
      if (e.dataTransfer?.types?.includes('application/x-bookmark-ids')) return null;
      const movingId = currentDraggedFolderId || currentDraggedBookmarkId;
@@ -3349,6 +3253,8 @@ function bindGridGapDrops(gridEl) {
 }
 
 //DRAG AND DROP A FOLDER INTO A FOLDER
+// Wire a folder card's drag (start/end) and drop-target events: folders and
+// bookmarks dropped in its middle move inside it.
 async function bindFolderDragAndDrop(folderCard, folder) {
      folderCard.addEventListener('dragstart', (e) => {
           e.stopPropagation();
@@ -3369,9 +3275,19 @@ async function bindFolderDragAndDrop(folderCard, folder) {
      // inside". The left or right quarter belongs to the gap next to the card,
      // which the grid's gap line handles (bindGridGapDrops).
      const inGrid = () => !!folderCard.closest('#bookmark-grid');
+     // Removes the drop highlight from this folder card.
      const clearDropMarks = () => folderCard.classList.remove('drag-over');
 
+     // Highlight this card as a drop target while something is dragged over it.
+     // A folder over its own card (its twin in Both mode) gets no highlight and
+     // the "not allowed" cursor, since a folder can't go inside itself. Its
+     // subfolders never show as cards here, so the same-id check covers them.
      folderCard.addEventListener('dragover', (e) => {
+          if (currentDraggedFolderId && currentDraggedFolderId === String(folder.id)) {
+               clearDropMarks();
+               e.dataTransfer.dropEffect = 'none'; // no preventDefault: drop is refused
+               return;
+          }
           e.preventDefault();
           const inside = !inGrid() || dropZone(folderCard, e.clientX) === 'inside';
           folderCard.classList.toggle('drag-over', inside);
@@ -3443,7 +3359,9 @@ async function bindFolderDragAndDrop(folderCard, folder) {
 // how long to show the visual fade - currently transitions blocked to avoid user slow down
 const BOOKMARK_FADE_MS = 100;
 
-//Seeds an unvisited folder with a user bookmarkCardOrder so new drop from parent to subfolder goes to last position before Add Bookmark Card
+// Moves one bookmark into a folder, at the end. Updates the tree, puts the bookmark
+// last in that folder's saved order (creating the order if the folder has none yet),
+// removes the old card and redraws the current folder.
 async function handleBookmarkDropOnFolder(bookmarkId, targetFolderId) {
      // 🔹 Start visual fade on the source card (in the current grid)
      const card = document.querySelector(`.bookmark-card[data-bookmark-id="${bookmarkId}"]`);
@@ -3505,7 +3423,7 @@ async function handleBookmarkDropOnFolder(bookmarkId, targetFolderId) {
 // refusing a move into itself or its own subfolders, then redraw the current folder.
 async function changeFolderLocation(draggedFolderId, targetFolderId) {
      if (await isSameOrInsideFolder(targetFolderId, draggedFolderId)) {
-          alert('❌ Cannot move a folder into one of its subfolders.');
+          nmNotice('Cannot move a folder into one of its subfolders.');
           return;
      }
 
@@ -3518,18 +3436,20 @@ async function changeFolderLocation(draggedFolderId, targetFolderId) {
           bookmarksTree = mapChromeTreeToFolderTree(treeNodes[0]);
           populateBookmarkMap(bookmarksTree);
 
-          // Remove folder from currentFolder.folders if present
-          currentFolder.folders = currentFolder.folders.filter((f) => f.id !== draggedFolderId);
-          //console.log('🧹 Removed moved-out folder:', draggedFolderId);
-
+          // Redraw from the fresh tree, not the old currentFolder object: its
+          // folder cards carry pre-move counts, so the target folder's
+          // "N folders" line would stay stale until a page refresh.
+          const updatedCurrent = findFolderInTree(bookmarksTree, currentFolderId) || currentFolder;
           const parentFolder = findParentFolder(bookmarksTree, currentFolderId);
 
-          await renderFolderView(currentFolder, parentFolder);
+          await renderFolderView(updatedCurrent, parentFolder); // waits for dragend first
      } catch (err) {
           console.error('❌ Failed to move folder:', err);
      }
 }
 
+// Draws the breadcrumb bar: the up button, then one link per folder from the top
+// level down to this folder. Links are drop targets for bookmarks and folders.
 async function renderBreadcrumb(folder, bookmarksTree) {
 
      const breadcrumbDiv = document.getElementById('breadcrumb');
@@ -3647,25 +3567,18 @@ async function renderBreadcrumb(folder, bookmarksTree) {
                               el?.classList.add('fading-away');
                          });
 
-                         // honor start/end preference (your helper returns 0 or undefined)
-                         const idx = await getInsertionIndex(ancestorFolder.id);
-
-                         // if inserting at start, reverse move order to preserve visual order
-                         const idsToMove = idx === 0 ? [...movedIds].reverse() : movedIds;
-
-                         for (const movedId of idsToMove) {
-                              const moveOpts = { parentId: String(ancestorFolder.id) };
-                              if (idx === 0) moveOpts.index = 0; // force start; omit index means append
-                              await chrome.bookmarks.move(String(movedId), moveOpts);
+                         // New arrivals go at the end of the folder (no index = append)
+                         for (const movedId of movedIds) {
+                              await chrome.bookmarks.move(String(movedId), {
+                                   parentId: String(ancestorFolder.id),
+                              });
                          }
 
                          log(
                               '📥 Moved MULTI bookmarks',
                               movedIds.length,
                               'to ancestor',
-                              ancestorFolder.id,
-                              'at index',
-                              idx
+                              ancestorFolder.id
                          );
 
                          // keep custom order in sync
@@ -3702,18 +3615,14 @@ async function renderBreadcrumb(folder, bookmarksTree) {
                     );
                     card?.classList.add('fading-away');
 
-                    const idx = await getInsertionIndex(ancestorFolder.id);
-                    const moveOpts = { parentId: String(ancestorFolder.id) };
-                    if (idx === 0) moveOpts.index = 0;
-                    await chrome.bookmarks.move(String(movedId), moveOpts);
+                    // Goes at the end of the folder (no index = append)
+                    await chrome.bookmarks.move(String(movedId), { parentId: String(ancestorFolder.id) });
 
                     log(
                          '📥 Moved bookmark',
                          movedId,
                          'to ancestor',
-                         ancestorFolder.id,
-                         'at index',
-                         idx
+                         ancestorFolder.id
                     );
 
                     await saveBookmarkOrderInFolder(ancestorFolder.id);
@@ -3749,6 +3658,9 @@ async function renderBreadcrumb(folder, bookmarksTree) {
      });
 }
 
+// Draws the neighbor-folder dots under the breadcrumb: arrows and one dot per
+// sibling folder (A to Z), so you can step to the previous or next folder at the
+// same level. Skipped when there is only one. A render token drops stale draws.
 async function renderSiblingNav(folder, parentFolder) {
      // ---- render token to cancel stale renders ----
      const myToken = ++_siblingNavRenderToken;
@@ -3793,7 +3705,7 @@ async function renderSiblingNav(folder, parentFolder) {
      nav.style.gap = '12px';
      nav.style.margin = '4px 0 12px 0';
 
-     // Helper to inline SVG (fallback to text)
+     // Loads an SVG file into an element so CSS can color it; shows a text arrow if loading fails.
      const loadSvgInto = async (el, path, fallback) => {
           try {
                const res = await fetch(path);
@@ -3810,6 +3722,7 @@ async function renderSiblingNav(folder, parentFolder) {
      leftBtn.style.cursor = 'pointer';
      leftBtn.title = 'Previous Folder';
      await loadSvgInto(leftBtn, 'icons/arrow-left.svg', '◀');
+     // Previous folder (wraps around to the last).
      leftBtn.onclick = async () => {
           const prevIndex = (currentIndex - 1 + siblings.length) % siblings.length;
           await refreshCurrentFolderView(siblings[prevIndex]);
@@ -3820,6 +3733,7 @@ async function renderSiblingNav(folder, parentFolder) {
      rightBtn.style.cursor = 'pointer';
      rightBtn.title = 'Next Folder';
      await loadSvgInto(rightBtn, 'icons/arrow-right.svg', '▶');
+     // Next folder (wraps around to the first).
      rightBtn.onclick = async () => {
           const nextIndex = (currentIndex + 1) % siblings.length;
           await refreshCurrentFolderView(siblings[nextIndex]);
@@ -3832,6 +3746,7 @@ async function renderSiblingNav(folder, parentFolder) {
           dot.style.cursor = 'pointer';
           dot.style.opacity = i === currentIndex ? '1' : '0.4';
           dot.title = sib.title || '';
+          // Clicking a dot goes to that folder.
           dot.onclick = async () => await refreshCurrentFolderView(sib);
           nav.appendChild(dot);
      });
@@ -3854,6 +3769,7 @@ async function renderSiblingNav(folder, parentFolder) {
 let currentGridColumnsSetting = 'auto';
 let gridResizeListenerAdded = false;
 
+// Current card column width in px, read from the CSS variable --card-track (120 if unset).
 function cardTrackWidth() {
      const v = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--card-track'));
      return Number.isFinite(v) && v > 0 ? v : 120;
@@ -3919,6 +3835,8 @@ function setGridColumnLimit(grid, requested) {
 //----------------------------------------------------------------
 const ICON_SIZES = ['large', 'medium', 'compact'];
 
+// Applies the bookmark size: sets data-icon-size on <html> (none for Large),
+// which switches the sizes in css/icon-sizes.css, then re-fits the grid columns.
 function applyIconSize(size) {
      const s = ICON_SIZES.includes(size) ? size : 'large';
      if (s === 'large') document.documentElement.removeAttribute('data-icon-size');
@@ -3926,6 +3844,7 @@ function applyIconSize(size) {
      applyGridColumns();
 }
 
+// Reads the saved bookmark size and follows later changes from Settings.
 function initIconSize() {
      chrome.storage.sync.get({ iconSize: 'large' }, ({ iconSize }) => applyIconSize(iconSize));
      chrome.storage.onChanged.addListener((changes, area) => {
@@ -3938,6 +3857,9 @@ initIconSize();
 A mythology reflects its region. "It is he, anew, in a freshened youth" Wallace Stevens
 */
 
+// Re-reads the whole bookmark tree from Chrome and redraws the given folder
+// (or the top level if it no longer exists). One of several similar
+// "reload and redraw" helpers (see the cleanup notes).
 async function refreshCurrentFolderView(folder) {
      log('doing refreshCurrentFolderView');
 
@@ -3963,8 +3885,8 @@ async function refreshCurrentFolderView(folder) {
      });
 }
 
+// Finds a folder by id in Navmark's folder tree (searching down from folder); null if absent.
 function findFolderInTree(folder, targetId) {
-     //console.log("incoming folder =", folder, "and incoming targetId = ", targetId);
 
      if (!folder || !folder.id) return null;
 
@@ -3981,6 +3903,8 @@ function findFolderInTree(folder, targetId) {
      return null;
 }
 
+// Re-reads the bookmark tree from Chrome and shows the folder with this id.
+// The usual way to go to a folder (breadcrumb, double-click, folder list).
 function refreshTreeAndShowFolderById(folderId) {
      chrome.bookmarks.getTree((treeNodes) => {
           bookmarksTree = mapChromeTreeToFolderTree(treeNodes[0]);
@@ -3996,10 +3920,9 @@ function refreshTreeAndShowFolderById(folderId) {
      });
 }
 
-/*the x clear or clear x function ---  clear text input in search bar*/
-/* Make a text input "clearable" with an × button and Esc-to-clear. */
-
-/* Make a text input "clearable" with an × button and Esc-to-clear. */
+// Makes a text input "clearable": adds an × button that shows when there is text,
+// Esc-to-clear, optional select-on-focus, and optionally saves the text under
+// persistKey. Returns { input, button, setValue } for the caller.
 function makeClearableInput(opts) {
      const {
           input: inputArg,
@@ -4032,10 +3955,12 @@ function makeClearableInput(opts) {
           container.appendChild(clearBtn);
      }
 
+     // Shows the × only when the box has text.
      const toggle = (val) => {
           clearBtn.style.display = val ? 'block' : 'none';
      };
 
+     // Saves the box's text to local storage, if a persistKey was given.
      const save = async () => {
           if (!persistKey || !chrome?.storage?.local) return;
           try {
@@ -4043,7 +3968,8 @@ function makeClearableInput(opts) {
           } catch {}
      };
 
-     // ✅ NEW: single "write" path with optional event + optional persistence
+     // The one way the box's value is changed: updates the ×, optionally saves the
+     // text, and optionally fires 'input' so searches update.
      const setValue = (val, { emit = true, save: doSave = true } = {}) => {
           input.value = val ?? '';
           toggle(input.value);
@@ -4091,102 +4017,6 @@ function makeClearableInput(opts) {
      return { input, button: clearBtn, setValue };
 }
 
-/*
-
-function makeClearableInput(opts) {
-     const {
-          input: inputArg,
-          container: containerArg,
-          persistKey,
-          selectOnFocus = true,
-     } = opts || {};
-
-     const input = typeof inputArg === 'string' ? document.querySelector(inputArg) : inputArg;
-     if (!input) return;
-
-     const container = containerArg
-          ? typeof containerArg === 'string'
-               ? document.querySelector(containerArg)
-               : containerArg
-          : input.parentElement;
-
-     if (!container) return;
-
-     container.classList.add('input-clear-wrap');
-
-     // Create/attach clear button (same as you have)
-     let clearBtn = container.querySelector('button.input-clear');
-     if (!clearBtn) {
-          clearBtn = document.createElement('button');
-          clearBtn.type = 'button';
-          clearBtn.className = 'input-clear';
-          clearBtn.setAttribute('aria-label', 'Clear');
-          clearBtn.textContent = '×';
-          container.appendChild(clearBtn);
-     }
-
-     //keep
-     const toggle = (val) => {
-          clearBtn.style.display = val ? 'block' : 'none';
-     };
-
-     toggle(input.value);
-
-     const save = async () => {
-          if (!persistKey || !chrome?.storage?.local) return;
-          try {
-               await chrome.storage.local.set({ [persistKey]: input.value });
-          } catch {}
-     };
-
-     // ✅ async restore, but DON'T block wiring
-     if (persistKey && chrome?.storage?.local) {
-          chrome.storage.local
-               .get({ [persistKey]: '' })
-               .then((got) => {
-                    if (typeof got[persistKey] === 'string') {
-                         input.value = got[persistKey];
-                         toggle(input.value);
-                         // Optional but usually right: trigger your search/update logic
-
-                         
-                    }
-               })
-               .catch(() => {});
-     }
-
-     input.addEventListener('input', () => {
-          toggle(input.value);
-          save();
-     });
-
-     if (selectOnFocus) input.addEventListener('focus', () => input.select());
-
-     input.addEventListener('keydown', (e) => {
-          if (e.key === 'Escape' && input.value) {
-               input.value = '';
-               toggle('');
-               save();
-               // optional: ensure search updates immediately
-               input.dispatchEvent(new Event('input', { bubbles: true }));
-               e.stopPropagation();
-               e.preventDefault();
-          }
-     });
-
-     clearBtn.addEventListener('click', () => {
-          input.value = '';
-          toggle('');
-          save();
-          // optional: ensure search updates immediately
-          input.dispatchEvent(new Event('input', { bubbles: true }));
-          input.focus();
-     });
-
-     return { input, button: clearBtn };
-}
- */
-
 // --------------------
 // ✅ INITIALIZATION HELPERS
 // --------------------
@@ -4208,8 +4038,6 @@ async function initialFolderRender() {
           ? lastOpenFolderId || defaultFolderId || browserDefault
           : defaultFolderId || browserDefault;
 
-     START_FOLDER_ID = String(startId || browserDefault);
-
      try {
           await loadAndRenderFolderById(String(startId));
      } finally {
@@ -4217,6 +4045,8 @@ async function initialFolderRender() {
      }
 }
 
+// Re-reads the bookmark tree and draws one folder (or the top level if it's gone).
+// Renders queue up one after another so two can never overlap.
 async function loadAndRenderFolderById(folderId) {
      log('[boot] loadAndRenderFolderById', folderId);
 
@@ -4260,7 +4090,8 @@ async function loadAndRenderFolderById(folderId) {
      return renderQueue;
 }
 
-///MAKING THIS GLOBAL AND CONSOLIDATING THREE CALLS AGAINST IT
+// Fills bookmarkMap (id -> bookmark or folder plus its parent id) from the folder tree.
+// Note: after PR 16 nothing reads bookmarkMap, so these rebuilds are wasted work (log #23).
 function populateBookmarkMap(folder, parentId = null) {
      if (folder.bookmarks) {
           folder.bookmarks.forEach((b) => {
@@ -4281,8 +4112,9 @@ function populateBookmarkMap(folder, parentId = null) {
 ///looking for multiple calls
 let lastRefreshTime = 0;
 let lastRefreshFolderId = null;
-///looking for multiple calls
-
+// Re-reads the bookmark tree and redraws a folder (default: the current one).
+// Also drops saved selection marks for bookmarks that no longer exist and skips
+// repeat calls for the same folder within a short time.
 async function refreshBookmarkTreeAndRender(folderId = currentFolderId) {
      ////clean up no longer stored marks
      cleanMarkedBookmarksForCurrentFolder();
@@ -4332,13 +4164,11 @@ async function refreshBookmarkTreeAndRender(folderId = currentFolderId) {
 // --------------------
 
 // --- BOOKMARK REORDERING ---
-// called from bindDragAndDrop - works cleanly - calls renderFolderView - bUG WATCH
-// Move a bookmark in the current folder's grid and save the order.
-// where = 'at' (take target's place), 'before' or 'after' the target.
+// Moves a bookmark in the current folder's grid and saves the new order (in
+// Navmark only; Chrome's order is unchanged). where = 'at' (take the target's
+// place), 'before' or 'after' the target. When folders are in the grid,
+// moveInGrid (gridFolders.js) does the work instead.
 async function reorderBookmarks(draggedId, targetId, where = 'at') {
-     ////diagnostic
-
-     suppressNextMovedRefresh = true; //for bookmark grid doubling
 
      log('🟢 ENTERED reorderBookmarks with:', { draggedId, targetId });
 
@@ -4384,11 +4214,6 @@ async function reorderBookmarks(draggedId, targetId, where = 'at') {
 
           await saveFolderOrder(currentFolderId, newOrder);
 
-          const path = computePathToFolder(currentFolder, bookmarksTree);
-          const parentFolder = path.length > 1 ? path[path.length - 2] : null;
-
-          suppressNextMovedRefresh = true; //to suppress bookmark grid double
-
           await reflowGridFromOrder(currentFolderId, newOrder);
           return;
      } catch (err) {
@@ -4419,7 +4244,7 @@ async function isSameOrInsideFolder(folderId, ancestorId) {
 
 // Small "Add Folder" pop-up. It opens next to the Add Folder ghost that was
 // clicked (anchorEl), or in the middle of the page when there is no anchor.
-// Styles: css/modal-overrides.css ("ADD FOLDER pop-up").
+// Styles: css/dialogs.css ("ADD FOLDER pop-up").
 function openAddFolderModal(anchorEl = null) {
      // kill any existing
      document.getElementById('add-folder-modal')?.remove();
@@ -4469,11 +4294,12 @@ function openAddFolderModal(anchorEl = null) {
      place();
      host.classList.add('af-open');
 
+     // Keeps the pop-up beside its ghost when the window is resized or scrolled.
      const onResize = () => place();
      window.addEventListener('resize', onResize);
      window.addEventListener('scroll', onResize, true);
 
-     // close helpers
+     // Closes the pop-up and removes everything it added (listeners, click shield).
      const close = () => {
           host.remove();
           window.removeEventListener('resize', onResize);
@@ -4487,6 +4313,8 @@ function openAddFolderModal(anchorEl = null) {
      window.modalOpen = true;
      window.__teardownAddFolderShield?.();
      window.__teardownAddFolderShield = (() => {
+          // Swallows clicks outside the pop-up so nothing behind it reacts; an outside
+          // click also cancels (closes) the pop-up.
           const cancelBubble = (e) => {
                // let events inside the pop-up pass; swallow outside
                if (!card.contains(e.target)) {
@@ -4517,6 +4345,7 @@ function openAddFolderModal(anchorEl = null) {
      // actions
      host.querySelector('#add-folder-cancel').onclick = close;
 
+     // Save: create the folder; close only if that worked.
      host.querySelector('#add-folder-save').onclick = async () => {
           const ok = await createNewFolderAndRefreshModal();
           if (ok) close();
@@ -4534,44 +4363,9 @@ function openAddFolderModal(anchorEl = null) {
      });
 }
 
-// --------------------
-// ✅ MODAL LOGIC
-// --------------------
-async function saveBookmarkFromModal() {
-     if (!ui) {
-          console.error('❌ ui is undefined at time of use in saveBookmarkFromModal');
-     }
-
-     const title = ui.titleInput.value.trim();
-     let url = ui.urlInput.value.trim();
-     if (!title || !url) {
-          alert('Please enter both a title and a URL.');
-          return;
-     }
-     if (!/^https?:\/\//i.test(url)) {
-          url = 'https://' + url;
-     }
-     try {
-          new URL(url);
-     } catch (e) {
-          alert('Please enter a valid URL (e.g., https://example.com)');
-          return;
-     }
-
-     //update or create the bookmark package
-     if (pendingBookmarkId) {
-          await updateBookmarkAndFavicon(pendingBookmarkId, title, url); //update letter immediately
-          ui.confirmModal.style.display = 'none';
-     } else {
-          await createBookmarkWithUserPosition({ parentId: currentFolderId, title, url });
-          ui.confirmModal.style.display = 'none';
-     }
-}
-
-////////////////////////////////////////////////////////////////////
-// part 2 of add new folder
-///////////////////////////////////////////////////////////////////
-
+// Creates the folder typed in the Add Folder pop-up inside the current folder,
+// refusing an empty or duplicate name, then redraws and flashes the new folder.
+// Returns true when the pop-up should close.
 async function createNewFolderAndRefreshModal() {
      log('📁 starting createNewFolderAndRefreshModal (new style)');
 
@@ -4580,7 +4374,7 @@ async function createNewFolderAndRefreshModal() {
 
      const title = inputEl.value.trim();
      if (!title) {
-          alert('Please enter a folder name.');
+          nmNotice('Please enter a folder name.');
           return false;
      }
 
@@ -4591,7 +4385,7 @@ async function createNewFolderAndRefreshModal() {
           (f) => (f.title || '').trim().toLowerCase() === tKey
      );
      if (duplicate) {
-          alert('A folder with this name already exists.');
+          nmNotice('A folder with this name already exists.');
           return false;
      }
 
@@ -4604,24 +4398,19 @@ async function createNewFolderAndRefreshModal() {
           });
      } catch (err) {
           console.error('create folder failed:', err);
-          alert('Could not create folder.');
+          nmNotice('Could not create folder.');
           return false;
      }
 
      // 2) Refresh UI (non-fatal on error)
      try {
           //   refresh the grid
-          if (typeof reloadCurrentFolder === 'function') {
-               await reloadCurrentFolder();
-          } else {
-               // fallback refresh path if needed
-               const treeNodes = await chrome.bookmarks.getTree();
-               bookmarksTree = mapChromeTreeToFolderTree(treeNodes[0]);
-               const pid = String(currentFolderId || created.parentId || '1');
-               const updated = findFolderInTree(bookmarksTree, pid);
-               const parent = findParentFolder(bookmarksTree, pid);
-               if (updated) await renderFolderView(updated, parent);
-          }
+          const treeNodes = await chrome.bookmarks.getTree();
+          bookmarksTree = mapChromeTreeToFolderTree(treeNodes[0]);
+          const pid = String(currentFolderId || created.parentId || '1');
+          const updated = findFolderInTree(bookmarksTree, pid);
+          const parent = findParentFolder(bookmarksTree, pid);
+          if (updated) await renderFolderView(updated, parent);
           flashNewFolder(created.id);
      } catch (err) {
           console.warn('[add-folder] refresh failed (non-fatal):', err);
@@ -4662,7 +4451,9 @@ function flashNewFolder(folderId, tries = 10) {
 // - URL normalization is always done by normalizeUrlForBookmark(...).
 // - Any normalization failure must show user messaging ONLY via showUrlNormalizationAlert(norm, rawUrl).
 //---------------------------------------------------------------------
-// Public wrapper (supports BOTH signatures)
+// The one way to open the bookmark pop-up. Pass a bookmark to open the Bookmark
+// Manager for it, or an options object ({ mode: 'create', title, url,
+// suggestedFolderId }) to open Add New Bookmark.
 async function showBookmarkModal(bookmarkOrOptions, clickEvent) {
      const looksLikeBookmark =
           bookmarkOrOptions &&
@@ -4683,7 +4474,9 @@ async function showBookmarkModal(bookmarkOrOptions, clickEvent) {
 }
 ////END showBookmarkModal() aka Manage Bookmark(s) Bookmark Manager
 
-//... NOW RENDER AND HAND OFF TO WIRING...
+// Builds the bookmark pop-up: hides any hover pop-up, (manage mode) redraws the
+// current folder first, adds the dark backdrop and the right body, then hands the
+// wiring to wireManageMode or wireCreateMode.
 async function showBookmarkModalImplementation({
      mode = 'manage',
      bookmark = null,
@@ -4757,14 +4550,15 @@ async function showBookmarkModalImplementation({
      }
 }
 
-//serves both Create Bookmark and Single Save Existing Bookmark in Bookmark Manager
-//get the allow non-HTTPS URLs for insecure or nonstandard bookmark checkmark from either of two functions where it is user option
+// The "Allow non-HTTPS URLs (advanced)" checkbox, used by both Create and Manage.
 function getAllowInsecureCheckbox(modal) {
      return modal.querySelector('#preserve-url-format');
 }
 
 // wire wiring "Bookmark Manager" - Manage-mode wiring
 // attaches all event handlers for editing/moving/exporting an existing bookmark guarded so listeners are only added once per modal instance.
+// Wires the Bookmark Manager pop-up for one bookmark: export, move row, action buttons,
+// greyed-out "Selected" buttons, and the My Bookmark Use button.
 async function wireManageMode(modal, b) {
      if (modal.__manageWired) return;
      modal.__manageWired = true;
@@ -4775,6 +4569,7 @@ async function wireManageMode(modal, b) {
 
      await wireMoveControls({ modal, bookmark: b });
      attachModalActions(modal, b);
+     await updateSelectedActionButtons(modal);
 
      // "My Bookmark Use": close this manager and open the all-bookmarks usage pop-up.
      modal.querySelector('#bookmark-click-history')?.addEventListener('click', async () => {
@@ -4784,8 +4579,30 @@ async function wireManageMode(modal, b) {
      });
 }
 
-// wire wiring "Create New Bookmark" - Create wiring
-//wire the create new bookmark modal
+// Greys out Open All Selected / Delete All Selected in the Bookmark Manager when no
+// bookmark in the current folder is selected, and shows the count when some are.
+async function updateSelectedActionButtons(modal) {
+     const { markedBookmarks } = await chrome.storage.local.get(['markedBookmarks']);
+     const marked = markedBookmarks || {};
+     const n = (currentFolder?.bookmarks || []).filter((bm) => marked[bm.id]).length;
+     const openBtn = modal.querySelector('#modal-open-all-marked');
+     const delBtn = modal.querySelector('#modal-delete-all-marked');
+     const hint = 'Select bookmarks first: Ctrl/Cmd-click them in the grid';
+     if (openBtn) {
+          openBtn.disabled = n === 0;
+          openBtn.textContent = n ? `Open ${n} Selected` : 'Open All Selected';
+          openBtn.title = n ? '' : hint;
+     }
+     if (delBtn) {
+          delBtn.disabled = n === 0;
+          delBtn.textContent = n ? `Delete ${n} Selected` : 'Delete All Selected';
+          delBtn.title = n ? '' : hint;
+     }
+}
+
+// Wires the Add New Bookmark pop-up: fills the folder list, prefills title and URL,
+// and on Create checks the URL, makes the bookmark, adds it to the end of that
+// folder's saved order and redraws.
 async function wireCreateMode(modal, { title = '', url = '', suggestedFolderId }) {
      const titleEl = modal.querySelector('#new-bm-title');
      const urlEl = modal.querySelector('#new-bm-url');
@@ -4823,15 +4640,6 @@ async function wireCreateMode(modal, { title = '', url = '', suggestedFolderId }
 
           const norm = normalizeUrlForBookmark(rawUrl, { allowInsecure });
 
-          // temp delete
-          /*
-          console.log('RAW URL:', rawUrl);
-          console.log('ALLOW INSECURE:', allowInsecure);
-          console.log('NORM RESULT:', norm);
-          console.log('ADV CHECKBOX EXISTS:', !!getAllowInsecureCheckbox(modal));
-          console.log('ADV CHECKED:', getAllowInsecureCheckbox(modal)?.checked);
-          */
-
           //go show an alert if there is a complication saving a bookmark
           if (await showUrlNormalizationAlert(norm, rawUrl)) return;
 
@@ -4842,15 +4650,18 @@ async function wireCreateMode(modal, { title = '', url = '', suggestedFolderId }
                     url: norm.url,
                });
 
-               // Keep your app-specific order consistent (same approach you used before)
+               // Keep your app-specific order consistent (same approach you used before).
+               // Inside the order lock so it can't overwrite the background's update.
                try {
                     const key = `bookmarkUserOrder${chosenFolderId}`;
-                    const saved = await chrome.storage.local.get(key);
-                    const order = Array.isArray(saved[key])
-                         ? saved[key].filter((id) => id !== node.id)
-                         : [];
-                    order.push(node.id);
-                    await chrome.storage.local.set({ [key]: order });
+                    await withBookmarkOrderLock(async () => {
+                         const saved = await chrome.storage.local.get(key);
+                         const order = Array.isArray(saved[key])
+                              ? saved[key].filter((id) => id !== node.id)
+                              : [];
+                         order.push(node.id);
+                         await chrome.storage.local.set({ [key]: order });
+                    });
                } catch (err) {
                     console.warn('[create bookmark] order update failed', err);
                }
@@ -4861,7 +4672,7 @@ async function wireCreateMode(modal, { title = '', url = '', suggestedFolderId }
                closeBookmarkManagerModalFor(modal);
           } catch (err) {
                console.error('[create bookmark] failed', err);
-               alert('Could not create bookmark.');
+               nmNotice('Could not create bookmark.');
           }
      });
 
@@ -4875,19 +4686,19 @@ async function wireCreateMode(modal, { title = '', url = '', suggestedFolderId }
 // Builds the Bookmark Manager (manage pop-up) body for one bookmark, ending with its open counts.
 function renderManageHtml(b) {
      return `
-  <div class="bookmark-modal-body">
+  <div class="bookmark-modal-body bm-manage">
     <div class="bm-field">
       <div class="tab-to-bookmark-modal-title">Bookmark Manager</div>
     </div>
 
     <div class="bm-field">
       <label class="bm-label">Title (and optional note):</label>
-      <textarea id="bookmark-title" class="bm-input bm-textarea" rows="2">${b.title}</textarea>
+      <textarea id="bookmark-title" class="bm-input bm-textarea" rows="2">${escapeHtml(b.title)}</textarea>
     </div>
 
     <div class="bm-field">
       <label class="bm-label">URL:</label>
-      <textarea id="bookmark-url" class="bm-input bm-textarea" rows="4">${b.url}</textarea>
+      <textarea id="bookmark-url" class="bm-input bm-textarea" rows="4">${escapeHtml(b.url)}</textarea>
           <label class="bm-checkbox">
                <input type="checkbox" id="preserve-url-format">
                     Allow non-HTTPS URLs (advanced)
@@ -4908,24 +4719,17 @@ function renderManageHtml(b) {
       Export All Bookmarks in This Folder (to plain text)
     </button>
 
-    <div class="bm-field">
-      <div id="move-label" class="bm-label">Move this bookmark to...</div>
-
-      <div class="bm-row-two">
-
-        <select id="bookmark-move-combined" class="bm-select">
-          <option value="">Select folder...</option>
-        </select>
-
-        <button id="bookmark-move-btn" class="bm-btn bm-btn-primary">
-          Move Selected Bookmark
-        </button>
-      </div>
+    <div class="bm-row-two bm-move-row">
+      <button id="bookmark-move-btn" class="bm-btn bm-btn-primary">
+        Move This Bookmark to…
+      </button>
+      <select id="bookmark-move-combined" class="bm-select" aria-label="Destination folder">
+        <option value="">Select folder...</option>
+      </select>
     </div>
 
     <div class="bm-field bm-usage-field">
       <div class="bm-usage-head">
-        <div class="bm-label">Your use of this bookmark</div>
         <button type="button" id="bookmark-click-history" class="nm-btn" title="See every bookmark's use, sorted">My Bookmark Use</button>
       </div>
       ${usageStripFor(b) || (usageOff ? '<div class="bm-usage-off">Bookmark use is off. Turn it on in Settings or My Bookmark Use.</div>' : '')}
@@ -4934,7 +4738,7 @@ function renderManageHtml(b) {
 }
 //end manage bookmarks html
 
-//begin create bookmark html
+// Builds the Add New Bookmark pop-up body (title, URL, folder list, Cancel/Create).
 function renderCreateHtml({ title = '', url = '', suggestedFolderId = '' }) {
      return `
     <div class="bookmark-modal-body">
@@ -4944,12 +4748,12 @@ function renderCreateHtml({ title = '', url = '', suggestedFolderId = '' }) {
 
       <div class="bm-field">
         <label class="bm-label">Title:</label>
-        <textarea id="new-bm-title" class="bm-input bm-textarea" rows="2">${title}</textarea>
+        <textarea id="new-bm-title" class="bm-input bm-textarea" rows="2">${escapeHtml(title)}</textarea>
       </div>
 
       <div class="bm-field">
         <label class="bm-label">URL:</label>
-        <textarea id="new-bm-url" class="bm-input bm-textarea" rows="3">${url}</textarea>
+        <textarea id="new-bm-url" class="bm-input bm-textarea" rows="3">${escapeHtml(url)}</textarea>
           <label class="bm-checkbox">
                <input type="checkbox" id="preserve-url-format">
                     Allow non-HTTPS URLs (advanced)
@@ -4976,10 +4780,12 @@ function renderCreateHtml({ title = '', url = '', suggestedFolderId = '' }) {
 
 let manageTeardownShield = null;
 
-//handle close of Manage Bookmark(s) Modal, depending on button selected
+// Closes the bookmark pop-up: removes it, drops the click shield, returns focus to
+// the Tabs or Recent search box if the pop-up was opened from there, and lets hover
+// pop-ups show again.
 function closeBookmarkManagerModalFor(modalEl) {
      const wrapper =
-          modalEl?.closest('.modal-backdrop') || document.getElementById('manage-bookmarks-modal');
+          modalEl?.closest('.modal-backdrop');
 
      if (wrapper) wrapper.remove();
 
@@ -5019,8 +4825,8 @@ function closeBookmarkManagerModalFor(modalEl) {
      );
 }
 
-//Bookmark Manager actions bookmark manager eventListener bookmark manager addEventListener
-// Wires the buttons of the per-bookmark manage modal (open, edit, delete...).
+// Wires the Bookmark Manager's buttons for this bookmark: Open, Delete, Open All
+// Selected, Delete All Selected, and Save and Close (which checks the URL first).
 function attachModalActions(modal, b) {
      //SINGLE OPEN
      modal.querySelector('#bookmark-open')?.addEventListener('click', () => {
@@ -5071,13 +4877,6 @@ function attachModalActions(modal, b) {
 
           const norm = normalizeUrlForBookmark(rawUrl, { allowInsecure });
 
-          /*
-          // temp delete
-          console.log('RAW URL:', rawUrl);
-          console.log('ALLOW INSECURE:', allowInsecure);
-          console.log('NORM RESULT:', norm);
-          */
-
           //go show an alert if there is a complication saving a bookmark
           if (await showUrlNormalizationAlert(norm, rawUrl)) return;
 
@@ -5096,8 +4895,9 @@ function attachModalActions(modal, b) {
      });
 }
 
-// Save bookmark alerts used in Bookmark Manager and in Create Bookmark.
-// This is the ONLY place we decide which user-facing message to show when URL normalization fails.
+// Shows the right message when a typed URL can't be saved (empty, http blocked,
+// missing https://, IPv6 hints, invalid). Returns true if it showed one, meaning
+// "stop, don't save". The only place these messages are chosen.
 async function showUrlNormalizationAlert(norm, rawUrl = '') {
      if (norm?.ok) return false;
 
@@ -5175,6 +4975,8 @@ async function showUrlNormalizationAlert(norm, rawUrl = '') {
      return true;
 }
 
+// True for a URL whose host looks like an IPv6 address without the required
+// [brackets], e.g. http://fe80::1/ (used for a more helpful error message).
 function looksLikeUnbracketedIPv6Url(raw) {
      const s = (raw || '').trim();
 
@@ -5193,20 +4995,17 @@ function looksLikeUnbracketedIPv6Url(raw) {
      return host.includes('::') || colons >= 2;
 }
 
+// Wires the Bookmark Manager's move row: the button reads as a sentence that the
+// folder list finishes ("Move N Selected Bookmarks to… [folder]"); it stays greyed out until a folder is picked.
 async function wireMoveControls({ modal, bookmark }) {
-     const moveLabel = modal.querySelector('#move-label');
      const moveSelect = modal.querySelector('#bookmark-move-combined');
      const moveBtn = modal.querySelector('#bookmark-move-btn');
 
-     if (!moveSelect || !moveBtn || !moveLabel || !bookmark?.id) return;
+     if (!moveSelect || !moveBtn || !bookmark?.id) return;
 
      // Prevent double-wiring if this function is ever called twice for the same modal
      if (modal.__moveControlsWired) return;
      modal.__moveControlsWired = true;
-
-     // Populate folders (await so options exist before we read/set value)
-     //await populateFolderDropdown(moveSelect);
-     //     await populateFolderDropdownTreeAlpha(moveSelect);
 
      await populateFolderDropdownTreeAlpha(moveSelect, { placeholder: 'Select folder…' });
 
@@ -5215,6 +5014,7 @@ async function wireMoveControls({ modal, bookmark }) {
      moveSelect?.focus?.(); //autofocus folder dropdown on open...
 
      moveBtn.disabled = true;
+     moveBtn.title = 'Pick a destination folder first';
 
      // Current folder id (don't allow moving into the same folder)
      const curFolderId = String(
@@ -5223,10 +5023,13 @@ async function wireMoveControls({ modal, bookmark }) {
                : bookmark.parentId || '1'
      );
 
+     // A folder is a valid move target if one is picked and it isn't this folder.
      const isValidFolder = (id) => !!id && String(id) !== curFolderId;
 
+     // Purpose: enable Move only once a destination folder (other than this one) is picked.
      const updateMoveEnabled = () => {
           moveBtn.disabled = !isValidFolder(moveSelect.value);
+          moveBtn.title = moveBtn.disabled ? 'Pick a destination folder first' : '';
      };
 
      // Compute single vs multi move once, then wire the click
@@ -5240,12 +5043,10 @@ async function wireMoveControls({ modal, bookmark }) {
 
           if (useMarked) {
                const n = validMarkedIds.length;
-               moveLabel.textContent = `Move ${n} selected bookmark${n > 1 ? 's' : ''} to…`;
-               moveBtn.textContent = `Move ${n} Selected`;
+               moveBtn.textContent = `Move ${n} Selected Bookmark${n > 1 ? 's' : ''} to…`;
                moveBtn.dataset._ids = JSON.stringify(validMarkedIds);
           } else {
-               moveLabel.textContent = 'Move this bookmark to…';
-               moveBtn.textContent = 'Move Selected Bookmark';
+               moveBtn.textContent = 'Move This Bookmark to…';
                moveBtn.dataset._ids = JSON.stringify([bookmark.id]);
           }
 
@@ -5276,8 +5077,9 @@ async function wireMoveControls({ modal, bookmark }) {
      });
 }
 
-//in multibookmark move, move bookmarks to end of target destination folder
-// in multibookmark move, move bookmarks to end of target destination folder
+// Moves bookmarks to the end of the target folder, clears their selection marks,
+// redraws and closes the pop-up. The target folder keeps its own drag order; the
+// moved bookmarks are added at its end (same rule as dropping a card on a folder).
 async function doMoveBookmarks(ids, targetFolderId, { modal } = {}) {
      if (!ids?.length || !targetFolderId) return;
 
@@ -5290,10 +5092,19 @@ async function doMoveBookmarks(ids, targetFolderId, { modal } = {}) {
                await chrome.bookmarks.move(String(id), { parentId: fid, index: endIndex++ });
           }
 
-          // Normalize app order for target folder
-          const kidsAfter = await chrome.bookmarks.getChildren(fid);
-          const chromeOrder = kidsAfter.filter((n) => !!n.url).map((n) => n.id);
-          await chrome.storage.local.set({ [`bookmarkUserOrder${fid}`]: chromeOrder });
+          // Keep the target folder's saved Navmark order and add the moved bookmarks at
+          // its end. Only a folder with no saved order yet starts from Chrome's order.
+          const orderKey = `bookmarkUserOrder${fid}`;
+          const saved = (await chrome.storage.local.get(orderKey))[orderKey];
+          let order;
+          if (Array.isArray(saved) && saved.length > 0) {
+               const movedIds = ids.map(String);
+               order = saved.filter((id) => !movedIds.includes(String(id))).concat(movedIds);
+          } else {
+               const kidsAfter = await chrome.bookmarks.getChildren(fid);
+               order = kidsAfter.filter((n) => !!n.url).map((n) => n.id);
+          }
+          await chrome.storage.local.set({ [orderKey]: order });
 
           // Clear marks we just moved (await it)
           const { markedBookmarks } = await chrome.storage.local.get(['markedBookmarks']);
@@ -5308,9 +5119,7 @@ async function doMoveBookmarks(ids, targetFolderId, { modal } = {}) {
           if (changed) await chrome.storage.local.set({ markedBookmarks: marked });
 
           // Refresh view
-          if (typeof reloadCurrentFolder === 'function') {
-               await reloadCurrentFolder();
-          } else if (typeof refreshBookmarkTreeAndRender === 'function') {
+          if (typeof refreshBookmarkTreeAndRender === 'function') {
                const curId =
                     typeof currentFolderId !== 'undefined' && currentFolderId
                          ? String(currentFolderId)
@@ -5321,10 +5130,12 @@ async function doMoveBookmarks(ids, targetFolderId, { modal } = {}) {
           if (modal) closeBookmarkManagerModalFor(modal);
      } catch (err) {
           console.error('Move failed:', err);
-          alert('Could not move bookmark(s).');
+          nmNotice('Could not move bookmark(s).');
      }
 }
 
+// Saves a bookmark's new title and URL to Chrome; resolves with the updated bookmark.
+// (Despite the name it does nothing to the favicon: the redraw picks that up.)
 async function updateBookmarkAndFavicon(bookmarkId, newTitle, newUrl) {
      return new Promise((resolve, reject) => {
           chrome.bookmarks.update(
@@ -5342,7 +5153,8 @@ async function updateBookmarkAndFavicon(bookmarkId, newTitle, newUrl) {
      });
 }
 
-// Accepts things like: test.com, sub.domain.co.uk, foo.bar/baz?x#y, domain.com:8443/path
+// True for things that look like a domain name: test.com, sub.domain.co.uk,
+// foo.bar/baz?x#y, domain.com:8443/path.
 function looksLikeDomainish(input) {
      const s = (input || '').trim();
      // domain with optional :port and optional /path?query#hash
@@ -5351,6 +5163,7 @@ function looksLikeDomainish(input) {
      return re.test(s);
 }
 
+// True for a plain IPv4 address with optional :port and path, e.g. 192.168.1.10:8080/x.
 function looksLikeIPv4(input) {
      const s = (input || '').trim();
 
@@ -5380,6 +5193,7 @@ function looksLikeIPv4(input) {
      return true;
 }
 
+// True for an IPv6 address, bracketed ([::1]:8080/x) or bare (fe80::1).
 function looksLikeIPv6Literal(input) {
      const s = (input || '').trim();
 
@@ -5399,40 +5213,9 @@ function looksLikeIPv6Literal(input) {
      return true;
 }
 
-//-------------------------traffic cop
-
-// Orchestrates: read inputs -> normalize URL -> show any warnings -> return normalized url or null.
-// This keeps Create and Manage perfectly consistent.
-async function normalizeOrAlert(rawUrl, { allowInsecure } = {}) {
-     const norm = normalizeUrlForBookmark(rawUrl, { allowInsecure });
-
-     // temp delete
-     /*&
-     console.log('RAW URL:', rawUrl);
-     console.log('ALLOW INSECURE:', allowInsecure);
-     console.log('NORM RESULT:', norm);
-     console.log('SAVE DEBUG', { rawUrl, allowInsecure, norm });
-
-     console.log('DEBUG hasScheme=', hasScheme, 'raw=', raw);
-     console.log(
-          'DEBUG looksLikeDomainish=',
-          looksLikeDomainish(raw),
-          'looksLikeIPv6Literal=',
-          looksLikeIPv6Literal(raw)
-     );
-     */
-
-     if (!norm.ok) {
-          await showUrlNormalizationAlert(norm, rawUrl);
-          return null;
-     }
-
-     return norm.url;
-}
-//--------------------------------------------
-
-///new normalizer universal normalizer all save paths
-// normalize url for bookmark
+// The one URL checker for every save path. Trims, adds https:// to bare domains,
+// and blocks http:// or other schemes unless allowInsecure is set. Returns
+// { ok: true, url } or { ok: false, reason } for showUrlNormalizationAlert.
 function normalizeUrlForBookmark(rawUrl, { allowInsecure = false } = {}) {
      const raw = (rawUrl || '').trim();
 
@@ -5556,7 +5339,7 @@ async function openAllSelectedBookmarks() {
      const markedInFolder = currentFolder.bookmarks.filter((b) => markedIds.includes(b.id));
 
      if (markedInFolder.length === 0) {
-          alert('No marked bookmarks in this folder to open.');
+          nmNotice('No marked bookmarks in this folder to open.');
           return;
      }
 
@@ -5568,6 +5351,8 @@ async function openAllSelectedBookmarks() {
      });
 }
 
+// Deletes every selected bookmark in the current folder after a Navmark confirm
+// dialog, clears their marks and redraws.
 async function deleteAllMarkedBookmarksInCurrentFolder() {
      const { markedBookmarks } = await chrome.storage.local.get(['markedBookmarks']);
      const marked = markedBookmarks || {};
@@ -5578,7 +5363,7 @@ async function deleteAllMarkedBookmarksInCurrentFolder() {
      const markedInFolder = currentFolder.bookmarks.filter((b) => markedIds.includes(b.id));
 
      if (markedInFolder.length === 0) {
-          alert('No marked bookmarks in this folder to delete.');
+          nmNotice('No marked bookmarks in this folder to delete.');
           return;
      }
 
@@ -5609,13 +5394,15 @@ async function deleteAllMarkedBookmarksInCurrentFolder() {
      refreshBookmarkTreeAndRender(currentFolderId);
 }
 
+// Export button: gathers the current folder's bookmarks as plain text
+// (title line, URL line, blank line) and shows them in the export pop-up.
 function exportAllBookmarksInCurrentFolder() {
      if (
           !currentFolder ||
           !Array.isArray(currentFolder.bookmarks) ||
           currentFolder.bookmarks.length === 0
      ) {
-          alert('No bookmarks in this folder to export.');
+          nmNotice('No bookmarks in this folder to export.');
           return;
      }
 
@@ -5624,6 +5411,8 @@ function exportAllBookmarksInCurrentFolder() {
      showExportModal(plainText);
 }
 
+// Shows the export pop-up: a read-only text box with the folder's bookmarks and a
+// Copy button. Closing it also closes the Bookmark Manager behind it.
 function showExportModal(textContent) {
      const title = `📤 Bookmarks for Export from ${currentFolder?.title || 'Untitled Folder'}`;
 
@@ -5641,7 +5430,7 @@ function showExportModal(textContent) {
 
      dialog.innerHTML = `
     <div class="export-header">
-      <h3>${title.replace(/</g, '&lt;').replace(/>/g, '&gt;')}</h3>
+      <h3>${escapeHtml(title)}</h3>
     </div>
 
     <div class="export-body">
@@ -5687,7 +5476,7 @@ function showExportModal(textContent) {
           }
      });
 
-     // close helpers
+     // Removes the export pop-up (and the Bookmark Manager backdrop) and restores page scrolling.
      function closeModal() {
           dialog.remove();
           backdrop.remove(); //from this modal
@@ -5699,7 +5488,7 @@ function showExportModal(textContent) {
      dialog.querySelector('#close-export')?.addEventListener('click', closeModal);
      backdrop.addEventListener('click', closeModal);
 
-     // Esc to close
+     // Esc closes the export pop-up.
      function onKeydown(e) {
           if (e.key === 'Escape') closeModal();
      }
@@ -5709,7 +5498,8 @@ function showExportModal(textContent) {
      dialog.querySelector('#copy-export')?.focus();
 }
 
-//keep marked status cleaned up
+// Forgets selection marks for bookmarks not in the current folder (including
+// deleted ones), so the saved list doesn't grow stale.
 function cleanMarkedBookmarksForCurrentFolder() {
      chrome.storage.local.get('markedBookmarks', ({ markedBookmarks }) => {
           const marked = markedBookmarks || {};
@@ -5726,55 +5516,16 @@ function cleanMarkedBookmarksForCurrentFolder() {
      });
 }
 
-//utility function to populate indented folder tree
-// Fill a <select> with every folder, indented by depth (duplicated top folders labeled).
-function populateFolderDropdown(dropdownEl) {
-     if (!dropdownEl) return Promise.resolve([]);
-
-     return chrome.bookmarks.getTree().then((tree) => {
-          const placeholderText =
-               dropdownEl.querySelector('option[value=""]')?.textContent || 'Select folder...';
-
-          dropdownEl.innerHTML = '';
-          const placeholder = document.createElement('option');
-          placeholder.value = '';
-          placeholder.textContent = placeholderText;
-          dropdownEl.appendChild(placeholder);
-
-          const folders = [];
-          rememberRootFolders(tree[0]);
-
-          function walk(node, prefix = '') {
-               // folder nodes have children and no url
-               if (node.children && node.url === undefined) {
-                    const label = prefix + folderDisplayTitle(node.title || 'Untitled', node.id);
-                    folders.push({ id: node.id, title: label });
-                    node.children.forEach((child) => walk(child, prefix + '— '));
-               }
-          }
-
-          // include root itself + its children (Chrome root title is usually empty)
-          (tree[0].children || []).filter((c) => !isHiddenRootFolder(c.id)).forEach((child) => walk(child, ''));
-
-          for (const folder of folders) {
-               const opt = document.createElement('option');
-               opt.value = folder.id;
-               opt.textContent = folder.title; // already a display label (see walk)
-               dropdownEl.appendChild(opt);
-          }
-
-          return folders;
-     });
-}
-
 ///////////////////////////////////////////////
 // ---- keep folder select sorted alpha
 //////////////////////////////////////////////
 
+// True for a bookmark-tree node that is a folder (has children, no URL).
 function isFolderNode(n) {
      return n && Array.isArray(n.children) && !n.url;
 }
 
+// A to Z compare that ignores case and orders numbers naturally (2 before 10).
 function naturalCompare(a, b) {
      return String(a).localeCompare(String(b), undefined, {
           numeric: true,
@@ -5793,6 +5544,7 @@ function collectFoldersTreeAlpha(rootNode) {
      const out = [];
      rememberRootFolders(rootNode);
 
+     // Adds this folder, then its subfolders sorted A to Z, one level deeper.
      function walk(folderNode, depth) {
           // Build a display label (indentation optional)
           const title = folderDisplayTitle(
@@ -5834,7 +5586,9 @@ function collectFoldersTreeAlpha(rootNode) {
 
 /////////////////////////////////////////////
 // ---- populate select wrapper
-////////////////////////////////////////////
+// Fills a folder <select> with every folder, A to Z at each level and indented
+// (used by Add New Bookmark and the Bookmark Manager's Move list). Keeps the
+// current choice when possible; adds a placeholder first row if one is given.
 async function populateFolderDropdownTreeAlpha(selectEl, { placeholder = null } = {}) {
      if (!selectEl) return;
 
@@ -5866,7 +5620,7 @@ async function populateFolderDropdownTreeAlpha(selectEl, { placeholder = null } 
 // ---- populate select wrapper
 ////////////////////////////////////////////
 
-//UPDATE URL AND TITLE OF A BOOKMARK CARD usually called from showBookmarkModal()
+// Updates a grid card's title (and icon) after the bookmark was edited, without a redraw.
 function updateBookmarkCardInGrid(bookmarkId, { title, url }) {
      
 
@@ -5887,12 +5641,13 @@ function updateBookmarkCardInGrid(bookmarkId, { title, url }) {
      }
      if (url != null) {
           if (linkEl) linkEl.setAttribute('href', url);
-          if (favImg && typeof getFaviconUrl === 'function') {
-               favImg.src = getFaviconUrl(url);
+          if (favImg) {
+               favImg.src = getInitialIconSrc(title ?? titleEl?.textContent, url);
           }
      }
 }
 
+// Finds a bookmark card in the grid by bookmark id.
 function cardById(id) {
      const grid = document.getElementById('bookmark-grid');
      if (!grid) return null;
@@ -5902,6 +5657,9 @@ function cardById(id) {
      );
 }
 
+// Asks for confirmation, then deletes a folder and everything in it and redraws.
+// Top-level folders (Bookmarks Bar etc.) are refused. The folder name is filled in
+// as plain text after the dialog opens, so odd characters can't break it.
 async function showFolderDeleteModal(folderOrId) {
      const folder =
           typeof folderOrId === 'object' && folderOrId
@@ -5942,132 +5700,12 @@ async function showFolderDeleteModal(folderOrId) {
      });
 }
 
-// SINGLE BOOKMARK DELETE
-function attachModalEventHandlers(ui) {
-     // Save button (was 'close')
-     ui.closeButton.textContent = 'Save XXX';
-     ui.closeButton.addEventListener('click', () => {
-          saveBookmarkFromModal();
-     });
-
-     //open link button
-     ui.openLinkButton.addEventListener('click', () => {
-          ui.confirmModal.style.display = 'none';
-          if (pendingBookmarkUrl) {
-               window.open(pendingBookmarkUrl, '_blank', 'noopener,noreferrer');
-          }
-     });
-
-     // Delete
-     ui.deleteButton.addEventListener('click', () => {
-          if (!pendingBookmarkId) {
-               console.warn('No bookmark ID to delete.');
-               return;
-          }
-
-          if (confirm('Are you sure you want to delete this bookmark?')) {
-               chrome.bookmarks.remove(pendingBookmarkId, () => {
-                    
-
-                    ui.confirmModal.style.display = 'none';
-               });
-          }
-     });
-
-     //copy URL
-     // ✅ COPY URL BUTTON
-     ui.copyUrlButton.addEventListener('click', () => {
-          if (!pendingBookmarkUrl) {
-               alert('No URL to copy.');
-               return;
-          }
-
-          navigator.clipboard
-               .writeText(pendingBookmarkUrl)
-               .then(() => {
-                    log('URL copied to clipboard:', pendingBookmarkUrl);
-                    // Optional: UI feedback
-                    alert('✅ URL copied to clipboard!');
-               })
-               .catch((err) => {
-                    console.error('Failed to copy:', err);
-                    alert('❌ Failed to copy URL.');
-               });
-     });
-
-     // --- Helper to detach and reattach live reload listeners ---
-     let liveReloadAttached = true;
-
-     // Call once on page load to sync state
-     updateMassActionsVisibility();
-}
-
-function attachFolderModalHandlers(ui) {
-     
-
-     ui.folderCloseButton.addEventListener('click', () => {
-          ui.folderConfirmModal.style.display = 'none';
-     });
-
-     ui.folderSaveButton.addEventListener('click', () => {
-          if (!pendingFolderId) return;
-          const newTitle = ui.folderTitleInput.value;
-          chrome.bookmarks.update(pendingFolderId, { title: newTitle }, () => {
-               ui.folderConfirmModal.style.display = 'none';
-          });
-     });
-
-     //THIS IS NOT THE ACTIVE FOLDER DELETE FUNCTION
-     //DELETE ME
-     /*
-     ui.folderDeleteButton.addEventListener('click', () => {
-          console.log('Delete clicked - pendingFolderId:', pendingFolderId);
-
-          if (!pendingFolderId) return;
-          if (
-               confirm(
-                    'Are you sure you want to delete this folder and all its contents, including bookmarks, any subfolders, and their contents?'
-               )
-          ) {
-               chrome.bookmarks.removeTree(pendingFolderId, () => {
-                    chrome.bookmarks.getTree().then((treeNodes) => {
-                         bookmarksTree = mapChromeTreeToFolderTree(treeNodes[0]);
-                         refreshTreeAndShowFolderById(currentFolderId);
-                    });
-               });
-          }
-     });
-
-     */
-
-}
-
-//select sort position (begining or end of list) for new bookmark
-function attachBookmarkPositionHandlers({ bookmarkPositionSelect }) {
-     // Load saved preference
-
-     log('💡 Setting up position change handler:', bookmarkPositionSelect);
-
-     chrome.storage.local.get('bookmarkPosition').then((result) => {
-          const position = result.bookmarkPosition || 'end'; // default to end
-          bookmarkPositionSelect.value = position;
-     });
-
-     // Save preference when changed
-     bookmarkPositionSelect.addEventListener('change', (e) => {
-          
-
-          const selectedValue = e.target.value;
-          chrome.storage.local.set({ bookmarkPosition: selectedValue }).then(() => {
-               log('📍 Bookmark position preference saved:', selectedValue);
-          });
-     });
-}
-
 // --------------------
 // ✅ EVENT HANDLERS & GLOBAL LISTENERS
 // --------------------
 
+// Page-wide drag and drop setup for the breadcrumb bar (highlight while dragging
+// over a breadcrumb link).
 function attachGlobalEventHandlers(ui) {
      // ✅ Enable folder-to-breadcrumb drag-and-drop
      //BREADCRUMB
@@ -6106,7 +5744,8 @@ document.addEventListener('click', (e) => {
 
 // --- BOOKMARK SEARCH DROPDOWN LOGIC (modeled after Find Tabs) ---
 
-//Debounce keystrokes and show results instantly on focus
+// Returns a version of fn that waits until calls stop for ms milliseconds before
+// running (so a search runs once you pause typing, not on every key).
 function debounce(fn, ms = 120) {
      let t;
      return (...args) => {
@@ -6116,7 +5755,9 @@ function debounce(fn, ms = 120) {
 }
 
 /* find bookmarks with paged dropdown rendering */
-// Wires the Bookmarks pill: "Bookmarks(n)" when closed, "Search bookmarks" prompt when open.
+// Sets up the Bookmarks pill and its search dropdown: "Bookmarks(n)" when closed,
+// "Search bookmarks" when open, ranked results (with typo tolerance) drawn 200 at
+// a time as you scroll, arrow keys and Enter, and the × clear button.
 async function findBookmarks() {
      const bookmarkInput = document.getElementById('bookmark-search-input');
      const bookmarkDropdown = document.getElementById('bookmark-search-dropdown');
@@ -6144,6 +5785,7 @@ async function findBookmarks() {
      //lock manager below - one true version
      let bookmarkDropdownOpen = false;
 
+     // Shows the Bookmarks dropdown (closing any other), switches the prompt, and locks page scrolling.
      function openBookmarkDropdown() {
           if (bookmarkDropdownOpen) return; // 🚫 no double-open / double-lock
 
@@ -6162,6 +5804,7 @@ async function findBookmarks() {
           window.__dropdownLockManager?.lock();
      }
 
+     // Hides the Bookmarks dropdown, puts back "Bookmarks(n)", and releases the scroll lock.
      function closeBookmarkDropdown() {
           if (!bookmarkDropdownOpen) return; // 🚫 no double-close / double-unlock
           bookmarkDropdown.style.display = 'none';
@@ -6175,7 +5818,7 @@ async function findBookmarks() {
           window.__dropdownLockManager?.unlock();
      }
 
-     //hook
+     // Lets other code (the Tab-key cycling, other dropdowns) close this dropdown.
      window.__closeBookmarkDropdown = () => {
           try {
                closeBookmarkDropdown(); // single source of truth
@@ -6186,6 +5829,7 @@ async function findBookmarks() {
 
      // --- Helpers: bookmark tree + index ------------------------------------
 
+     // Total bookmarks in a folder and all its subfolders.
      function countBookmarks(folder) {
           let count = folder.bookmarks ? folder.bookmarks.length : 0;
           if (folder.folders) {
@@ -6194,6 +5838,8 @@ async function findBookmarks() {
           return count;
      }
 
+     // Builds the search tree (window.bookmarksTree) if it isn't there yet. Note: this
+     // is a separate copy from the page's own bookmarksTree.
      async function ensureBookmarksTree() {
           if (window.bookmarksTree) return;
           const treeNodes = await chrome.bookmarks.getTree();
@@ -6232,6 +5878,7 @@ async function findBookmarks() {
                               url_lc,
                               host,
                               path: pathpart,
+                              words: wordsOf(`${title} ${host}`), // for typo matching
                               _folderPath: path,
                               parentId: folder.id,
                          });
@@ -6246,128 +5893,21 @@ async function findBookmarks() {
           __bmIndexDirty = false;
      }
 
-     //Levenshtein function  begin
-     // ===== Fuzzy search config (all the knobs) ======================
-     const FUZZY_CONFIG = {
-          // How long the query must be before we bother with typo-detection.
-          // Smaller → typo logic runs even for very short queries like "a", "to".
-          // Larger → typo logic only kicks in for slightly longer queries.
-          minQueryLenForDistance: 3,
+     // Typo help for the Bookmarks search: each typed word that isn't found as plain
+     // text may still match a title or site word within 1-2 typos (utils/searchMatch.js).
+     const FUZZY_MAX_SCORE = 4; // cap so typo/word hits never outrank a full-text hit
 
-          // Ignore distance calculations for queries longer than this.
-          // Larger → typo logic can run on long queries (slower).
-          // Smaller → distance calc limited to short-ish queries (faster).
-          maxQueryLenForDistance: 32,
-
-          // When comparing query vs title with Levenshtein, only look at
-          // the first N characters of the title.
-          // Larger → more accurate for long titles but slightly more CPU.
-          // Smaller → faster but may miss fine-grained differences.
-          maxTitleLenForDistance: 80,
-
-          // Maximum edit distance (number of single-character edits) we consider
-          // "close". If distance > this → no typo bonus.
-          // Larger → more tolerant of bad typos, but may surface odd matches.
-          // Smaller → only very close typos get rewarded.
-          typoDistanceThreshold: 2,
-
-          // Maximum fuzzy contribution added to the base score.
-          // Larger → fuzzy influence can rival exact substring matches.
-          // Smaller → fuzzy is only a small nudge.
-          maxFuzzyScore: 4,
-     };
-
-     // ===== Small Levenshtein distance helper (for typos) ============
-     function levenshtein(a, b) {
-          const m = a.length;
-          const n = b.length;
-
-          // If one side is empty, distance is other side's length.
-          if (m === 0) return n;
-          if (n === 0) return m;
-
-          // dp[j] will hold distance between a[0..i] and b[0..j] as we iterate.
-          const dp = new Array(n + 1);
-          for (let j = 0; j <= n; j++) dp[j] = j; // cost of deleting all chars of b
-
-          for (let i = 1; i <= m; i++) {
-               let prev = dp[0]; // dp[i-1][0] from previous row
-               dp[0] = i; // cost of deleting all chars of a[0..i]
-
-               const ca = a.charCodeAt(i - 1); // current char of `a`
-
-               for (let j = 1; j <= n; j++) {
-                    const tmp = dp[j]; // store current dp[i-1][j] before we overwrite
-
-                    if (ca === b.charCodeAt(j - 1)) {
-                         // Same char → carry over diagonal (no cost)
-                         dp[j] = prev;
-                    } else {
-                         // Edit cost = 1 + min(substitution, deletion, insertion)
-                         dp[j] = Math.min(
-                              prev + 1, // substitution
-                              dp[j] + 1, // deletion
-                              dp[j - 1] + 1 // insertion
-                         );
-                    }
-
-                    prev = tmp; // move diagonal window
-               }
-          }
-          return dp[n];
-     }
-
-     // ===== Fuzzy scoring: token overlap + small typo tolerance ======
+     // Word-level score for one bookmark: +1 per query word found as text, +1 per
+     // word found only as a typo, +1 more when every word was found. Capped.
      function fuzzyScore(q, b) {
-          const qStr = (q || '').trim().toLowerCase();
-          if (!qStr) return 0;
-
-          const tokens = qStr.split(/\s+/).filter(Boolean);
-          if (!tokens.length) return 0;
-
-          // "Haystack" = title + host + path (all lowercased already in index)
-          const hay = `${b.title_lc || ''} ${b.host || ''} ${b.path || ''}`.trim();
-          if (!hay) return 0;
-
-          let overlap = 0;
-          for (const t of tokens) {
-               // Simple substring overlap per token.
-               // we could swap this to startsWith/regex if we want stricter behavior.
-               if (hay.includes(t)) overlap++;
-          }
-
-          // Base fuzzy score is token overlap: more shared words → higher score.
-          let score = overlap;
-
-          // Optional Levenshtein-based typo help: only for mid-length queries.
-          if (
-               qStr.length >= FUZZY_CONFIG.minQueryLenForDistance &&
-               qStr.length <= FUZZY_CONFIG.maxQueryLenForDistance
-          ) {
-               // Look at only the first N chars of title to keep things fast.
-               const title = (b.title_lc || '').slice(0, FUZZY_CONFIG.maxTitleLenForDistance);
-               if (title) {
-                    const d = levenshtein(qStr, title);
-
-                    // Only treat small distances as "close"
-                    if (d <= FUZZY_CONFIG.typoDistanceThreshold) {
-                         // Distance 0 → +3, 1 → +2, 2 → +1.
-                         // can change this to something else if we like.
-                         score += 3 - d;
-                    }
-               }
-          }
-
-          // Cap total fuzzy influence so it doesn't overwhelm exact substring hits.
-          if (score > FUZZY_CONFIG.maxFuzzyScore) {
-               score = FUZZY_CONFIG.maxFuzzyScore;
-          }
-
-          return score;
+          const hay = `${b.title_lc || ''} ${b.host || ''} ${b.path || ''}`;
+          const { exact, typo, all } = matchQueryWords(q, hay, b.words || []);
+          const score = exact + typo + (all ? 1 : 0);
+          return Math.min(score, FUZZY_MAX_SCORE);
      }
-     //Levenshtein search end
 
-     //now uses fuzzy search with Levenshtein function
+     // Ranks every bookmark against the query: title hits score most, then site, then
+     // path, plus the fuzzy bonus. Empty query returns all bookmarks.
      async function searchBookmarks(query) {
           await buildBookmarkIndex();
           const q = (query || '').trim().toLowerCase();
@@ -6393,9 +5933,9 @@ async function findBookmarks() {
                if (b.title_lc.startsWith(q)) s += 1; // title starts with query
                if (b.host && b.host.startsWith(q)) s += 1; // host starts with query
 
-               // Fuzzy component: token overlap + small typo bonus.
+               // Word component: per-word text hits + typo matches (fuzzyScore).
                // If we ever want fuzzy weaker/stronger, we can:
-               //  - tweak FUZZY_CONFIG.maxFuzzyScore, or
+               //  - tweak FUZZY_MAX_SCORE, or
                //  - multiply this result by 0.5, 2, etc.
                s += fuzzyScore(q, b);
 
@@ -6413,15 +5953,30 @@ async function findBookmarks() {
 
      // --- Helper: Highlight matches -----------------------------------------
 
+     // Returns a function that wraps each match of q in <mark> for highlighting.
      function makeHighlighter(q) {
           const query = q.trim();
-          if (!query) return (txt) => txt || '';
+          if (!query) return (txt) => escapeHtml(txt);
           const re = new RegExp(query.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'ig');
-          return (txt) => (txt ? String(txt).replace(re, (m) => `<mark>${m}</mark>`) : '');
+          // Escape the text around and inside each match, so only our <mark> tags are HTML.
+          return (txt) => {
+               const s = String(txt ?? '');
+               let out = '';
+               let last = 0;
+               s.replace(re, (m, offset) => {
+                    out += escapeHtml(s.slice(last, offset)) + `<mark>${escapeHtml(m)}</mark>`;
+                    last = offset + m.length;
+                    return m;
+               });
+               return out + escapeHtml(s.slice(last));
+          };
      }
 
      // --- Helper: Render a "page" of results (lazy loading) -----------------
 
+     // Draws the next 200 results into the dropdown (or starts over with reset).
+     // Clicking the icon, title or URL opens the bookmark; clicking the folder path
+     // goes to that folder. All text is escaped (escapeHtml) before it goes in.
      function renderBookmarkPage({ reset = false } = {}) {
           if (reset) {
                bookmarkBody.innerHTML = '';
@@ -6457,7 +6012,7 @@ async function findBookmarks() {
                const faviconUrl = getInitialIconSrc(b.title, b.url); // honors favicon/letter toggle
 
                item.innerHTML = `
-            <img src="${faviconUrl}" class="bookmark-search-result-favicon bookmark-click-url" />
+            <img src="${escapeHtml(faviconUrl)}" class="bookmark-search-result-favicon bookmark-click-url" />
             <div class="bookmark-search-main">
               <div class="bookmark-line">
                 <span class="bookmark-search-results-title bookmark-click-url-title">
@@ -6465,15 +6020,13 @@ async function findBookmarks() {
                 </span>
               </div>
               <div class="bookmark-line small url">
-                <a class="bookmark-click-url-link" href="${
-                     b.url
-                }" target="_blank" rel="noopener noreferrer">
+                <a class="bookmark-click-url-link" href="${escapeHtml(b.url)}" target="_blank" rel="noopener noreferrer">
                   ${hi(b.url)}
                 </a>
               </div>
             </div>
             <div class="bookmark-folder-path bookmark-click-folder" title="Go to folder">
-              ${folderPath}
+              ${escapeHtml(folderPath)}
             </div>
           `;
 
@@ -6483,6 +6036,7 @@ async function findBookmarks() {
                     iconEl.setAttribute('draggable', 'false');
 
                     if (USE_FAVICON_SERVICE) {
+                         // Generic globe (16x16) from Google: use a letter icon instead.
                          iconEl.onload = () => {
                               if (iconEl.naturalWidth === 16 && iconEl.naturalHeight === 16) {
                                    getCachedOrGeneratedLetterIcon(b.id, b.title).then((icon) => {
@@ -6491,6 +6045,7 @@ async function findBookmarks() {
                               }
                          };
 
+                         // Favicon failed: use a letter icon instead.
                          iconEl.onerror = () => {
                               if (DEV)
                                    console.warn('❌ Favicon failed to load — using letter icon');
@@ -6536,6 +6091,7 @@ async function findBookmarks() {
           renderedCount = end;
      }
 
+     // Moves the highlight to the row picked with the arrow keys.
      function updateSelectionHighlight() {
           const items = bookmarkBody.querySelectorAll('.bookmark-search-result');
           items.forEach((el, idx) => {
@@ -6544,6 +6100,7 @@ async function findBookmarks() {
           });
      }
 
+     // Scrolls the dropdown so the highlighted row stays in view.
      function ensureBookmarkSelectedVisible() {
           ensureSelectedVisible({
                container: scrollContainer, // THE existing bookmarks scroll container
@@ -6709,6 +6266,7 @@ async function findBookmarks() {
           }
      });
 
+     // Clears the search box and shows the full bookmark list again, keeping focus.
      function resetBookmarkSearchUI() {
           // Clear input text
           bookmarkInput.value = '';
@@ -6764,6 +6322,7 @@ async function findBookmarks() {
 }
 // End findBookmarks /////////////////////////////////////////
 
+// Every open tab in every window, most recently used first.
 async function getAllTabsMRU() {
      const tabs = await chrome.tabs.query({}); // all windows
      tabs.sort(
@@ -6774,14 +6333,28 @@ async function getAllTabsMRU() {
      return tabs;
 }
 
+// Open tabs matching the query, best matches first and most recently used first
+// within each group: 0 title/URL contains the whole query, 1 every word found
+// (any order), 2 every word found counting typos (utils/searchMatch.js).
 async function searchTabsMRU(query) {
      const all = await getAllTabsMRU();
      const q = (query || '').trim().toLowerCase();
      if (!q) return all;
-     return all.filter(
-          (t) =>
-               (t.title || '').toLowerCase().includes(q) || (t.url || '').toLowerCase().includes(q)
-     );
+     return filterByRank(all, (t) => tabMatchRank(q, t));
+}
+
+// Match rank of one tab for searchTabsMRU, or -1 if it doesn't match.
+function tabMatchRank(q, t) {
+     const title = (t.title || '').toLowerCase();
+     const url = (t.url || '').toLowerCase();
+     if (title.includes(q) || url.includes(q)) return 0;
+     let host = '';
+     try {
+          host = new URL(t.url).hostname.replace(/^www\./, '');
+     } catch {}
+     const { typo, all } = matchQueryWords(q, `${title} ${url}`, wordsOf(`${title} ${host}`));
+     if (!all) return -1;
+     return typo ? 2 : 1;
 }
 
 // Begin find Tabs
@@ -6838,6 +6411,7 @@ async function searchTabsMRU(query) {
 
 const SAVED_TABS_FOLDER_TITLE = 'All Saved Navmark Tabs';
 
+// Today's date as YYYY-MM-DD (names the Saved Tabs subfolders).
 function _ymdToday() {
      const d = new Date();
      const y = String(d.getFullYear());
@@ -6846,13 +6420,16 @@ function _ymdToday() {
      return `${y}-${m}-${day}`;
 }
 
-// ---- Promisified wrappers (MV3-safe) -------------------------
+// Promise versions of Chrome's callback APIs:
+// bmGetTree, bmGetChildren, bmCreate, tabsQuery, tabsRemove.
 function bmGetTree() {
      return new Promise((res) => chrome.bookmarks.getTree(res));
 }
+// Children of a bookmark folder.
 function bmGetChildren(id) {
      return new Promise((res) => chrome.bookmarks.getChildren(String(id), res));
 }
+// Creates a bookmark or folder; rejects if Chrome reports an error.
 function bmCreate(node) {
      return new Promise((res, rej) => {
           chrome.bookmarks.create(node, (created) => {
@@ -6863,22 +6440,23 @@ function bmCreate(node) {
      });
 }
 
+// Finds tabs (chrome.tabs.query).
 function tabsQuery(queryInfo) {
      return chrome.tabs.query(queryInfo);
 }
+// Closes tabs by id.
 function tabsRemove(tabIds) {
      return chrome.tabs.remove(tabIds);
 }
 
-// ---- Find Bookmarks Bar folder id safely ----------------------
-// Saved Tabs lives in the Bookmarks Bar; with two bars, the same one Navmark starts in.
+// The Bookmarks Bar's id for saving tabs (with two bars, the one Navmark starts in).
 async function getBookmarksBarIdPrefer1() {
      const tree = await bmGetTree();
      const bar = pickBookmarksBar(tree?.[0]);
      return String(bar?.id || tree?.[0]?.id || '1');
 }
 
-// ---- Ensure Saved Tabs root folder exists ----------------------
+// Finds the "All Saved Navmark Tabs" folder in the Bookmarks Bar, creating it if needed.
 async function ensureSavedTabsRootFolder() {
      const barId = await getBookmarksBarIdPrefer1();
      const children = await bmGetChildren(barId);
@@ -6895,7 +6473,8 @@ async function ensureSavedTabsRootFolder() {
      return { barId, savedRootId: String(created.id), savedRootTitle: created.title };
 }
 
-// ---- Create a dated subfolder with -2, -3 suffix ---------------
+// Creates today's folder inside Saved Tabs, named YYYY-MM-DD, or YYYY-MM-DD-2,
+// -3 and so on if that name is taken.
 async function createDatedSubfolder(savedRootId, ymd) {
      const kids = await bmGetChildren(savedRootId);
      const existing = kids
@@ -6923,7 +6502,8 @@ async function createDatedSubfolder(savedRootId, ymd) {
      };
 }
 
-// ---- Bookmark a set of tabs into a folder ----------------------
+// Bookmarks each tab into the folder. Pages Chrome refuses to bookmark are
+// counted as skipped instead of stopping the whole save.
 async function bookmarkTabsToFolder(tabs, folderId) {
      let saved = 0;
      let skipped = 0;
@@ -6946,7 +6526,8 @@ async function bookmarkTabsToFolder(tabs, folderId) {
      return { saved, skipped };
 }
 
-// ---- Lightweight toast hook (wire to your UI later) ------------
+// Shows a small message box in the lower left for a few seconds (click to dismiss).
+// Used by Save and Close Tabs.
 function showToast(message, { kind = 'info', ms = 4500 } = {}) {
      
 
@@ -6964,15 +6545,6 @@ function showToast(message, { kind = 'info', ms = 4500 } = {}) {
                el.style.top = 'auto';
                el.style.right = 'auto';
                el.style.transform = 'none';
-
-               /*
-               //position center page
-               el.style.position = 'fixed';
-               el.style.left = '50%';
-               el.style.top = '50%';
-               el.style.bottom = 'auto';
-               el.style.transform = 'translate(-50%, -50%)';
-               */
 
                el.style.zIndex = '999999';
                el.style.maxWidth = '420px';
@@ -7008,7 +6580,9 @@ function showToast(message, { kind = 'info', ms = 4500 } = {}) {
      } catch (_) {}
 }
 
-// ---- Orchestrator: save+close in current window ----------------
+// Save and Close Tabs: bookmarks every unpinned tab (or every tab, mode 'all') in
+// all windows into a new dated folder under Saved Tabs, closes them, shows a toast,
+// then opens that folder. The Navmark tab you're on is never closed.
 async function saveAndCloseTabsInCurrentWindow({
      mode = 'unpinned', // 'unpinned' | 'all'
      afterCreateOpenFolder = true,
@@ -7097,6 +6671,7 @@ async function saveAndCloseTabsInCurrentWindow({
      return { ok: true, saved, closed: toCloseIds.length, skipped, folderId, folderTitle };
 }
 
+// Re-reads the bookmark tree into the page's bookmarksTree and returns it.
 async function refreshBookmarksTreeModel() {
      const tree = await new Promise((res) => chrome.bookmarks.getTree(res));
      const rootChrome = tree?.[0];
@@ -7106,6 +6681,7 @@ async function refreshBookmarksTreeModel() {
      return bookmarksTree;
 }
 
+// Finds a folder and its parent in Navmark's folder tree: returns { node, parent }.
 function findFolderNodeAndParentById(folderId, root = bookmarksTree) {
      const targetId = String(folderId);
      if (!root) return { node: null, parent: null };
@@ -7113,6 +6689,7 @@ function findFolderNodeAndParentById(folderId, root = bookmarksTree) {
      let foundNode = null;
      let foundParent = null;
 
+     // Depth-first search that stops at the first match.
      function walk(node, parent) {
           if (!node || foundNode) return;
           if (String(node.id) === targetId) {
@@ -7135,7 +6712,7 @@ function findFolderNodeAndParentById(folderId, root = bookmarksTree) {
 // === end mass save close tabs
 //-------------------------------------------------------------------------
 
-//for tabs pin toggle
+// Pins or unpins a tab (flips its current state).
 async function togglePinnedTab(tabId) {
      const tab = await chrome.tabs.get(tabId);
      return chrome.tabs.update(tabId, { pinned: !tab.pinned });
@@ -7146,20 +6723,16 @@ let __tabsCaptureBound = false;
 //-------------------------------------------------------------------------
 // === find open tabs find tabs
 //-------------------------------------------------------------------------
-// Wires the Tabs pill and dropdown: "Tabs(n)" label, "Search tabs" prompt, bulk close buttons.
+// Sets up the Tabs pill and dropdown: "Tabs(n)" label, "Search tabs" prompt, rows
+// for every open tab (most recent first) with pin and × buttons, arrow-key moves,
+// bulk Save and Close / Close Unpinned buttons, and live refresh as tabs change.
 async function findTabs() {
-     let bulkActionInProgress = false;
-
-     let pendingArrow = null; // 'down' | 'up' | null
-     //ensure that arrow down works from shift-tab entry
-
      // Prevent multiple initializations of findTabs
      if (window.__pfb_tabs_initialized) {
           return;
      }
      window.__pfb_tabs_initialized = true;
 
-     //console.log('[findTabs] initializing...');
 
      const PIN_BLUE = chrome.runtime.getURL('icons/pin_blue_transparent.png');
      const PIN_GREY = chrome.runtime.getURL('icons/pin_blue_outline.png');
@@ -7171,25 +6744,16 @@ async function findTabs() {
 
      let suppressOnActivatedOnce = false;
 
-     //use to refocus and revive up down arrows after pin unpin operation
+     // Puts focus back in the Tabs search box (so arrow keys keep working after pin/unpin).
      function refocusTabsSearch() {
           if (!tabInput) return;
           tabInput.focus({ preventScroll: true });
           tabInput.select?.();
      }
 
-     //pin/unpin menu item ui helper
-     async function togglePinned(tabId) {
-          const res = await chrome.runtime.sendMessage({
-               type: 'TABMARK_TOGGLE_PINNED',
-               tabId,
-          });
-          if (!res?.ok) console.warn('togglePinned failed:', res?.error);
-          return res;
-     }
-
      // CHANGED 2026: Renamed from closeUnpinnedTabsInCurrentWindow — now closes across all windows.
-     // See comment in saveAndCloseTabsInCurrentWindow for the rationale.
+     // Closes every unpinned tab in all windows (except this Navmark tab) after a confirm
+     // dialog, then refreshes the list.
      async function closeUnpinnedTabs() {
           // CHANGED 2026: Query all windows instead of only the current window.
           // To restore "this window only" behavior, swap the two lines below:
@@ -7244,11 +6808,9 @@ async function findTabs() {
 
  
 
-     ///close unlocked tabs
-     const lockedTabs = new Set(); // session-only; keyed by tabId
-     let treatPinnedAsLocked = true; // default ON (will be controlled by checkbox)
  
 
+     // Highlights the row picked with the arrow keys.
      function applyTabSelection() {
           const rows = tabsBody.querySelectorAll('.tab-search-result');
 
@@ -7262,7 +6824,7 @@ async function findTabs() {
           });
      }
 
-     ///////////////// update row protection (now = pinned-driven)
+     // Shows a row as protected (pinned) or not: pinned tabs are skipped by the bulk close.
      function updateRowProtectionUI(row) {
           if (!row) return;
 
@@ -7342,6 +6904,7 @@ async function findTabs() {
                                    findFolderNodeAndParentById(id, bookmarksTree),
                               renderFolderViewFn: renderFolderView,
 
+                              // After Save and Close: refresh the Tabs list and the counts on its buttons.
                               onDoneRefreshTabsDropdown: async () => {
                                    await runSearch({ preserveSelection: true });
                                    await updateBulkActionCounts();
@@ -7479,7 +7042,7 @@ async function findTabs() {
                               row.innerHTML = `
       <span style="
         margin-left: 6px;
-        color: #c62828;
+        color: var(--nm-red);
         font-weight: bold;
         font-size: 1rem;
       ">Tab Closed</span>
@@ -7505,8 +7068,6 @@ async function findTabs() {
                          const row = saveBtn.closest('.tab-search-result');
                          const title = row?.querySelector('.tab-search-title')?.textContent || '';
                          const url = row?.querySelector('.tab-search-url')?.textContent || '';
-
-                         const toolTipSaveOne = 'Save to Selected Destinaton Folder';
 
                          try {
                               window.__bmReturn = 'tabs';
@@ -7588,19 +7149,9 @@ async function findTabs() {
 
           await updateBulkActionCounts();
 
-          extras.addEventListener('change', (e) => {
-               const cb = e.target.closest('.tabs-treat-pinned-checkbox');
-               if (!cb) return;
-
-               treatPinnedAsLocked = !!cb.checked;
-
-               
-               // Recompute UI state for all rows
-               const rows = tabsBody.querySelectorAll('.tab-search-result');
-               rows.forEach((r) => updateRowProtectionUI(r));
-          });
      }
 
+     // The header × closes the Tabs dropdown like any other close.
      function closeTabsHeader() {
           // same semantics as other "close Tabs" triggers
           closeTabs();
@@ -7614,6 +7165,7 @@ async function findTabs() {
      const CLOSED_PH = ''; // closed: no placeholder
      const OPEN_PH = 'Search tabs'; // open: coaching hint
 
+     // Switches the Tabs pill between open ("Search tabs" prompt) and closed ("Tabs(n)" label).
      function setTabsPillOpen(isOpen) {
           if (tabsContainer) {
                tabsContainer.classList.toggle('is-open', !!isOpen);
@@ -7633,14 +7185,17 @@ async function findTabs() {
           }, 120);
      });
 
+     // True while the Tabs dropdown is open.
      const isTabsOpen = () => Dropdowns.isOpen(tabDropdown);
 
+     // Opens the Tabs dropdown (closing any other) through the shared dropdown manager.
      const openTabs = () => {
           closeOtherDropdowns('tab-switcher-dropdown'); // one dropdown at a time
           setTabsPillOpen(true);
           Dropdowns.open(tabInput, tabDropdown);
      };
 
+     // Closes the Tabs dropdown, clears its search, and puts back "Tabs(n)".
      const closeTabs = () => {
           Dropdowns.close();
           setTabsPillOpen(false);
@@ -7652,7 +7207,7 @@ async function findTabs() {
           updateTabCount().catch(() => {});
      };
 
-     //work around for initSearchEngine to directly call a close on Tabs
+     // Lets other code (web search, Tab-key cycling) close the Tabs dropdown.
      window.__closeTabsDropdown = () => {
           try {
                closeTabs(); // uses the Dropdowns manager to reset state.panel / state.toggle
@@ -7664,6 +7219,7 @@ async function findTabs() {
      ///bind elements inside of findTabs
      let tabsHandlersBound = false;
 
+     // Lets Enter or Space on a focused tab row switch to that tab.
      function bindTabDropdownHandlers() {
           if (tabsHandlersBound) return;
           tabsHandlersBound = true;
@@ -7692,6 +7248,7 @@ async function findTabs() {
 
      bindTabDropdownHandlers(); //for save and close buttons
 
+     // Updates the "Tabs(n)" label on the closed Tabs pill with the number of open tabs.
      const updateTabCount = async () => {
           const tabs = await chrome.tabs.query({});
 
@@ -7705,6 +7262,9 @@ async function findTabs() {
      chrome.tabs.onCreated.addListener(updateTabCount);
      chrome.tabs.onRemoved.addListener(updateTabCount);
 
+     // Draws one row per tab: Bookmark and Close buttons, pin button, icon, title and
+     // address. Rows for other windows say so on the Close button. Pinned tabs can't
+     // be closed here.
      const renderTabs = (results) => {
           log('[renderTabs] called, results length =', results.length);
 
@@ -7732,8 +7292,6 @@ async function findTabs() {
                          ? 'Close this tab in CURRENT window'
                          : 'Close this tab in OTHER window';
 
-               const gototab = 'Go to open tab';
-
                const iconSrc = getInitialIconSrc(tab.title || tab.url, tab.url);
 
                ////pinned
@@ -7745,9 +7303,6 @@ async function findTabs() {
                // (optional) add a class hook too:
                item.classList.toggle('is-pinned', pinned);
                ///////////
-
-               //possible delete lock unlocked
-               const lockState = lockedTabs.has(tab.id) ? 'locked' : 'unlocked';
 
                item.innerHTML = `
 <div class="tab-actions">
@@ -7781,9 +7336,9 @@ async function findTabs() {
   </div>
 
   <div class="tab-main" role="button" tabindex="0" data-tab-id="${tab.id}">
-    <img src="${iconSrc || ''}" class="tab-search-favicon" alt="">
-    <span class="tab-search-title">${tab.title || ''}</span>
-    <span class="tab-search-url">${tab.url || ''}</span>
+    <img src="${escapeHtml(iconSrc)}" class="tab-search-favicon" alt="">
+    <span class="tab-search-title">${escapeHtml(tab.title)}</span>
+    <span class="tab-search-url">${escapeHtml(tab.url)}</span>
   </div>
 `;
 
@@ -7801,7 +7356,8 @@ async function findTabs() {
           swallowEscapeWhenEmpty: true, // the key line
      });
 
-     // Unified search runner
+     // Searches open tabs for the typed text and redraws the list, keeping the
+     // highlighted row when asked. A token drops results from an older search.
      const runSearch = async ({ preserveSelection = false } = {}) => {
           if (!isTabsOpen()) openTabs();
 
@@ -7850,6 +7406,7 @@ async function findTabs() {
      });
 
      let refreshTimer = null;
+     // Waits 120 ms before refreshing, so several quick changes cause one redraw.
      function requestTabsRefresh() {
           clearTimeout(refreshTimer);
           refreshTimer = setTimeout(() => {
@@ -7893,22 +7450,9 @@ async function findTabs() {
           if (key === 'ArrowDown' || key === 'ArrowUp') {
                e.preventDefault();
 
-               /*
-               console.log('KEYDOWN happens in find tabs AND KEY IS', key);
-
-               console.log('[tabs arrow]', {
-                    key,
-                    isOpen: isTabsOpen(),
-                    lastLen: lastResults.length,
-                    selected,
-               });
-
-               */
-
                // If dropdown isn't ready yet, trigger a search and stop.
                // Next arrow press will have data to work with.
                if (!isTabsOpen() || !lastResults.length) {
-                    pendingArrow = key === 'ArrowDown' ? 'down' : 'up';
                     runSearch();
                     return;
                }
@@ -7957,6 +7501,7 @@ async function findTabs() {
 
      });
 
+     // Empties the Tabs search box without starting a search (and forgets the saved text).
      function clearTabsQuerySilently() {
           // Clear text and hide X WITHOUT triggering runSearch()
           tabClearHandle?.setValue?.('', { emit: false, save: true });
@@ -7965,6 +7510,7 @@ async function findTabs() {
           chrome.storage.local.remove('find.tabs.query').catch(() => {});
      }
 
+     // Scrolls the Tabs list so the highlighted row stays in view.
      function ensureTabsSelectedVisible() {
           ensureSelectedVisible({
                container: tabsBody, // or tabDropdown, whichever actually scrolls
@@ -7974,6 +7520,8 @@ async function findTabs() {
           });
      }
 
+     // Updates the counts on the Bookmark & Close / Close Unpinned buttons and greys
+     // them out when there is nothing to close.
      async function updateBulkActionCounts() {
           if (!extras) return;
 
@@ -8163,6 +7711,7 @@ async function findHistorySearch() {
      const CLOSED_PH = '';
      const OPEN_PH = 'Search recent'; // shown while the dropdown is open
 
+     // Switches the Recent pill between open ("Search recent" prompt) and closed ("Recent" label).
      function applyHistoryPillState(isOpen) {
           if (historyContainer) {
                historyContainer.dataset.label = isOpen ? OPEN_LABEL : CLOSED_LABEL;
@@ -8172,11 +7721,12 @@ async function findHistorySearch() {
 
      applyHistoryPillState(false);
 
-     //history open close scroll lock controls
+     // True while the Recent dropdown is open.
      function isHistoryOpen() {
           return historyDropdownOpen;
      }
 
+     // Asks for a fresh list of open tabs (for the Active badges), at most every 1.5 seconds.
      async function maybeRefreshOpenSnapshot() {
           const now = Date.now();
           if (now - lastSnapshotAt < 1500) return; // 1.5s throttle
@@ -8184,6 +7734,7 @@ async function findHistorySearch() {
           await requestOpenUrlsSnapshotAsync();
      }
 
+     // Shows the Recent dropdown (closing any other), locks page scrolling, switches the prompt.
      function openHistoryDropdown() {
           if (historyDropdownOpen) return; // 🔒 no double-locks
 
@@ -8235,8 +7786,7 @@ async function findHistorySearch() {
           });
      }
 
-     // Optional: global hook so others can shut it  xxx
-
+     // Lets other code (web search, Tab-key cycling) close the Recent dropdown.
      window.__closeHistoryDropdown = () => {
           try {
                closeHistoryDropdown({ clearQuery: true, silentClear: true });
@@ -8247,6 +7797,8 @@ async function findHistorySearch() {
      const openCounts = new Map(); // exact page -> number of open tabs
      const siteOpenCounts = new Map(); // By site key -> number of open tabs
 
+     // A comparable form of an address (lowercase host, no "www.") so the same page
+     // open in a tab matches its history entry.
      const canonKey = (raw) => {
           try {
                const u = new URL(raw);
@@ -8285,6 +7837,7 @@ async function findHistorySearch() {
 
      //scroll lock unlock controller
 
+     // The most recently used open tab showing this exact page, or null.
      async function getMostRecentOpenTabForUrl(rawUrl) {
           const key = canonKey(rawUrl);
           const tabs = await chrome.tabs.query({});
@@ -8331,7 +7884,8 @@ async function findHistorySearch() {
           }
      }
 
-     // ---- Runtime listener for open-tab snapshots --------------------------
+     // Asks the background script for every open tab's address, then recounts the badges.
+     // Resolves even if the background doesn't answer.
      function requestOpenUrlsSnapshotAsync() {
           const requestId = `openurls-${Date.now()}-${Math.random().toString(16).slice(2)}`;
 
@@ -8369,6 +7923,7 @@ async function findHistorySearch() {
           });
      }
 
+     // Same as above, without waiting for the answer.
      function requestOpenUrlsSnapshot() {
           requestOpenUrlsSnapshotAsync().catch(console.error);
      }
@@ -8404,13 +7959,10 @@ async function findHistorySearch() {
           });
      })();
 
-     // ---- Small utilities --------------------------------------------------
-     const esc = (s = '') =>
-          s.replace(
-               /[&<>"']/g,
-               (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]
-          );
+     // Short name for the shared escapeHtml helper used throughout this dropdown.
+     const esc = escapeHtml;
 
+     // "45s ago", "12m ago", "3h ago", "6d ago" for a visit time.
      const timeAgo = (t = 0) => {
           const diff = Date.now() - t;
           const s = Math.max(0, Math.round(diff / 1000));
@@ -8426,6 +7978,8 @@ async function findHistorySearch() {
      const MAX_RESULTS = 2000;
      const LOOKBACK_MS = 1000 * 60 * 60 * 24 * 90; // 90 days (the 2,000 cap usually comes first)
 
+     // Reads browser history from the last 90 days (up to 2,000 entries) matching the
+     // text, newest first, as { url, title, lastVisitTime } rows.
      const fetchHistoryRows = async (queryText = '') => {
           const startTime = Date.now() - LOOKBACK_MS;
           const items = await chrome.history.search({
@@ -8571,10 +8125,12 @@ async function findHistorySearch() {
                : openCounts.get(canonKey(r.url)) || 0;
      }
 
+     // (A second copy of isHistoryOpen; see log #27.)
      function isHistoryOpen() {
           return historyDropdownOpen;
      }
 
+     // Keeps rows whose title or address contains every typed word.
      const filterRows = (rows, q) => {
           const qstr = (q || '').toLowerCase().trim();
           if (!qstr) return rows;
@@ -8585,15 +8141,18 @@ async function findHistorySearch() {
           });
      };
 
+     // Leftover: stops clicks on a range slider in the panel from closing it (there is no slider now).
      function installHistorySliderGuard() {
           const slider = panel.querySelector('input[type="range"]');
           if (!slider) return;
+          // Stops the event from reaching page-wide listeners.
           const stopBubble = (e) => e.stopPropagation();
           slider.addEventListener('pointerdown', stopBubble, false);
           slider.addEventListener('click', stopBubble, false);
           slider.addEventListener('touchstart', stopBubble, { passive: true });
      }
 
+     // Empties the Recent search box and redraws the full list, keeping focus.
      function clearHistorySearch() {
           // 1) Clear the text
           input.value = '';
@@ -8605,6 +8164,7 @@ async function findHistorySearch() {
           input.focus();
      }
 
+     // Highlights the row picked with the arrow keys.
      function updateHistorySelectionHighlight() {
           const rows = body.querySelectorAll('.tab-search-result');
           rows.forEach((el, idx) => {
@@ -8613,6 +8173,8 @@ async function findHistorySearch() {
           });
      }
 
+     // Scrolls the Recent list so the highlighted row stays in view (a copy of the
+     // shared ensureSelectedVisible logic).
      function ensureHistorySelectedVisible() {
           const rows = body.querySelectorAll('.tab-search-result');
           const el = rows[selected];
@@ -8642,6 +8204,9 @@ async function findHistorySearch() {
           }
      }
 
+     // Draws the next 100 Recent rows: Bookmark button, Active/Reopen badge, time,
+     // expand arrow (Sites view), icon, title and address. Clicking a row switches to
+     // its open tab or reopens it; the arrow shows or hides a site's pages.
      function renderHistoryPage() {
           const total = lastRows.length;
 
@@ -8712,6 +8277,7 @@ async function findHistorySearch() {
                     const label = r.title || r.url || '';
 
                     if (USE_FAVICON_SERVICE) {
+                         // Generic globe (16x16) from Google: use a letter icon instead.
                          icon.onload = () => {
                               // 16×16 is the  "generic globe" heuristic
                               if (icon.naturalWidth === 16 && icon.naturalHeight === 16) {
@@ -8723,6 +8289,7 @@ async function findHistorySearch() {
                               }
                          };
 
+                         // Favicon failed: use a letter icon instead.
                          icon.onerror = () => {
                               if (DEV)
                                    console.warn('❌ Favicon failed to load — using letter icon');
@@ -8808,6 +8375,7 @@ async function findHistorySearch() {
           installHistorySliderGuard();
      }
 
+     // Shows a new set of rows (or adds to them), with row idx highlighted.
      function renderHistory(rows, idx = -1, { reset = true } = {}) {
           lastRows = rows || [];
           selected = idx;
@@ -8834,7 +8402,8 @@ async function findHistorySearch() {
           }
      });
 
-     // ---- Main runner: open + filter + render ------------------------------
+     // Opens the dropdown if needed, loads history once (then reuses it), and draws the
+     // rows for the current search and view.
      const runHistory = async () => {
           await maybeRefreshOpenSnapshot();
 
@@ -8863,6 +8432,7 @@ async function findHistorySearch() {
           window.__closeFolderDropdown?.();
           window.__closeTabsDropdown?.();
 
+          // Reloads history and open tabs, then opens and draws the Recent list.
           const openRecent = () => {
                cachedAllRows = [];
                requestOpenUrlsSnapshot();
@@ -9022,11 +8592,6 @@ async function findHistorySearch() {
           const rows = await fetchHistoryRows('');
           cachedAllRows = rows;
 
-          const CLOSED_LABEL = 'Recent'; // shown via ::before
-          const OPEN_LABEL = ''; // hide label when open
-          const CLOSED_PH = ''; // nothing when closed PH=PLACEHOLDER
-          const OPEN_PH = 'Search recent'; // coaching hint when open
-
           if (historyContainer) {
                historyContainer.dataset.label = RECENT_LABEL; //start value
           }
@@ -9037,6 +8602,7 @@ async function findHistorySearch() {
      // ---- Chip wiring: clicking "History" chip focuses input ---------------
      const container = document.getElementById('find-tabs-closed');
      if (container) {
+          // Clicking the closed "Recent" pill: focus the box, reload, and open the list.
           const focusInput = (e) => {
                // If click is actually *inside* the dropdown panel, ignore
                if (panel.contains(e.target)) return;
@@ -9100,10 +8666,6 @@ async function findHistorySearch() {
 document.addEventListener(
      'pointerdown',
      (e) => {
-          // If an AI modal is open, skip history dropdown logic
-          const aiModal = document.getElementById('ai-public-modal');
-          if (aiModal) return;
-
           // Re-resolve elements each time to avoid stale refs
           const tabDropdown = getHistoryDropdownEl();
 
@@ -9124,54 +8686,7 @@ document.addEventListener(
 //----------------------------------------------------------------
 //(global scope)
 
-// Sets the folder count on the Folders pill/button at startup, e.g. "Folders(12)".
-async function updateFindFoldersButtonCount() {
-     const btn = document.getElementById('find-folders-btn');
-     if (!btn) return;
-
-     // Load the latest tree
-     const treeNodes = await chrome.bookmarks.getTree();
-     const root = mapChromeTreeToFolderTree(treeNodes[0]);
-
-     // Reuse the global collectFolderTree (we already have one at the bottom)
-     const all = [];
-     collectFolderTree(root, 0, [], all);
-
-     // Decide whether to include "Top" in the count:
-     const count = Math.max(0, all.length - 1); // exclude Top
-     // const count = all.length;                // include Top
-
-     btn.textContent = `Folders(${count})`;
-}
-
-function getFaviconUrl(urlString) {
-     try {
-          const url = new URL(urlString);
-
-          if (url.hostname.includes('mail.google.com')) {
-               // Special case for Gmail
-               return 'https://ssl.gstatic.com/ui/v1/icons/mail/rfr/gmail.ico';
-          }
-
-          if (url.hostname.includes('drive.google.com')) {
-               // Example special case for Google Drive
-               return 'https://ssl.gstatic.com/images/branding/product/1x/drive_2020q4_48dp.png';
-          }
-
-          if (url.hostname.endsWith('google.com')) {
-               // For other Google services, default to root google.com
-               return 'https://www.google.com/s2/favicons?sz=48&domain=google.com';
-          }
-
-          // Standard case
-          return `https://www.google.com/s2/favicons?sz=48&domain=${url.hostname}`;
-     } catch (e) {
-          // Invalid URL, use fallback
-          return 'https://www.google.com/s2/favicons?sz=48&domain=nonexistentdomainforsure12345.com';
-     }
-}
-
-// setup the clock
+// Shows the time ("3:07 PM") and the date on two lines ("Saturday" / "August 30, 2025").
 function updateTimeAndDate() {
      const now = new Date();
      const clockEl = document.getElementById('clock');
@@ -9198,7 +8713,9 @@ function updateTimeAndDate() {
      }
 }
 
-//THIS IS MINIMAL VERSION THAT TRACKS NEW ADDITIONS / DELETIONS BUT NOT TITLE OR URL CHANGES
+// When you come back to this tab, checks whether the current folder gained or lost
+// bookmarks or folders (in another window, say) and redraws it if so.
+// Title or address changes alone don't trigger a redraw.
 async function setupVisibilityChangeWatcher() {
      document.addEventListener('visibilitychange', async () => {
           if (document.visibilityState !== 'visible' || !currentFolderId) return;
@@ -9219,51 +8736,13 @@ async function setupVisibilityChangeWatcher() {
           ) {
                bookmarksTree = updatedTree;
                await refreshCurrentFolderView(updatedCurrent);
-               //console.log('🔁 Grid auto-refreshed after visibilitychange');
-          } else {
-               //console.log('✅ No changes on visibility — grid left as-is');
           }
-     });
-}
-
-function updateMassActionsVisibility() {
-     chrome.storage.local.get(['markedBookmarks'], ({ markedBookmarks }) => {
-          const marked = markedBookmarks || {};
-          const markedCount = Object.keys(marked).length;
-          const openAllBtn = document.querySelector('#modal-open-all-marked');
-          const deleteAllBtn = document.querySelector('#modal-delete-all-marked');
-          const disabled = markedCount === 0;
-
-          [openAllBtn, deleteAllBtn].forEach((btn) => {
-               if (btn) {
-                    btn.disabled = disabled;
-                    btn.style.opacity = disabled ? '0.5' : '1';
-                    btn.style.pointerEvents = disabled ? 'none' : 'auto';
-               }
-          });
      });
 }
 
 //----------------------------------------------------------------
 // MAIN ENTRY POINT
 //----------------------------------------------------------------
-
-// All features are always enabled (free and open source).
-async function applyProFromStorage() {
-     applyProUI();
-}
-
-// Seed + react to changes
-
-chrome.storage.onChanged.addListener((changes, area) => {
-     if (area !== 'local') return;
-     if (changes[PRO_KEYS.isPro] || changes[PRO_KEYS.devOverride]) {
-          applyProFromStorage();
-     }
-});
-
-
-//END LICENSE MANAGEMENT IN INDEX.JS
 
 //----------------------------------------------------------------
 //BEGIN SEARCH ENGINE SELECTOR
@@ -9334,16 +8813,18 @@ async function initSearchEnginesUI() {
           }
      };
 
+     // Opens the engine menu.
      const openMenu = () => {
           btn.setAttribute('aria-expanded', 'true');
           menu.classList.add('open');
      };
+     // Closes the engine menu.
      const closeMenu = () => {
           btn.setAttribute('aria-expanded', 'false');
           menu.classList.remove('open');
      };
 
-     // --- Helpers for the clear X ---
+     // Shows the web search box's × only when there is text.
      const toggleClear = (v) => {
           clearBtn.style.display = v ? 'block' : 'none';
      };
@@ -9469,6 +8950,7 @@ function initHelpMenuUI() {
           { key: 'howto', label: 'How-To' },
      ];
 
+     // Builds the four menu rows.
      const renderMenu = () => {
           menu.innerHTML = '';
           for (const it of ITEMS) {
@@ -9480,11 +8962,13 @@ function initHelpMenuUI() {
           }
      };
 
+     // Opens the Settings menu.
      const openMenu = () => {
           btn.setAttribute('aria-expanded', 'true');
           menu.classList.add('open');
      };
 
+     // Closes the Settings menu.
      const closeMenu = () => {
           btn.setAttribute('aria-expanded', 'false');
           menu.classList.remove('open');
@@ -9562,6 +9046,7 @@ function initHelpMenuUI() {
      window.__closeHelpMenu?.();
 }
 
+// Loads one of Navmark's own pages (e.g. howto.html) in the current tab.
 async function openInCurrentTab(filename) {
      const url = chrome.runtime.getURL(filename);
      const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
@@ -9569,31 +9054,12 @@ async function openInCurrentTab(filename) {
      await chrome.tabs.update(tab.id, { url });
 }
 
-/* EXPLORE DELETE - DO NOT DELETE - MAY BE BETTER THAN EXISTING - NOT CURRENTLY WIRED - NO REFERENCES TO THIS FOUND */
-async function openOrFocusExtensionPage(filename) {
-     const url = chrome.runtime.getURL(filename);
-
-     // Find existing tab (any window)
-     const tabs = await chrome.tabs.query({ url });
-
-     if (tabs && tabs.length) {
-          const t = tabs[0];
-          await chrome.tabs.update(t.id, { active: true });
-          // also bring its window to front
-          await chrome.windows.update(t.windowId, { focused: true });
-          return;
-     }
-
-     // Otherwise create new
-     await chrome.tabs.create({ url });
-}
- 
 
 //----------------------------------------------------------------
 // END HELP MENU
 //----------------------------------------------------------------
 
-// --- helpers ---
+// If no folder is chosen yet, picks the start folder and shows it.
 async function ensureCurrentFolderInitialized() {
      if (currentFolderId) return; // already set by navigation
      const startId = await getDefaultFolderIdFromStorage();
@@ -9617,8 +9083,9 @@ async function getDefaultFolderIdFromStorage() {
      return resumeLastFolder ? lastOpenFolderId || defaultFolderId || browserDefault : defaultFolderId || browserDefault;
 }
 
+// Goes to the folder with this id (does nothing if it's already showing): checks
+// it exists, remembers it, and draws it. A missing folder falls back to the top level.
 async function setCurrentFolderById(id) {
-     //console.log('[boot] setCurrentFolderById', id);
 
      const next = String(id);
      if (currentFolderId === next) return; // no-op if already selected
@@ -9635,9 +9102,8 @@ async function setCurrentFolderById(id) {
 
 //----------------------------------------------------------------
 // CONSTANTS & GLOBALS
-//----------------------------------------------------------------
-// Get user defined bookmark order
-//----------------------------------------------------------------
+// The bookmark ids of a folder in Navmark's saved order: saved ids that still
+// exist, then any bookmarks not in the saved order, at the end.
 async function getUserDefinedBookmarkOrder(folderId) {
      const folder = findFolderInTree(bookmarksTree, folderId);
      if (!folder) {
@@ -9660,8 +9126,15 @@ async function getUserDefinedBookmarkOrder(folderId) {
      return filtered;
 }
 
-// upsert Bookmark User Order
-async function upsertBookmarkUserOrder(folderId, id, insertIndex = null) {
+// Adds one bookmark id to a folder's saved order (at insertIndex, or the end),
+// removing any earlier copy of it. Runs inside the order lock (utils/bookmarkOrder.js)
+// so it takes turns with the background's update for the same new bookmark.
+function upsertBookmarkUserOrder(folderId, id, insertIndex = null) {
+     return withBookmarkOrderLock(() => upsertBookmarkUserOrderNow(folderId, id, insertIndex));
+}
+
+// The read, change and write for upsertBookmarkUserOrder; call only inside the lock.
+async function upsertBookmarkUserOrderNow(folderId, id, insertIndex) {
      const fid = String(folderId);
      const key = `bookmarkUserOrder${fid}`;
 
@@ -9687,6 +9160,8 @@ async function upsertBookmarkUserOrder(folderId, id, insertIndex = null) {
      await chrome.storage.local.set({ [key]: arr });
 }
 
+// Tidies a folder's saved order: drops ids that are gone and adds missing
+// bookmarks at the end (in Chrome's order). Does not change the order otherwise.
 async function saveBookmarkOrderInFolder(folderId) {
      //find the target folder in my internal tree model
      //given folderId input, output
@@ -9718,11 +9193,11 @@ async function saveBookmarkOrderInFolder(folderId) {
      // ✅ Save the updated list back to local storage
      await chrome.storage.local.set({ [`bookmarkUserOrder${folderId}`]: cleaned });
 
-     //console.log('🧼 Sanitized + saved folder order for:', folderId, cleaned);
 }
 //end sanitize component of loadFolderOrder
 
-//Create New Bookmark modal save bookmark modal add bookmark
+// Opens Add New Bookmark prefilled with a title and URL (used by the Bookmark
+// buttons in the Tabs and Recent dropdowns).
 function openBookmarkSaveModal({ title = '', url = '', suggestedFolderId } = {}) {
      if (window.__bmReturn !== 'tabs' && window.__bmReturn !== 'history') {
           window.__bmReturn = 'none';
@@ -9738,264 +9213,9 @@ function openBookmarkSaveModal({ title = '', url = '', suggestedFolderId } = {})
      });
 }
 
-// Expose this so callers can open the modal prefilled from anywhere
-window.openBookmarkSaveModal = async function openBookmarkSaveModal({ title, url, folderId } = {}) {
-     //const modal = ensureBookmarkSaveModal();  //only call of this function, not needed?
-
-     const titleInput = modal.querySelector('#bm-title');
-     const urlInput = modal.querySelector('#bm-url');
-     const folderSel = modal.querySelector('#bm-folder');
-     const btnSave = modal.querySelector('#bm-save');
-     const btnCancel = modal.querySelector('#bm-cancel');
-
-     // Prefill fields
-     titleInput.value = title || url || 'Untitled';
-     urlInput.value = url || '';
-
-     // Populate folder list and pick default
-     await populateFolderOptions(
-          folderSel,
-          folderId ?? (typeof currentFolderId !== 'undefined' ? String(currentFolderId) : null)
-     );
-
-     // Wire once
-     if (!modal.__wired) {
-          modal.__wired = true;
-
-          // Cancel = close only modal (leave dropdowns alone)
-          btnCancel.addEventListener('click', (e) => {
-               e.preventDefault();
-               hideBookmarkModal();
-          });
-
-          // Save = create bookmark, update app order, refresh folder if relevant, then close modal
-          btnSave.addEventListener('click', async (e) => {
-               e.preventDefault();
-
-               const chosenFolderId =
-                    folderSel.value ||
-                    (typeof currentFolderId !== 'undefined' ? String(currentFolderId) : '1');
-
-               const t = titleInput.value?.trim() || urlInput.value?.trim() || 'Untitled';
-               const rawUrl = urlInput.value?.trim() || '';
-
-               if (!rawUrl) {
-                    urlInput.focus();
-                    return;
-               }
-
-               // read Advanced checkbox (whatever your modal uses)
-               const allowInsecure = !!modal.querySelector('#preserve-url-format')?.checked;
-
-               // normalize + alert
-               const norm = normalizeUrlForBookmark(rawUrl, { allowInsecure });
-               if (await showUrlNormalizationAlert(norm, rawUrl)) return;
-
-               const finalUrl = norm.url;
-               if (DEV) console.log('FINAL URL TO BOOKMARKS API:', finalUrl);
-
-               try {
-                    const node = await chrome.bookmarks.create({
-                         parentId: chosenFolderId,
-                         title: t,
-                         url: finalUrl,
-                    });
-
-                    // ... keep your order update + UI refresh exactly as-is ...
-
-                    hideBookmarkModal();
-               } catch (err) {
-                    console.error('[save bookmark] failed', err, 'URL=', finalUrl);
-
-                    await navmarkAlert({
-                         title: '',
-                         message:
-                              'Could not save bookmark.<br><br>' +
-                              `URL: <strong>${String(finalUrl).replace(/</g, '&lt;')}</strong><br><br>` +
-                              `Error: ${String(err?.message || err)}`,
-                         okText: 'OK',
-                    });
-               }
-          });
-
-          // clicking backdrop closes modal
-          modal.addEventListener(
-               'pointerdown',
-               (e) => {
-                    // If user clicks outside the card area, close the modal only
-                    const card = modal.querySelector('.modal-card');
-                    if (card && !card.contains(e.target)) {
-                         e.stopPropagation();
-                         hideBookmarkModal();
-                    }
-               },
-               true
-          );
-     }
-
-     // Focus title on open; show modal
-     showBookmarkModal();
-     modal.querySelector('#bm-title')?.focus?.();
-};
-
-// bookmark bookmarks save from tab or history
-// Save a URL as a bookmark, preferring existing Save Bookmark modal.
-// If the modal isn't present, fall back to one-click save in current folder.
-// "Create New Bookmark" modal create new bookmark modal "Add bookmark" add bookmark modal
-async function saveUrlAsBookmark(title, url, opts = {}) {
-     // Where to save by default
-     const targetFolderId = String(opts.folderId ?? currentFolderId ?? '1');
-     // '1' = Bookmarks bar on most profiles
-
-     //  already expose a modal opener, so use it
-     if (typeof window.openBookmarkSaveModal === 'function') {
-          // Recommended: close any open dropdown behind the modal
-          try {
-               window.Dropdowns?.close();
-          } catch {}
-          return window.openBookmarkSaveModal({ title, url, folderId: targetFolderId });
-     }
-
-     // If the modal exists in DOM, prefill and show it
-     const modal = document.getElementById('tab-to-bookmark-modal');
-
-     if (modal) {
-          try {
-               window.Dropdowns?.close();
-          } catch {}
-
-          // Try common input selectors; adjust once we confirm actual IDs/classes
-          const titleInput = modal.querySelector(
-               'input[name="bookmark-title"], #bm-title, .bm-title, input[placeholder="Title"]'
-          );
-          const urlInput = modal.querySelector(
-               'input[name="bookmark-url"],   #bm-url,   .bm-url,   input[placeholder="URL"]'
-          );
-          const folderSel = modal.querySelector('select[name="folder"], #bm-folder, .bm-folder');
-
-          if (titleInput) titleInput.value = title || url || 'Untitled';
-          if (urlInput) urlInput.value = url || '';
-          if (folderSel) folderSel.value = targetFolderId;
-
-          // Show modal (use our app's show logic if we have it)
-          modal.classList.add('open');
-          modal.style.display = 'block';
-          titleInput?.focus?.();
-
-          // Optional: if we use a modal shield, install it here
-          try {
-               window._teardownModalShield?.();
-          } catch {}
-          if (typeof addModalShield === 'function') {
-               window._teardownModalShield = addModalShield();
-          }
-          return;
-     }
-
-     // ---- Fallback: one-click save (no modal) ----
-     const node = await chrome.bookmarks.create({
-          parentId: targetFolderId,
-          title: title || url || 'Untitled',
-          url,
-     });
-
-     // Append to end of app-specific order
-     try {
-          const key = `bookmarkUserOrder${targetFolderId}`;
-          const saved = await chrome.storage.local.get(key);
-          const order = Array.isArray(saved[key]) ? saved[key].filter((id) => id !== node.id) : [];
-          order.push(node.id);
-          await chrome.storage.local.set({ [key]: order });
-     } catch (e) {
-          console.warn('[saveUrlAsBookmark] order update failed', e);
-     }
-
-     // Refresh UI
-     try {
-          const treeNodes = await chrome.bookmarks.getTree();
-          bookmarksTree = mapChromeTreeToFolderTree(treeNodes[0]);
-          populateBookmarkMap(bookmarksTree);
-          const updatedCurrent = findFolderInTree(bookmarksTree, currentFolderId);
-          const parentFolder = findParentFolder(bookmarksTree, currentFolderId);
-          if (updatedCurrent) await renderFolderView(updatedCurrent, parentFolder);
-     } catch (e) {
-          console.warn('[saveUrlAsBookmark] UI refresh failed', e);
-     }
-
-     return node;
-}
-
-//----------------------------------------------------------------
-//Populate folder select (flat list with breadcrumb paths)
-//----------------------------------------------------------------
-async function populateFolderOptions(selectEl, preselectId) {
-     // Build a flat list of folders with breadcrumb-like paths
-     const [root] = await chrome.bookmarks.getTree();
-     const rows = [];
-     const walk = (node, path) => {
-          if (!node) return;
-          const isFolder = !node.url;
-          const label = node.title || (node.id === '0' ? 'Root' : '(untitled)');
-          const newPath = path ? `${path} / ${label}` : label;
-
-          if (isFolder) {
-               rows.push({ id: node.id, path: newPath });
-               (node.children || []).forEach((ch) => walk(ch, newPath));
-          }
-     };
-     walk(root, '');
-
-     // Sort alpha by path for sanity
-     rows.sort((a, b) => a.path.localeCompare(b.path, undefined, { sensitivity: 'base' }));
-
-     // Render options
-     selectEl.innerHTML = '';
-     for (const r of rows) {
-          const opt = document.createElement('option');
-          opt.value = r.id;
-          opt.textContent = r.path;
-          selectEl.appendChild(opt);
-     }
-     // Choose preselection (fallback to currentFolderId if provided)
-     const prefer =
-          preselectId ?? (typeof currentFolderId !== 'undefined' ? String(currentFolderId) : null);
-     if (prefer && [...selectEl.options].some((o) => o.value === String(prefer))) {
-          selectEl.value = String(prefer);
-     }
-}
-
-//BOOKMARK OPEN / CLOSE MODAL, LEAVING DROPDOWN OPEN
-
-// If something calls this:
-function hideBookmarkModal() {
-     closeBookmarkModal();
-}
-
 ///////////////////////////////////////////
 
-function activateProFeatures() {
-     if (DEV) console.log('🚀 activateProFeatures() called');
-
-     document.querySelectorAll('.pro-feature').forEach((el) => {
-          el.style.display = ''; // restores default (like block or flex)
-     });
-}
-
-// --- Patch confirm modal to close on outside click (no resize handle for confirm modal) ---
-(function patchConfirmModalCloseAndResize() {
-     const modal = document.getElementById('confirm-modal');
-     if (!modal) return;
-     window.addEventListener('mousedown', function (e) {
-          if (modal.style.display !== 'none' && !modal.contains(e.target)) {
-               modal.style.display = 'none';
-               modal.style.transform = '';
-          }
-     });
-})();
-
-//----------------------------------------------------------------
-//  UTILITY FUNCTIONS
-//----------------------------------------------------------------
+// Returns the folder that contains targetId in Navmark's folder tree, or null.
 function findParentFolder(rootFolder, targetId) {
      if (!rootFolder || !rootFolder.folders) return null;
 
@@ -10009,42 +9229,6 @@ function findParentFolder(rootFolder, targetId) {
      return null;
 }
 
-async function getInsertionIndex(targetFolderId) {
-     const { bookmarkPosition = 'end' } = await chrome.storage.local.get('bookmarkPosition');
-     return bookmarkPosition === 'start' ? 0 : undefined;
-}
-
-// Create a new bookmark in a given folder with smart insertion and folderOrder update
-async function createBookmarkWithUserPosition({ parentId, title, url }, callback) {
-     //console.log('createBookmarkWithUserPosition begins ', parentId, title, url);
-
-     const idx = await getInsertionIndex(parentId);
-     const createOptions = { parentId, title, url };
-     if (idx === 0) createOptions.index = 0; // only force "start"; otherwise let Chrome append
-
-     chrome.bookmarks.create(createOptions, async (newBookmark) => {
-          //diagnostic TEMPORARY
-          const key = `bookmarkUserOrder${parentId}`;
-          const afterCreate = await chrome.storage.local.get(key);
-          console.debug(
-               '[order after CREATE]',
-               parentId,
-               (afterCreate[key] || []).length,
-               afterCreate[key]
-          );
-
-          try {
-               await upsertBookmarkUserOrder(parentId, newBookmark.id, idx);
-          } catch (e) {
-               console.warn('upsertBookmarkUserOrder failed:', e);
-          }
-
-          // we do NOT call addBookmarkCardToGrid here; the router will handle the visual add
-
-          if (typeof callback === 'function') callback(newBookmark);
-     });
-}
-
 // Click outside add modal closes it
 window.addEventListener('mousedown', function (e) {
      if (addBookmarkModal && addBookmarkModal.style.display !== 'none') {
@@ -10055,11 +9239,6 @@ window.addEventListener('mousedown', function (e) {
      }
 });
 
-// Center the search bar row on the page
-const searchBarRow = document.getElementById('search-bar-row');
-if (searchBarRow) {
-     searchBarRow.style.justifyContent = 'center';
-}
 
 //----------------------------------------------------------------
 //GRID AND FOLDER CREATION
@@ -10081,13 +9260,14 @@ if (chrome.runtime && chrome.runtime.onMessage) {
 
 //----------------------------------------------------------------
 //  folder count functions
-//----------------------------------------------------------------
+// Counts the folders in a Chrome bookmark tree node, including the node itself.
 function countFoldersNode(node) {
      let count = node.children && node.url === undefined ? 1 : 0;
      if (node.children) for (const c of node.children) count += countFoldersNode(c);
      return count;
 }
 
+// Total number of bookmark folders (not counting the invisible root).
 async function countAllFolders() {
      const [root] = await chrome.bookmarks.getTree();
      return Math.max(0, countFoldersNode(root) - 1); // exclude synthetic root
@@ -10101,9 +9281,6 @@ async function updateFolderCountUI() {
      const input = document.getElementById('find-folders');
      if (input) input.placeholder = `Folders(${total})`;
 
-     // If we also have a button, set its text (harmless if absent)
-     const btn = document.getElementById('find-folders-btn');
-     if (btn) btn.textContent = `Find Folders(${total})`;
 }
 
 // run on load and keep in sync with tree changes
@@ -10115,24 +9292,14 @@ document.addEventListener('DOMContentLoaded', () => {
      chrome.bookmarks.onChanged.addListener(updateFolderCountUI);
 });
 
-// react to license re-writes
-chrome.storage.onChanged.addListener((changes, areaName) => {
-     if (
-          areaName === 'local' &&
-          (changes.proLicense || changes.isProUser || changes.proDevOverride)
-     ) {
-          decideProUI();
-     }
-     if (areaName === 'sync' && changes.installTimestamp) {
-          decideProUI();
-     }
-});
 /////////end folder count functions
 
 //----------------------------------------------------------------
 // --- FOLDER SEARCH DROPDOWN LOGIC find folders ---
 //----------------------------------------------------------------
-// Wires the Folders pill: "Folders(n)" when closed, "Search folders" prompt when open.
+// Sets up the Folders pill and dropdown: "Folders(n)" when closed, "Search folders"
+// when open, every folder indented under its parent (A to Z) with its counts,
+// filtered as you type, arrow keys and Enter to go to a folder.
 async function findFolders() {
      const folderInput = document.getElementById('find-folders');
      const folderDropdown = document.getElementById('folder-search-dropdown');
@@ -10159,6 +9326,8 @@ async function findFolders() {
 
      let folderDropdownOpen = false; // track open state
 
+     // Opens or closes the Folders dropdown (one dropdown at a time), swaps the
+     // prompt, and takes or releases the page scroll lock.
      const setOpen = (isOpen) => {
           // keep the positioning logic
           updateDropdownAnchorVars();
@@ -10192,23 +9361,26 @@ async function findFolders() {
           }
      };
 
-     // helpers
+     // Builds the search tree (window.bookmarksTree) if needed.
      async function ensureBookmarksTreeGlobal() {
           if (window.bookmarksTree) return;
           const treeNodes = await chrome.bookmarks.getTree();
           window.bookmarksTree = mapChromeTreeToFolderTree(treeNodes[0]);
      }
 
+     // Folders whose name has every typed word (any order, case ignored), best first:
+     // name starts with the query, then a word starts with it, then contains it,
+     // then all words in any order. No typo matching (plainWordsRank).
      function searchFolderTitles(query, all) {
           if (!query) return all;
-          const q = query.toLowerCase();
-          return all.filter((f) => (f.title || '').toLowerCase().includes(q));
+          return filterByRank(all, (f) => plainWordsRank(query, f.title));
      }
 
      const INDENT_ARROW_ICON_HTML =
           '<img src="icons/arrow-right.svg" class="indent-icon" alt="" />';
      const INDENT_FOLDER_ICON =
           '<img src="icons/folder_open_24dp_B7B7B7_FILL0_wght400_GRAD0_opsz24.png" class="indent-icon" alt="" />';
+     // Small folder and arrow icons that show how deep a folder sits.
      function indent(depth = 0) {
           const d = Math.max(0, depth | 0);
           if (!d) return ''; // top level: no icons
@@ -10243,7 +9415,7 @@ async function findFolders() {
                row.innerHTML = `
                <span class="folder-search-title">
                     <span class="folder-indent"></span>
-                    ${indent(f.depth)} &nbsp; ${folderDisplayTitle(f.title, f.id)}
+                    ${indent(f.depth)} &nbsp; ${escapeHtml(folderDisplayTitle(f.title, f.id))}
                </span>
 
                <span class="folder-search-stats">
@@ -10267,6 +9439,7 @@ async function findFolders() {
           });
      }
 
+     // Highlights the row picked with the arrow keys.
      function updateFolderSelectionHighlight() {
           const rows = folderBody.querySelectorAll('.folder-search-result');
           rows.forEach((row, idx) => {
@@ -10274,6 +9447,7 @@ async function findFolders() {
           });
      }
 
+     // Scrolls the Folders list so the highlighted row stays in view.
      function ensureFolderSelectedVisible() {
           ensureSelectedVisible({
                container: scrollContainer, // the existing scroll container
@@ -10290,6 +9464,7 @@ async function findFolders() {
 
      //end new
 
+     // Rebuilds the folder list for the typed text, highlights the first row, and opens the dropdown.
      async function refreshAndOpen() {
           await ensureBookmarksTreeGlobal();
           const all = [];
@@ -10311,12 +9486,12 @@ async function findFolders() {
           setOpen(true);
      }
 
-     // new
+     // Closes the Folders dropdown.
      function closeFolderDropdown() {
           setOpen(false);
      }
 
-     // Expose a global hook
+     // Lets other code (web search, Tab-key cycling) close the Folders dropdown.
      window.__closeFolderDropdown = () => {
           try {
                setOpen(false);
@@ -10429,7 +9604,7 @@ async function findFolders() {
      });
 }
 
-//comparator and avoid untitled folders floating to top
+// A to Z compare for folder titles, with untitled folders last.
 function folderTitleCmp(a, b) {
      const ta = (a?.title || '').trim();
      const tb = (b?.title || '').trim();
@@ -10441,7 +9616,8 @@ function folderTitleCmp(a, b) {
      return ta.localeCompare(tb, undefined, { numeric: true, sensitivity: 'base' });
 }
 
-// Flatten the folder tree but remember depth
+// Flattens Navmark's folder tree into a list (each with depth, path and counts),
+// A to Z at each level. The top level is listed as "Navmark".
 function collectFolderTree(node, depth, pathArr, out) {
      if (!node) return;
 
@@ -10464,124 +9640,7 @@ function collectFolderTree(node, depth, pathArr, out) {
      }
 }
 
-async function loadFolderSelect() {
-     const [root] = await chrome.bookmarks.getTree();
-     const select = document.getElementById('bookmark-folder');
-     if (!select) return;
-
-     const folders = [];
-     (function walk(node, depth = 0) {
-          if (node.children && node.url === undefined) {
-               folders.push({
-                    id: node.id,
-                    title: `${'— '.repeat(depth)}${node.title || 'Untitled'}`,
-               });
-               node.children.forEach((ch) => walk(ch, depth + 1));
-          }
-     })(root);
-
-     select.innerHTML = '';
-     for (const f of folders) {
-          const opt = document.createElement('option');
-          opt.value = f.id;
-          opt.textContent = f.title;
-          select.appendChild(opt);
-     }
-
-     // restore last used folder
-     const { lastBookmarkFolderId } = await chrome.storage.local.get(['lastBookmarkFolderId']);
-     if (
-          lastBookmarkFolderId &&
-          [...select.options].some((o) => o.value === lastBookmarkFolderId)
-     ) {
-          select.value = lastBookmarkFolderId;
-     }
-}
-
-function closeBookmarkModal() {
-     suppressHoverPreview = false; // renable hovercard after bookmark manager close
-
-     const modal = document.getElementById('tab-to-bookmark-modal');
-     if (!modal) return;
-
-     modal.classList.remove('open');
-     modal.classList.add('hidden');
-
-     window.pendingBookmark = null;
-     window.modalOpen = false;
-
-     try {
-          teardownShield?.();
-     } catch {}
-     teardownShield = null;
-
-     const goto = window.__bmReturn || 'none';
-     window.__bmReturn = 'none';
-
-     // restore focus intentionally (don't accidentally open the wrong dropdown)
-     requestAnimationFrame(() => {
-          if (goto === 'tabs') {
-               document.getElementById('tab-switcher-bar')?.focus();
-          } else if (goto === 'history') {
-               document.getElementById('tab-history-bar')?.focus();
-          } else {
-               // ghost-card path: do nothing (or focus the grid if we like)
-               // document.getElementById('bookmark-grid')?.focus();
-          }
-     });
-}
-
-//create new bookmark function - see bookmark manager for similar url validation process - the two should match
-function setupBookmarkModal() {
-     const modal = document.getElementById('tab-to-bookmark-modal');
-     const titleInput = document.getElementById('bm-title-input');
-     const urlInput = document.getElementById('bm-url-input');
-
-     document.getElementById('bm-cancel')?.addEventListener('click', closeBookmarkModal);
-
-     // Overlay click closes
-     modal.addEventListener('click', (e) => {
-          if (e.target === modal) closeBookmarkModal();
-     });
-
-     // ESC closes
-     const onKeyDown = (e) => {
-          if (e.key === 'Escape' && modal.classList.contains('open')) {
-               closeBookmarkModal();
-          }
-     };
-     document.addEventListener('keydown', onKeyDown);
-
-     // Save handler (our validation preserved)
-     document.getElementById('bm-save').onclick = async () => {
-          const parentId = document.getElementById('selected-folder-id').value || preselectId;
-          const t = titleInput.value.trim();
-          const rawUrl = urlInput.value.trim();
-
-          const allowInsecure = !!modal.querySelector('#preserve-url-format')?.checked;
-
-          const normalizedUrl = await normalizeOrAlert(rawUrl, { allowInsecure });
-          if (!normalizedUrl) return;
-
-          try {
-               await createBookmarkWithUserPosition(
-                    { parentId: String(parentId), title: t || normalizedUrl, url: normalizedUrl },
-                    (newBm) => console.debug('[helper] created via helper:', newBm?.id)
-               );
-          } catch (e) {
-               console.error('Bookmark create failed:', e);
-               await navmarkAlert({ title: '', message: 'Could not save bookmark.', okText: 'OK' });
-               return;
-          }
-
-          closeBookmarkModal();
-     };
-}
-
-//1c just to manage tab to bookmark later
-
-let docCloserInstalled = false;
-
+// Finds the Tabs search box and dropdown once and keeps them in tabInput / tabDropdown.
 function initTabDropdown() {
      if (tabInput && tabDropdown) return true; // already initialized
      tabInput = document.getElementById('tab-switcher-bar');
@@ -10593,44 +9652,17 @@ function initTabDropdown() {
 // keep the tab/history dropdown open while using the save modal
 // keep the dropdown open while the modal is up
 
-function addModalShield() {
-     const modal = document.getElementById('tab-to-bookmark-modal');
-     const card = modal?.querySelector('.modal-card');
-
-     const blockOutside = (e) => {
-          if (!card) return;
-
-          // Allow overlay clicks (so modal's click handler can close)
-          if (e.target === modal) return;
-
-          // Allow clicks inside the card
-          if (card.contains(e.target)) return;
-
-          // Block everything else so dropdowns don't close underneath
-          e.stopPropagation();
-          e.stopImmediatePropagation?.();
-          e.preventDefault();
-     };
-
-     document.addEventListener('pointerdown', blockOutside, true);
-     document.addEventListener('click', blockOutside, true);
-     document.addEventListener('touchstart', blockOutside, { capture: true, passive: false });
-
-     return () => {
-          document.removeEventListener('pointerdown', blockOutside, true);
-          document.removeEventListener('click', blockOutside, true);
-          document.removeEventListener('touchstart', blockOutside, true);
-     };
-}
-
 // BEGIN 5) Wire the single delegated listener on  results container
 
-// One delegate to handle "Save" clicks in any dropdown by id
+// Wires the Bookmark buttons in a dropdown's rows (mouse and Enter/Space) to open
+// Add New Bookmark with that row's title and URL. Note: the Tabs and Recent code
+// also wire these buttons, so the pop-up can open twice (see the cleanup notes).
 function setupSaveDelegates(containerId, { closeDropdown } = {}) {
      const root = document.getElementById(containerId);
      if (!root || root.__saveDelegated) return;
      root.__saveDelegated = true;
 
+     // Opens Add New Bookmark for the row that holds this button.
      const activate = (btn) => {
           const row = btn.closest('.tab-search-result');
           if (!row) return;
@@ -10678,7 +9710,7 @@ function setupSaveDelegates(containerId, { closeDropdown } = {}) {
      );
 }
 
-//POSITION DROP DOWNS
+// The element dropdowns line up under: the breadcrumb bar (with fallbacks).
 function getDropdownAnchor() {
      return (
           document.getElementById('breadcrumb') || // ← change to actual breadcrumb id
@@ -10689,283 +9721,80 @@ function getDropdownAnchor() {
      );
 }
 
-function updateDropdownAnchorVars(anchorEl = getDropdownAnchor()) {
+// Stores the anchor's position in CSS variables (--breadcrumb-left, -top,
+// -bottom, -width) and how much room is left below it (--dropdown-max-h).
+// The dropdown CSS uses these to place every dropdown under the breadcrumb.
+// horizontalOnly: update just left and width (used on resize, so an open
+// dropdown doesn't jump to wherever the scrolled breadcrumb is now).
+function updateDropdownAnchorVars(anchorEl = getDropdownAnchor(), { horizontalOnly = false } = {}) {
      if (!anchorEl) return;
      const r = anchorEl.getBoundingClientRect();
      const root = document.documentElement;
 
      // Viewport coords for position: fixed
      root.style.setProperty('--breadcrumb-left', r.left + 'px');
+     root.style.setProperty('--breadcrumb-width', r.width + 'px');
+     if (horizontalOnly) return;
      root.style.setProperty('--breadcrumb_top', r.top + 'px'); // if used anywhere
      root.style.setProperty('--breadcrumb-top', r.top + 'px'); // (keep  current name)
      root.style.setProperty('--breadcrumb-bottom', r.bottom + 'px');
-     root.style.setProperty('--breadcrumb-width', r.width + 'px');
 
      // How much space is left below the anchor inside the viewport
      const belowSpace = Math.max(160, window.innerHeight - (r.top - 2) - 50);
      root.style.setProperty('--dropdown-max-h', belowSpace + 'px');
 }
 
-const DASHBOARD_URL = chrome.runtime.getURL('index.html');
-
-async function openOrFocusDashboard({ active = true, pinned = false } = {}) {
-     const tabs = await chrome.tabs.query({ url: DASHBOARD_URL });
-     if (tabs.length) {
-          await chrome.windows.update(tabs[0].windowId, { focused: true });
-          await chrome.tabs.update(tabs[0].id, { active: true });
-     } else {
-          await chrome.tabs.create({ url: DASHBOARD_URL, active, pinned });
-     }
-}
-
-chrome.commands.onCommand.addListener((cmd) => {
-     if (cmd === 'open-or-focus-dashboard') openOrFocusDashboard();
-     else if (cmd === 'bookmark-page') quickBookmark();
-});
-
-// helpers
-// Folder for quick bookmarks: the saved default start folder, else the Bookmarks Bar.
-async function getDefaultFolderId() {
-     const { defaultFolderId } = await chrome.storage.local.get('defaultFolderId');
-     return defaultFolderId || (await findBookmarksBarId());
-}
-
-async function quickBookmark(title, url) {
-     const parentId = await getDefaultFolderId();
-     await chrome.bookmarks.create({ parentId, title, url });
-}
-
-function engineResultsUrl(engine, q) {
-     switch (engine) {
-          case 'brave':
-               return `https://search.brave.com/search?q=${encodeURIComponent(q)}`;
-          case 'bing':
-               return `https://www.bing.com/search?q=${encodeURIComponent(q)}`;
-          case 'ddg':
-               return `https://duckduckgo.com/?q=${encodeURIComponent(q)}`;
-          default:
-               return `https://www.google.com/search?q=${encodeURIComponent(q)}`;
-     }
-}
-
 //----------------------------------------------------------------
 // Web Search (Top Bar)
 //----------------------------------------------------------------
 
-// --- Engine config: simple "query → URL" only (suggestions eliminated here and in manifest.json)---
-const ENGINES = {
-     google: {
-          label: 'Google',
-          resultsUrl: (q) => `https://www.google.com/search?q=${encodeURIComponent(q)}`,
-     },
-     bing: {
-          label: 'Bing',
-          resultsUrl: (q) => `https://www.bing.com/search?q=${encodeURIComponent(q)}`,
-     },
-     ddg: {
-          label: 'DuckDuckGo',
-          resultsUrl: (q) => `https://duckduckgo.com/?q=${encodeURIComponent(q)}`,
-     },
-     brave: {
-          label: 'Brave',
-          resultsUrl: (q) => `https://search.brave.com/search?q=${encodeURIComponent(q)}`,
-     },
-};
-
-// storage keys
-const S_SELECTED_ENGINE = 'web.selectedEngine';
-const S_LAST_QUERY = 'web.lastQuery';
-const S_LAST_SUGGEST = 'web.lastSuggestions';
-
-// dom refs
-const qs = (s) => document.querySelector(s);
-const engineBtn = qs('#engine-button');
-const searchIn = qs('#web-search-input');
-const dd = qs('#web-search-dropdown');
-const engineMenu = qs('#engine-menu');
-
-let selectedEngine = 'google';
-let suggestions = [];
-let highlighted = -1;
-let debounceHandle = null;
-let fetchAbort = null;
-
-////GLOBAL LEVEL SEARCH ENGINE DROP DOWNS
-
-function setEngineLabel(key) {
-     const label = (ENGINES[key]?.label || key) + ' ▾';
-     const btn = document.getElementById('engine-button');
-     if (btn) btn.textContent = label;
-}
-
-//enables arrow and enter and ESC functions on dropdowns
-function onKeyNav(e) {
-     const rows = [...dd.querySelectorAll('.suggest-row')];
-
-     if (!rows.length) {
-          if (e.key === 'Enter') openResults(selectedEngine, searchIn.value.trim());
-          return;
-     }
-     
-     if (e.key === 'ArrowDown') {
-          e.preventDefault();
-          highlighted = (highlighted + 1) % rows.length;
-          rows.forEach((r, i) => r.classList.toggle('active', i === highlighted));
-
-          if (DEV) console.log('arrowdown');
-
-     } else if (e.key === 'ArrowUp') {
-          e.preventDefault();
-          highlighted = (highlighted - 1 + rows.length) % rows.length;
-          rows.forEach((r, i) => r.classList.toggle('active', i === highlighted));
-
-     } else if (e.key === 'Enter') {
-          e.preventDefault();
-          e.stopPropagation();
-          const q = highlighted >= 0 ? rows[highlighted].textContent : searchIn.value.trim();
-          if (q) openResults(selectedEngine, q);
-
-     } else if (e.key === 'Escape') {
-          e.preventDefault();
-          e.stopPropagation();
-
-          // clear web search input and keep dropdown open
-          searchIn.value = '';
-    
-
-          return;
- 
-     }
-}
-
-function closeDropdown() {
-     dd.classList.remove('open');
-}
-
-function openResults(engineKey, q) {
-     if (!q) return;
-     const url =
-          ENGINES[engineKey]?.resultsUrl?.(q) ||
-          `https://www.google.com/search?q=${encodeURIComponent(q)}`;
-
-     chrome.tabs.create({ url });
-
-     chrome.storage.local.set({ [S_LAST_QUERY]: q });
-}
-
-//handle web-search drop down menu
-
-engineBtn.addEventListener('pointerdown', (e) => {
+// Keeps a press on the search-engine button from reaching the page-wide
+// "click outside closes menus" code; the engine menu itself is in utils/searchEngines.js.
+document.getElementById('engine-button')?.addEventListener('pointerdown', (e) => {
      e.preventDefault();
      e.stopPropagation(); // IMPORTANT: don't let the outside-closer run yet
-     //engineMenu.classList.toggle('open');
-     //engineBtn.setAttribute('aria-expanded', engineMenu.classList.contains('open'));
 });
 
-//control update dropdown position for resize and for trial banner on/off
+// Stores the breadcrumb's position in CSS variables for the dropdowns, on load and
+// resize. Overlaps with updateDropdownAnchorVars above. Skipped while a dropdown
+// is open, so an open dropdown never jumps to the scrolled breadcrumb's position.
 function updateDropdownPositionVars() {
      const root = document.documentElement;
      const breadcrumb = document.getElementById('breadcrumb');
-     const banner = document.getElementById('trial-banner');
 
-     if (!breadcrumb) return;
+     if (!breadcrumb || anyDropdownOpen()) return;
 
      const bcRect = breadcrumb.getBoundingClientRect();
 
      root.style.setProperty('--breadcrumb-top', `${bcRect.top}px`);
      root.style.setProperty('--breadcrumb-left', `${bcRect.left}px`);
      root.style.setProperty('--breadcrumb-width', `${bcRect.width}px`);
-
-     // This is optional now (see CSS change below),
-     // but I'd keep it in case we want it elsewhere:
-     let bannerHeight = 0;
-     if (banner && !banner.hidden) {
-          bannerHeight = banner.getBoundingClientRect().height;
-     }
-     root.style.setProperty('--trial-banner-h', `${bannerHeight}px`);
 }
-
-// ---- dropdown registry ----
-// register all dropdowns once
-const PANELS = [
-     document.getElementById('bookmark-search-dropdown'),
-     document.getElementById('folder-search-dropdown'),
-     document.getElementById('tab-switcher-dropdown'),
-     document.getElementById('web-search-dropdown'),
-     document.getElementById('ai-suggestions-dropdown'),
-     document.getElementById('tab-history-dropdown'),
-].filter(Boolean);
 
 // keep clicks within any dropdown from bubbling to the outside closer
 document.querySelectorAll('.dropdown-panel').forEach((p) => {
      p.addEventListener('pointerdown', (e) => e.stopPropagation());
 });
 
-//for aipublic component
-document.getElementById('ai-suggestions-btn')?.addEventListener('click', () => {
-     // we already track this in the app; pass it through
-     const currentFolderId = window.currentFolderId;
-     if (!currentFolderId) return;
-});
 
 // Optional: the dropdown/modal container could be created here instead,
 // but aipublic.js renders into <body> to mirror other dropdowns.
 
-//----------------------------------------------------------------
-/**
- * TEMPORARY SHIM BELOW - PRESERVE THIS UNTIL FULLY RECTIFIED
- * Creates invisible legacy confirm-modal elements so older code
- * that still queries these IDs doesn't crash at startup.
- *
- * TODO: Remove after all #confirm-modal / #modal-* references
- * are made conditional or deleted.
- */
-
-// Ensure legacy confirm-modal controls exist so older code doesn't crash.
-function ensureLegacyConfirmModalStubs() {
-     if (document.getElementById('confirm-modal')) return;
-
-     const wrap = document.createElement('div');
-     wrap.id = 'confirm-modal';
-     wrap.setAttribute('aria-hidden', 'true');
-     wrap.style.cssText = [
-          'position:fixed',
-          'left:-99999px',
-          'top:-99999px',
-          'width:0',
-          'height:0',
-          'overflow:hidden',
-          'pointer-events:none',
-          'visibility:hidden',
-          'z-index:-1',
-     ].join(';');
-
-     // THIS LEGACY CODE IS INCLUDED AS A SHIM SO WE CAN DELETE AN OLD VERSION OF THE MODAL FROM THE INDEX.HTML BUT NOT DISRUPT THE DEPENDENCIES ON <BUTTON> AND BREAK BOOKMARK GRID - target for future improvements
-     wrap.innerHTML = `
-    <div class="modal-card">
-      <div class="btn-row">
-        <button id="modal-open-link" class="btn"></button>
-        <button id="modal-copy-url" class="btn"></button>
-      </div>
-      <button id="modal-open-all-marked" class="btn btn-primary btn-block"></button>
-      <button id="modal-delete" class="btn btn-danger btn-block"></button>
-      <button id="modal-delete-all-marked" class="btn btn-danger btn-block"></button>
-      <div class="footer-row">
-        <select id="modal-move-top-select" class="select"></select>
-        <button id="modal-close" class="btn btn-primary"></button>
-      </div>
-    </div>
-  `;
-     document.body.appendChild(wrap);
-}
-
 //------------------------------------------------------
 //-- General alart modal
 //------------------------------------------------------
-async function navmarkAlert({ title = 'Notice', message = '', okText = 'OK' } = {}) {
+// Shows a plain-text message in the Navmark dialog (replaces the browser's alert box).
+function nmNotice(text, title = 'Navmark') {
+     return navmarkAlert({ title, messageText: String(text) });
+}
+
+// Shows the Navmark dialog with only an OK button. `message` may contain HTML;
+// `messageText` is shown as plain text.
+async function navmarkAlert({ title = 'Notice', message = '', messageText = '', okText = 'OK' } = {}) {
      return navmarkConfirm({
           title,
           message,
+          messageText,
           okText,
           cancelText: '', //  hide cancel when empty
           okDanger: false,
@@ -10978,7 +9807,9 @@ window.navmarkAlert = navmarkAlert;
 //------------------------------------------------------
 //-- General multi close modal bookmarks or folder or tabs
 //------------------------------------------------------
-// Shows the shared Navmark confirm dialog; resolves true for OK, false for Cancel/Esc/backdrop.
+// Shows the shared Navmark confirm dialog; resolves true for OK, false for
+// Cancel, Esc or a click on the backdrop. messageHtml/message are HTML,
+// messageText is plain text. safeDefault puts focus on Cancel (for deletes).
 export function navmarkConfirm({
      title = 'Confirm',
      messageHtml = '',
@@ -11009,6 +9840,7 @@ export function navmarkConfirm({
      if (messageHtml) msgEl.innerHTML = messageHtml;
      else if (message) msgEl.innerHTML = message;
      else msgEl.textContent = messageText;
+     msgEl.style.whiteSpace = !messageHtml && !message && messageText ? 'pre-line' : ''; // keep line breaks in plain text
 
      // optional "cannot be undone"
      const existing = msgEl.querySelector('.nm-undo-note');
@@ -11019,7 +9851,7 @@ export function navmarkConfirm({
           note.textContent = 'This cannot be undone.';
           note.style.marginTop = '8px';
           note.style.fontWeight = '800';
-          note.style.color = '#b00020';
+          note.style.color = 'var(--nm-red)';
           msgEl.appendChild(note);
      }
 
@@ -11027,6 +9859,7 @@ export function navmarkConfirm({
      cancelBtn.textContent = cancelText;
 
      modal.classList.toggle('danger', !!okDanger);
+     modal.classList.toggle('notice', !!hideCancel); // plain notice: calm frame, blue OK (no red alarm look)
 
      // ✅ alert mode
      cancelBtn.style.display = hideCancel ? 'none' : '';
@@ -11037,6 +9870,7 @@ export function navmarkConfirm({
      return new Promise((resolve) => {
           let done = false;
 
+          // Hides the dialog, removes its listeners and resolves the promise once.
           const cleanup = (result) => {
                if (done) return;
                done = true;
@@ -11049,13 +9883,17 @@ export function navmarkConfirm({
                resolve(result);
           };
 
+          // OK clicked.
           const onOk = () => cleanup(true);
+          // Cancel clicked.
           const onCancel = () => cleanup(false);
 
+          // A click on the dark backdrop (outside the dialog) counts as Cancel.
           const onBackdrop = (e) => {
                if (e.target === modal) cleanup(false);
           };
 
+          // Esc cancels; Enter confirms unless safeDefault is set.
           const onKeyDown = (e) => {
                if (e.key === 'Escape') cleanup(false);
                if (e.key === 'Enter' && !safeDefault) cleanup(true);
@@ -11069,6 +9907,7 @@ export function navmarkConfirm({
      });
 }
 
+// Turns HTML into plain text (used for the browser-confirm fallback).
 function stripHtml(html) {
      const tmp = document.createElement('div');
      tmp.innerHTML = html || '';
@@ -11077,60 +9916,20 @@ function stripHtml(html) {
 
 window.navmarkConfirm = navmarkConfirm;
 
-// Call this before any code that might query those IDs
-ensureLegacyConfirmModalStubs();
-
 window.selectedEngine = window.selectedEngine || 'google';
 Object.defineProperty(window, 'selectedEngine', {
      get: () => window.__engineKey ?? 'google',
      set: (k) => {
           window.__engineKey = k || 'google';
-          try {
-               window.setEngineLabel?.(window.__engineKey);
-          } catch {}
      },
 });
 
-//----------------------------------------------------------------
-//license management and trial management
-//----------------------------------------------------------------
-async function decideProUI() {
-     // No license or trial checks: Navmark is free and open source.
-     applyProUI();
-}
-
-async function initColorPicker() {
-     // Only run on pages that actually have the control
-     const picker = document.getElementById('color-picker');
-     if (!picker) {
-          debug('[ui] color picker not present; skipping init');
-          return;
-     }
-
-     const { bgSolid, bgType } = await chrome.storage.local.get(['bgSolid', 'bgType']);
-
-     // set defaults before binding events
-     if (bgSolid) picker.value = bgSolid;
-
-     // bind change
-     picker.addEventListener('input', async (e) => {
-          await chrome.storage.local.set({ bgSolid: e.target.value, bgType: 'solid' });
-          applyBackground(e.target.value);
-     });
-
-     // apply once so initial state renders
-     if (bgType === 'solid' && bgSolid) applyBackground(bgSolid);
-}
-
-//----------------------------------------------------------------
-//date time clock begin
-//----------------------------------------------------------------
+// Hides or shows the clock (body class hide-clock).
 function applyClockVisibility(hidden) {
-     const slot = document.getElementById('clock-slot');
-
      document.body.classList.toggle('hide-clock', !!hidden);
 }
 
+// Applies the saved "hide clock" setting and follows changes from Settings.
 async function initClockVisibility() {
      if (document.readyState === 'loading') {
           await new Promise((r) =>
@@ -11190,6 +9989,13 @@ function initFolderDotsVisibility() {
 //----------------------------------------------------------------
 //react to grid changes via storage listner
 //----------------------------------------------------------------
+// 'auto' for empty or auto values, otherwise the number as a string ('auto' if invalid).
+function normalizeGridColumns(v) {
+     if (v === 'auto' || v === 'auto-fit' || v == null) return 'auto';
+     const n = parseInt(v, 10);
+     return Number.isFinite(n) && n > 0 ? String(n) : 'auto';
+}
+
 chrome.storage.onChanged.addListener((changes, area) => {
      if (area !== 'sync' || !changes.gridColumns) return;
      const next = normalizeGridColumns(changes.gridColumns.newValue);
@@ -11214,11 +10020,14 @@ function exclusiveDropdowns() {
      };
 }
 
+// True if this dropdown panel is currently displayed.
 function isDropdownPanelShowing(panelId) {
      const el = document.getElementById(panelId);
      return !!el && getComputedStyle(el).display !== 'none';
 }
 
+// Closes every listed dropdown except keepPanelId. Each dropdown calls this when
+// it opens, which is how "one dropdown at a time" works.
 function closeOtherDropdowns(keepPanelId) {
      for (const [panelId, close] of Object.entries(exclusiveDropdowns())) {
           if (panelId === keepPanelId) continue;
@@ -11231,20 +10040,20 @@ function closeOtherDropdowns(keepPanelId) {
      }
 }
 
-//ensure dropdown close during tab cycling
+// Closes all search dropdowns (used while Tab-cycling between search boxes).
 function closeAllSearchDropdowns() {
      closeOtherDropdowns(null);
 }
 
-//tab cycling both directions tab cycle navmarktabcycling
-// One document-level handler, so Tab / Shift+Tab behave the same whether focus is
-// in a search box or anywhere inside its open dropdown (a row, a button, the X).
-// It always moves to the next / previous search box, closing the open dropdown.
+// The search box that owns an element inside a top-bar control (or null).
 function findInputOwning(el) {
      const ctl = el?.closest?.('.ctl');
      return ctl?.querySelector('input[data-cycle="find-input"]') || null;
 }
 
+// Makes Tab / Shift+Tab move between the four search boxes (Bookmarks, Folders,
+// Tabs, Recent) from anywhere in their dropdowns, closing the open dropdown.
+// One document-level handler for the whole top bar.
 function installFindInputsTabCycle() {
      if (installFindInputsTabCycle._bound) return;
      installFindInputsTabCycle._bound = true;
@@ -11300,12 +10109,13 @@ function installFindInputsTabCycle() {
      );
 }
 
-//set defaults end
-
+// Marks the bookmark search index stale whenever bookmarks change anywhere
+// (created, removed, renamed, moved, reordered or imported). Runs once.
 function setupBookmarkEventSync() {
      if (setupBookmarkEventSync._bound) return;
      setupBookmarkEventSync._bound = true;
 
+     // Marks the search index stale.
      const mark = () => markBookmarksDirty();
 
      chrome.bookmarks.onCreated.addListener((_id, _node) => mark());
@@ -11319,6 +10129,7 @@ function setupBookmarkEventSync() {
 
 const __folderTitleCache = new Map();
 
+// A folder's title by id (cached), "Navmark" for the root, "Untitled" if it can't be read.
 async function getFolderTitleSafe(id) {
      const fid = String(id ?? '0');
      if (fid === '0') return 'Navmark'; // our root label
@@ -11333,26 +10144,39 @@ async function getFolderTitleSafe(id) {
      }
 }
 
+// The browser's own New Tab page, used when "Use Navmark on new tabs" is off.
+// Chrome: chrome://new-tab-page/ (Google box and shortcut tiles). Not chrome://newtab,
+// which would just hand the tab back to Navmark. Edge: its own new tab content.
+// Firefox doesn't let extensions open its about: pages, so it keeps google.com.
+function browserNewTabUrl() {
+     const ua = navigator.userAgent;
+     if (/\bEdg\//.test(ua)) return 'https://ntp.msn.com/edge/ntp';
+     if (/Firefox\//.test(ua)) return 'https://www.google.com/';
+     return 'chrome://new-tab-page/';
+}
+
+// Used when "Use Navmark on new tabs" is off: sends this tab to the browser's
+// own New Tab page (above), so turning Navmark off feels like it's really off.
 function restoreDefaultNewTabPage() {
-     // Try to navigate this tab to a normal page instead of Navmark.
-     // We'll use Google as a safe visible default. We could change this later.
+     const url = browserNewTabUrl();
      try {
           chrome.tabs.getCurrent((tab) => {
                if (chrome.runtime.lastError || !tab) {
-                    // Fallback: just navigate the current window
-                    window.location.href = 'https://www.google.com/';
+                    window.location.href = url; // fallback: navigate this page itself
                     return;
                }
-               chrome.tabs.update(tab.id, { url: 'https://www.google.com/' });
+               chrome.tabs.update(tab.id, { url });
           });
      } catch (e) {
-          window.location.href = 'https://www.google.com/';
+          window.location.href = url;
      }
 }
 
 debug('[debug] PFB helpers exported');
 
-//start sequence 3
+// Boot step 3: wires up the whole page (dropdowns, search, clock, settings,
+// drag and drop, menus), then draws the start folder. Called once by loadConfigThenBoot.
+// Several settings are wired here more than once (logs #9, #10, #11; see the cleanup notes).
 async function onReady() {
      if (DEV) console.log('[boot] onReady');
 
@@ -11361,7 +10185,6 @@ async function onReady() {
 
      window.__navmarkBooting = true;
 
-     document.body.classList.add('pro-loading');
 
      //prepare for clearing selected bookmarks with background click
      bindBackgroundClickToClearSelection();
@@ -11370,11 +10193,9 @@ async function onReady() {
      initClockVisibility();
      initFolderDotsVisibility();
 
-     //await hydrateBgSolidFromSyncOnce();// inject default on install
-     initColorPicker();
-
-     await decideProUI();
-     document.body.classList.remove('pro-loading');
+     // Measure the breadcrumb for the dropdown positions once layout settles
+     // (this used to run inside the old Pro check).
+     requestAnimationFrame(updateDropdownPositionVars);
 
      initSearchEnginesUI();
      initDropdownAnchoring();
@@ -11385,10 +10206,9 @@ async function onReady() {
      applyStoredTheme(); // Apply saved theme (light, dark)
 
      // 📩 Message router
-     setupMessageRouterHandlers(); // Respond to runtime messages (theme, license, settings)
+     setupMessageRouterHandlers(); // Respond to runtime messages (theme, settings)
 
      setupGridLayout(); // Apply stored grid layout
-     setupBookmarkPositionSelect(ui); // enable user choice for new bookmark position
 
      setupBookmarkEventSync(); //prepare to update bookmark dropdown on change
 
@@ -11399,52 +10219,19 @@ async function onReady() {
      //HOVERCARD - get user pref for hovercard affordance visibility - default true - display it
      initHovercardPref();
 
-     //listen for change to hovercard visiblity, change immediately
-     chrome.storage.onChanged.addListener((changes, area) => {
-          if (area !== 'local') return;
-          if (!changes.settings) return;
-     });
-
-     let hideHovercard = false;
-
-     chrome.runtime.onMessage.addListener((msg) => {
-          if (msg?.type === 'HIDE_HOVERCARD_CHANGED') {
-               hideHovercard = !!msg.value;
-               if (hideHovercard) removePreview();
-          }
-     });
-
      await setupVisibilityChangeWatcher();
 
      findTabs();
      findHistorySearch();
      findBookmarks();
      findFolders();
-     await updateFindFoldersButtonCount(); // sets the initial folder count
-     await loadFolderSelect(); // populates #bookmark-folder
-     setupBookmarkModal(); // wires bm-save/bm-cancel + outside click
      setupSaveDelegates('tab-switcher-dropdown');
      setupSaveDelegates('tab-history-dropdown', { closeDropdown: closeHistoryDropdown });
      initTabDropdown();
-     // 📩 Message router
-     setupMessageRouterHandlers(); // Respond to runtime messages (theme, license, settings)
 
      //update dropdown position relative to top
      updateDropdownPositionVars();
      window.addEventListener('resize', updateDropdownPositionVars);
-
-     //search engine intitialize
-     document.addEventListener(
-          'DOMContentLoaded',
-          async () => {
-               try {
-                    await initSearchEnginesUI(); // call existing function
-               } catch (e) {
-                    console.error('initSearchEnginesUI failed', e);
-               }
-          },
-          { once: true }
-     );
 
      document.addEventListener('click', function (e) {
           if (
@@ -11457,14 +10244,10 @@ async function onReady() {
           }
      });
 
-     window.updateMassActionsVisibility = updateMassActionsVisibility;
-
-     attachModalEventHandlers(ui);
      attachGlobalEventHandlers(ui);
-     attachFolderModalHandlers(ui);
      initialFolderRender(ui, findBookmarks);
 
-     // 🧱 Apply grid column preferences
+     // Reads the saved grid columns and applies them (one of several places that do this, log #11).
      function updateGridColumnsFromStorage() {
           chrome.storage.sync.get('gridColumns').then((result) => {
                const cols = result.gridColumns || 'auto-fit';
@@ -11494,9 +10277,6 @@ async function onReady() {
           bindGridGapDrops(bookmarkGrid);
      }
 
-     const legacyBackButton = document.getElementById('back-button');
-     if (legacyBackButton) legacyBackButton.remove();
-
 
      let lastFolderSnapshot = '';
      let lastBookmarkSnapshot = '';
@@ -11504,7 +10284,6 @@ async function onReady() {
      document.addEventListener('visibilitychange', async () => {
           if (document.visibilityState !== 'visible' || !currentFolderId) return;
 
-          //console.log('👁️ Tab became visible — checking for bookmark/folder changes');
 
           try {
                const treeNodes = await chrome.bookmarks.getTree();
@@ -11550,40 +10329,6 @@ async function onReady() {
      // 2) Ensure a real folder id before wiring AI
      await ensureCurrentFolderInitialized(); // <— new (defined below)
 
-     // 3)  wire the AI chip
-     const aiChip = document.getElementById('ai-suggest');
-     const aiDrop = document.getElementById('ai-suggestions-dropdown');
-
-     //real call to ai function
-     aiChip?.addEventListener('click', async (e) => {
-          e.preventDefault();
-          e.stopPropagation();
-
-          // Guard: refuse to open if no folder id yet
-          if (!currentFolderId) {
-               console.warn(
-                    'AI Suggestions: no currentFolderId. Ask user to open/select a folder.'
-               );
-               toast?.('Open a folder first to get AI suggestions.'); // optional
-               return;
-          }
-
-          // compute title on demand (prefer in-memory, else API)
-          const localTitle =
-               window.currentFolder?.title ?? (await getFolderTitleSafe(currentFolderId));
-
-          // Reuse existing dropdown anchoring
-          updateDropdownAnchorVars?.();
-
-          // Pass the id explicitly to the module
-
-          await openPublicAIModal({
-               currentFolderId: String(currentFolderId),
-               folderTitle: localTitle,
-               mountId: 'ai-suggestions-dropdown',
-          });
-     });
-
      // Apply at startup
      (async function initGridColumnsFromStorage() {
           try {
@@ -11595,13 +10340,6 @@ async function onReady() {
                applyGridColumns('auto');
           }
      })();
-
-     // Normalize helper to keep values consistent
-     function normalizeGridColumns(v) {
-          if (v === 'auto' || v === 'auto-fit' || v == null) return 'auto';
-          const n = parseInt(v, 10);
-          return Number.isFinite(n) && n > 0 ? String(n) : 'auto';
-     }
 
      // enable tab key cycling between data fields
      installFindInputsTabCycle();
@@ -11618,19 +10356,19 @@ async function onReady() {
 }
 //end onReady
 
-//start sequence 2
+// Boot step 2: reads the saved settings (with defaults), applies clock, dots and
+// theme right away to avoid a flash, then calls onReady.
 function loadConfigThenBoot() {
      chrome.storage.sync.get(UI_DEFAULTS, (cfg) => {
-          CONFIG = cfg; // cache it
           document.body.classList.toggle('hide-clock', !!cfg.hideClock);
           document.body.classList.toggle('hide-folder-dots', !!cfg.hideFolderDots);
           applyTheme?.(cfg.theme);
-          START_FOLDER_ID = cfg.startFolderId;
           onReady();
      });
 }
 
-// New wrapper: check whether user wants Navmark as new tab
+// Boot step 1: if the user turned off "Use Navmark on new tabs" and this isn't an
+// explicit open from the toolbar pop-up, leave Navmark; otherwise boot.
 function guardNewTabThenBoot() {
      // Check if this index.html load was an explicit open (e.g., from popup)
      const params = new URLSearchParams(window.location.search);

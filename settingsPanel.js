@@ -1,3 +1,7 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2025-2027 Miles Hochstein
+// Navmark by Applied Information Design · https://appliedinformationdesign.com
+
 // settingsPanel.js
 // The Settings panel: slides in over the right side of the Navmark page
 // (it overlays the grid; nothing moves underneath). Every change applies
@@ -10,6 +14,8 @@ import { renderSettingsForm } from './settingsForm.js';
 let panel = null;
 let returnFocusTo = null;
 
+// Builds the panel once (header with ×, body for the form, footer with a link to
+// the full Settings page and the version) and wires Esc and click-outside to close it.
 function buildPanel() {
      panel = document.createElement('aside');
      panel.id = 'settings-panel';
@@ -56,10 +62,13 @@ function buildPanel() {
      );
 }
 
+// True while the Settings panel is showing.
 export function isSettingsPanelOpen() {
      return !!panel && !panel.hidden;
 }
 
+// Opens the panel with a freshly built form (so it shows current values) and
+// slides it in. Remembers where focus was, to put it back on close.
 export function openSettingsPanel() {
      if (!panel) buildPanel();
      if (isSettingsPanelOpen()) return;
@@ -75,6 +84,7 @@ export function openSettingsPanel() {
      panel.querySelector('.settings-panel-close').focus();
 }
 
+// Hides the panel and returns focus to where it was before it opened.
 export function closeSettingsPanel() {
      if (!isSettingsPanelOpen()) return;
      panel.classList.remove('open');
