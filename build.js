@@ -133,7 +133,7 @@ const buildName = FIREFOX
   : `NavmarkNewBuild_V${version}`;
 const storeLabel = FIREFOX ? 'Firefox Add-ons (addons.mozilla.org)' : 'Chrome Web Store';
 
-const OUTPUT_BASE = path.dirname(path.dirname(SRC));  // two levels up (C:\dev)
+const OUTPUT_BASE = path.dirname(SRC);  // folder that holds the repo (C:\dev for C:\dev\navmark)
 const DEST        = path.join(OUTPUT_BASE, buildName);
 const ZIP         = path.join(OUTPUT_BASE, `${buildName}.zip`); // alongside DEST, not inside it
 
