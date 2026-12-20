@@ -1,3 +1,7 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2025-2027 Miles Hochstein
+// Navmark by Applied Information Design · https://appliedinformationdesign.com
+
 // bookmarkRoots.js
 // Finds the browser's built-in top-level folders (Bookmarks Bar, Other, Mobile)
 // without relying on their IDs or names, which Chrome says are not fixed.

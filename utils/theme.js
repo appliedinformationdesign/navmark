@@ -1,3 +1,7 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2025-2027 Miles Hochstein
+// Navmark by Applied Information Design · https://appliedinformationdesign.com
+
 // utils/theme.js
 // One place that turns the saved theme setting into the page's look.
 // The setting is 'light', 'dark' or 'system'. 'system' follows the

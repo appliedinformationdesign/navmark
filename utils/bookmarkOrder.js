@@ -1,3 +1,7 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2025-2027 Miles Hochstein
+// Navmark by Applied Information Design · https://appliedinformationdesign.com
+
 // utils/bookmarkOrder.js — one lock for changing a folder's saved Navmark order
 // (storage.local key bookmarkUserOrder<folderId>).
 //

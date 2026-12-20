@@ -1,3 +1,7 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2025-2027 Miles Hochstein
+// Navmark by Applied Information Design · https://appliedinformationdesign.com
+
 // index.js — the main Navmark page (index.html: the new tab page).
 //
 // Everything you see on the new tab page is driven from here: the top bar

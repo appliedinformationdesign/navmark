@@ -1,3 +1,7 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2025-2027 Miles Hochstein
+// Navmark by Applied Information Design · https://appliedinformationdesign.com
+
 // popup.js — the small window that opens from Navmark's toolbar button (popup.html).
 // It has a switch for "Use Navmark on new tabs" (saved in storage.sync under the
 // old key 'useTabmarkOnNewTab') and an "Open Navmark" button. index.js reads the

@@ -1,3 +1,7 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2025-2027 Miles Hochstein
+// Navmark by Applied Information Design · https://appliedinformationdesign.com
+
 // folderList.js
 // Folder quick list: clicking a folder card pops up a list of what is inside,
 // like a folder on Chrome's bookmarks bar.

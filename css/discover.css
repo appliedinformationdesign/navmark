@@ -1,3 +1,7 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later
+   Copyright (C) 2025-2027 Miles Hochstein
+   Navmark by Applied Information Design · https://appliedinformationdesign.com */
+
 /* discover.css: the Discover pop-up (aipublic.js).
    Frame colors and border come from the shared dropdown rule in style.css;
    this file sets its size and styles everything inside. Controls reuse the

@@ -1,3 +1,7 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2025-2027 Miles Hochstein
+// Navmark by Applied Information Design · https://appliedinformationdesign.com
+
 // utils/searchEngines.js
 // One list of web search engines for the top-bar search box (index.js) and the
 // "Search selection" right-click menu (background.js).

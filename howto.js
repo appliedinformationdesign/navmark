@@ -1,3 +1,7 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2025-2027 Miles Hochstein
+// Navmark by Applied Information Design · https://appliedinformationdesign.com
+
 // howto.js — script for howto.html, the How-To / help page.
 // Shows the version number, wires the floating Back button, applies the saved
 // theme and background, and shows Chrome- or Firefox-specific text.

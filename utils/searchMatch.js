@@ -1,3 +1,7 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2025-2027 Miles Hochstein
+// Navmark by Applied Information Design · https://appliedinformationdesign.com
+
 // utils/searchMatch.js — shared typo-tolerant word matching for Navmark's search boxes.
 //
 // Idea: split what the user typed into words, and for each word that isn't found as

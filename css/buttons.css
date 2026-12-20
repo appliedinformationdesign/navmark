@@ -1,3 +1,7 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later
+   Copyright (C) 2025-2027 Miles Hochstein
+   Navmark by Applied Information Design · https://appliedinformationdesign.com */
+
 /* buttons.css: shared "soft raised" button, the same look as Reset and
    Select Background Image in Settings (gradient, hairline border, small
    shadow, faint top highlight). Use class="nm-btn" in pop-ups;
