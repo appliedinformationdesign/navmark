@@ -219,6 +219,45 @@ export async function moveInGrid(draggedId, targetId, where = 'at') {
      return true;
 }
 
+/**
+ * Move a group of selected items (bookmarks, or bookmarks and folders) to one
+ * spot in the grid, keeping their order, and save both orders.
+ *   where = 'before' / 'after' → just before / after targetId (an item not in the group)
+ * Folders can only be placed this way when they are in the grid; with folders
+ * below (A to Z), only bookmarks are moved (the caller keeps folders out).
+ * Returns true if it handled the move.
+ */
+export async function moveGroup(groupIds, targetId, where = 'before') {
+     const g = grid();
+     if (!g || !deps?.getCurrentFolder()) return false;
+     const inGridMode = foldersInGrid();
+     const group = new Set(groupIds.map(String));
+     targetId = String(targetId);
+     if (group.has(targetId)) return true; // dropped on itself: nothing to do
+
+     const sel = inGridMode ? ITEM_SELECTOR : ':scope > .bookmark-card[data-bookmark-id]';
+     const all = [...g.querySelectorAll(sel)].map(itemId);
+     const moving = all.filter((id) => group.has(id)); // grid order, not click order
+     const rest = all.filter((id) => !group.has(id));
+     const t = rest.indexOf(targetId);
+     if (!moving.length || t < 0) return false;
+     rest.splice(where === 'after' ? t + 1 : t, 0, ...moving);
+     if (sameList(rest, all)) return true;
+
+     const folderId = String(deps.getCurrentFolder().id);
+     const folderIds = inGridMode
+          ? [...g.querySelectorAll(':scope > .grid-folder[data-folder-id]')].map((el) => String(el.dataset.folderId))
+          : (deps.getCurrentFolder().folders || []).map((f) => String(f.id));
+     const folderSet = new Set(folderIds);
+     const bookmarkOrder = rest.filter((id) => !folderSet.has(id));
+
+     if (inGridMode) await chrome.storage.local.set({ [`gridOrder${folderId}`]: rest });
+     // Same shape the existing reorder code saves: bookmarks, then folder ids.
+     await deps.saveBookmarkOrder(folderId, [...bookmarkOrder, ...folderIds]);
+     await deps.reflowGrid(folderId, [...bookmarkOrder, ...folderIds]);
+     return true;
+}
+
 /** Which part of a grid folder card the pointer is over during a drag. */
 export function dropZone(card, clientX) {
      const r = card.getBoundingClientRect();
