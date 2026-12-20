@@ -4235,7 +4235,7 @@ async function isSameOrInsideFolder(folderId, ancestorId) {
 
 // Small "Add Folder" pop-up. It opens next to the Add Folder ghost that was
 // clicked (anchorEl), or in the middle of the page when there is no anchor.
-// Styles: css/modal-overrides.css ("ADD FOLDER pop-up").
+// Styles: css/dialogs.css ("ADD FOLDER pop-up").
 function openAddFolderModal(anchorEl = null) {
      // kill any existing
      document.getElementById('add-folder-modal')?.remove();
