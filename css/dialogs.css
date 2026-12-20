@@ -405,7 +405,7 @@ html[data-theme='light'] .bm-select,
      padding: 16px 18px;
      box-sizing: border-box;
 
-     border-top: 6px solid #b00020;
+     border-top: 6px solid var(--nm-red);
 }
 
 #folder-delete-modal #folder-delete-title {
@@ -424,7 +424,7 @@ html[data-theme='light'] .bm-select,
      display: block;
      margin-top: 8px;
      font-weight: 800;
-     color: #b00020;
+     color: var(--nm-red);
 }
 
 #folder-delete-modal .modal-actions {
@@ -524,8 +524,7 @@ html[data-theme='light'] .bm-select,
 
 /* ── DANGER — Delete ─────────────────────────────────────────────── */
 /*
- * Overrides two competing rules in style.css (#dd192c / #c62828).
- * Unified to a single refined red.
+ * Uses Navmark's one red (--nm-red), like every other red button.
  */
 
 /* ── EXPORT — outlined neutral, de-emphasized ────────────────────── */
@@ -666,7 +665,7 @@ html[data-theme='light'] .bm-select,
      padding: 2px 6px;
 }
 #add-folder-modal .af-close:hover {
-     color: #c62828;
+     color: var(--nm-red);
 }
 
 #add-folder-modal .af-input {

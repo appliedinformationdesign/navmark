@@ -27,23 +27,24 @@
      --nm-btn-pressed-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.5);
 }
 
-/* Named button colors, one place to change them. Navmark still has two
-   families: the Bookmark Manager's newer palette (mgr-*) and the older one
-   used by the Tabs/Recent rows, the hover pop-up and the confirm dialogs. */
+/* Named button colors. Every red and green here points at Navmark's one
+   red and one green (--nm-red, --nm-green in style.css); the names only say
+   where each is used: mgr-* in the Bookmark Manager, btn-* in the Tabs and
+   Recent rows, the hover pop-up and the confirm dialogs. */
 :root {
-     --mgr-green: #16a34a; /* Save and Close, Move */
-     --mgr-green-dark: #15803d; /* its border and hover */
+     --mgr-green: var(--nm-green); /* Save and Close, Move */
+     --mgr-green-dark: var(--nm-green-hover); /* its border and hover */
      --mgr-blue: #2563eb; /* Open, Open All Selected, notice OK */
      --mgr-blue-dark: #1d4ed8;
-     --mgr-red: #dc2626; /* Delete All Selected */
-     --mgr-red-dark: #b91c1c;
-     --btn-green: rgb(0, 148, 57); /* row Bookmark, Save tabs, "Open in Bookmark Manager" */
-     --btn-green-hover: #007139;
-     --btn-red: #ac1323; /* row Close, Close unpinned tabs */
-     --btn-red-hover: #ab0c26; /* Close, Delete and Hide pop-up hover */
-     --btn-delete: #dd192c; /* Bookmark Manager Delete (one bookmark) */
-     --btn-danger: #b00020; /* Delete folder / confirm OK */
-     --btn-danger-hover: #cd0707;
+     --mgr-red: var(--nm-red); /* Delete All Selected */
+     --mgr-red-dark: var(--nm-red-hover);
+     --btn-green: var(--nm-green); /* row Bookmark, Save tabs, "Open in Bookmark Manager" */
+     --btn-green-hover: var(--nm-green-hover);
+     --btn-red: var(--nm-red); /* row Close, Close unpinned tabs */
+     --btn-red-hover: var(--nm-red-hover); /* Close, Delete and Hide pop-up hover */
+     --btn-delete: var(--nm-red); /* Bookmark Manager Delete (one bookmark) */
+     --btn-danger: var(--nm-red); /* Delete folder / confirm OK */
+     --btn-danger-hover: var(--nm-red-hover);
 }
 
 /* ----- Button base styles -----
@@ -75,13 +76,13 @@
 .tab-close-btn.is-disabled {
      cursor: not-allowed;
      background: transparent !important;
-     border: 1.5px solid rgba(172, 19, 35, 0.38);
-     color: rgba(172, 19, 35, 0.5);
+     border: 1.5px solid rgba(220, 38, 38, 0.38);
+     color: rgba(220, 38, 38, 0.5);
      filter: none !important;
 }
 .tab-close-btn.is-disabled:hover {
      background: transparent !important;
-     border-color: rgba(172, 19, 35, 0.55);
+     border-color: rgba(220, 38, 38, 0.55);
      filter: none !important;
 }
 
@@ -374,7 +375,7 @@
      padding: 4px 0px;
      border-radius: 8px;
      border: 1px solid rgba(127, 127, 127, 0.25);
-     background-color: #b00101;
+     background-color: var(--nm-red);
      color: white;
 }
 .bm-hovercard__dismiss:hover {
@@ -414,10 +415,10 @@
 
 /* Destructive: same shape and shadow, red gradient */
 .nm-btn-danger:not(:disabled) {
-     --nm-btn-top: #e0453d;
-     --nm-btn-bottom: #b3261e;
-     --nm-btn-hover-top: #d1372f;
-     --nm-btn-hover-bottom: #9c1f18;
+     --nm-btn-top: #ef4444;
+     --nm-btn-bottom: var(--nm-red);
+     --nm-btn-hover-top: var(--nm-red);
+     --nm-btn-hover-bottom: var(--nm-red-hover);
      --nm-btn-border: rgba(90, 0, 0, 0.6);
      --nm-btn-shadow: 0 1px 2px rgba(0, 0, 0, 0.25), inset 0 1px 0 rgba(255, 255, 255, 0.25);
      color: #fff;
@@ -469,10 +470,10 @@
 /* Primary "go" action (e.g. Send in Discover): same shape, green gradient,
    matching the green Save button in the Bookmark Manager. */
 .nm-btn-primary:not(:disabled) {
-     --nm-btn-top: #22b35a;
-     --nm-btn-bottom: #15803d;
-     --nm-btn-hover-top: #1fa552;
-     --nm-btn-hover-bottom: #126d34;
+     --nm-btn-top: #16a34a;
+     --nm-btn-bottom: var(--nm-green);
+     --nm-btn-hover-top: var(--nm-green);
+     --nm-btn-hover-bottom: var(--nm-green-hover);
      --nm-btn-border: rgba(0, 60, 20, 0.6);
      --nm-btn-shadow: 0 1px 2px rgba(0, 0, 0, 0.25), inset 0 1px 0 rgba(255, 255, 255, 0.25);
      color: #fff;

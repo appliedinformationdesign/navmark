@@ -256,7 +256,7 @@
 }
 
 .folder-delete-btn:hover {
-     background: #cd0707;
+     background: var(--nm-red-hover);
 }
 
 /* selection state (checked/marked) */

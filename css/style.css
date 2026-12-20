@@ -28,6 +28,14 @@ body.dropdown-lock {
 
 /* keep background scrim away from control bars*/
 :root{
+  /* Navmark's one red and one green for filled buttons, the same in light
+     and dark themes. Tailwind's red-600 and green-700: white text on them
+     passes WCAG AA, and the hover shade is one step darker. */
+  --nm-red: #dc2626;
+  --nm-red-hover: #b91c1c;
+  --nm-green: #15803d;
+  --nm-green-hover: #166534;
+
   /* bottom edge of the always-interactive top bars */
   --topbar-safe-bottom: calc(var(--breadcrumb-top) + -10px);
 }
@@ -164,7 +172,7 @@ body {
  
  --color-search-input-bg: rgb(250, 250, 232); 
 
-  --color-tab-ctl-btn-bg: rgb(0, 148, 57);   /*for the 3 tab close buttons */
+  --color-tab-ctl-btn-bg: var(--nm-green);   /*for the 3 tab close buttons */
  
 
  --color-divider: rgb(74, 74, 74);
@@ -693,7 +701,7 @@ border-radius:8px;
     justify-content: center;
     gap: 0;
     pointer-events: none;
-    color: #c62828;
+    color: var(--nm-red);
     font-weight: bold;
 }
 .tab-search-result.tab-closed .tab-search-favicon,
@@ -760,13 +768,13 @@ border-radius:8px;
 }
 #new-bm-cancel {
   /*border-color: #000000;*/
-  background-color: #dd192c ;
+  background-color: var(--nm-red);
   color: white;
  }
 
 #new-bm-cancel:hover{
    /*border-color: #000000;*/
-  background-color: #ab0c26;
+  background-color: var(--nm-red-hover);
   color: white; 
 }
 
@@ -1115,16 +1123,16 @@ background-color: var(--background-color-alt);
 
 /* Theme-independent request: fixed green/red */
 .btn-copy {
-  background: #2e7d32;      /* green 700 */
+  background: var(--nm-green);
   color: #fff;
 }
-.btn-copy:hover { background: #1b5e20; }
+.btn-copy:hover { background: var(--nm-green-hover); }
 
 .btn-close {
-  background: #c62828;      /* red 700 */
+  background: var(--nm-red);
   color: #fff;
 }
-.btn-close:hover { background: #8e0000; }
+.btn-close:hover { background: var(--nm-red-hover); }
 
 /* Focus ring (both themes) */
 .btn:focus-visible {
@@ -1336,13 +1344,15 @@ background: var(--color-bg-alt);
   border-radius: 50%;
   border: 1px solid var(--color-border, #888);
   
-  background-color: red;
+  background-color: var(--nm-red);
   color: white;
   font-weight: bold;
 }
 
+/* Hover: the red darkens, like the other red buttons (was a border color
+   change that only showed in dark theme). */
 .dropdown-close-btn:hover .dropdown-close-icon {
-  border-color: var(--color-accent, #1976d2);
+  background-color: var(--nm-red-hover);
 }
 
 .dropdown-close-btn {

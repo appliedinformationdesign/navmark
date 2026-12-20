@@ -7037,7 +7037,7 @@ async function findTabs() {
                               row.innerHTML = `
       <span style="
         margin-left: 6px;
-        color: #c62828;
+        color: var(--nm-red);
         font-weight: bold;
         font-size: 1rem;
       ">Tab Closed</span>
@@ -9842,7 +9842,7 @@ export function navmarkConfirm({
           note.textContent = 'This cannot be undone.';
           note.style.marginTop = '8px';
           note.style.fontWeight = '800';
-          note.style.color = '#b00020';
+          note.style.color = 'var(--nm-red)';
           msgEl.appendChild(note);
      }
 

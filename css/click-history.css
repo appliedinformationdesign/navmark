@@ -103,7 +103,7 @@
 /* Selection column */
 .ch-check { width: 28px; padding-right: 0 !important; }
 .ch-check input { width: 16px; height: 16px; cursor: pointer; vertical-align: middle; }
-.ch-table tr.ch-selected td { background: rgba(198, 40, 40, .10); }
+.ch-table tr.ch-selected td { background: rgba(220, 38, 38, .10); }
 
 .ch-table td { padding: 6px 8px; border-bottom: 1px solid rgba(127, 127, 127, .18); vertical-align: middle; }
 .ch-table .ch-num { text-align: right; white-space: nowrap; }
