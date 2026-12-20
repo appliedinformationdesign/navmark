@@ -5618,13 +5618,17 @@ function showExportModal({ title: folderTitle, onlyText, onlyCount, allText, all
      document.body.appendChild(backdrop);
      document.body.appendChild(dialog);
 
-     // Sit exactly over the manager, below its title line.
-     const managerEl = parentBackdrop?.querySelector('.bookmark-main-modal');
-     placeOverManager(dialog, managerEl);
-
      // prevent background scroll while open
      const prevOverflow = document.documentElement.style.overflow;
      document.documentElement.style.overflow = 'hidden';
+
+     // Sit over the manager, below its title line (measured after the scroll lock,
+     // which can remove the page scrollbar and re-center the manager).
+     const managerEl = parentBackdrop?.querySelector('.bookmark-main-modal');
+     const place = () => placeOverManager(dialog, managerEl);
+     place();
+     requestAnimationFrame(place); // again once the scroll lock's re-layout has settled
+     window.addEventListener('resize', place);
 
      const textarea = dialog.querySelector('#export-textarea');
      // Shows one version of the text and marks its button as chosen.
@@ -5662,6 +5666,7 @@ function showExportModal({ title: folderTitle, onlyText, onlyCount, allText, all
           backdrop.remove(); //from this modal
           document.documentElement.style.overflow = prevOverflow || '';
           document.removeEventListener('keydown', onKeydown);
+          window.removeEventListener('resize', place);
           managerEl?.querySelector('.btn-export')?.focus(); // back on the Export button
      }
 
@@ -5678,19 +5683,23 @@ function showExportModal({ title: folderTitle, onlyText, onlyCount, allText, all
      dialog.querySelector('#copy-export')?.focus();
 }
 
-// Places the export pop-up over a manager pop-up: same left edge, width and
-// bottom, starting just below the manager's title. Without a manager it keeps
-// its default centered spot.
+// Places the export pop-up over a manager pop-up: starting just below the
+// manager's title, overhanging it by the same few pixels on the left and right,
+// and reaching down to about 88% of the window (never shorter than the manager),
+// so as much of the list as possible shows at once. Without a manager it keeps
+// its default centered spot. Call after page scrolling is locked, so a
+// disappearing scrollbar can't shift the manager afterwards.
 function placeOverManager(dialog, managerEl) {
      const title = managerEl?.querySelector('.tab-to-bookmark-modal-title');
      if (!managerEl || !title) return;
+     const OVERHANG = 6;
      const m = managerEl.getBoundingClientRect();
      const top = title.getBoundingClientRect().bottom + 8;
      Object.assign(dialog.style, {
           top: `${top}px`,
-          left: `${m.left}px`,
-          width: `${m.width}px`,
-          height: `${m.bottom - top}px`,
+          left: `${m.left - OVERHANG}px`,
+          width: `${m.width + OVERHANG * 2}px`,
+          height: `${Math.min(window.innerHeight - top - 8, Math.max(m.bottom - top, window.innerHeight * 0.88))}px`,
           maxHeight: 'none',
           transform: 'none',
           boxSizing: 'border-box',

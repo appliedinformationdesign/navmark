@@ -244,10 +244,13 @@ async function wireMoveRow(modal, folder, close) {
      if (ids.length > 1) {
           const multi = modal.querySelector('#folder-manager-multi');
           if (multi) {
-               multi.textContent = `${ids.length} folders selected`;
+               const more = ids.length - 1;
+               multi.textContent = `This folder and ${more} additional folder${more === 1 ? '' : 's'} selected (${ids.length} total)`;
                multi.hidden = false;
           }
           modal.querySelectorAll('.fm-footer .fm-about').forEach((el) => (el.hidden = true));
+          // A divider sets the multi-folder Move apart from the one-folder actions above.
+          modal.querySelector('.bm-move-row')?.classList.add('fm-multi-move');
           if (summary) summary.innerHTML = `This action will move <b>${plural(movingFolders, 'folder')}</b> and <b>${plural(movingBookmarks, 'bookmark')}</b>.`;
      }
      for (const opt of select.options) {

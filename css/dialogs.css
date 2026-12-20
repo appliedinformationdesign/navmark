@@ -775,6 +775,16 @@ html[data-theme='light'] .bm-select,
      font-weight: 600;
      text-align: center;
 }
+/* Several folders selected: a thin line and a little space between the
+   one-folder actions (save, open, delete, export) and Move N Selected Folders. */
+.fm-manage .bm-move-row.fm-multi-move {
+     margin-top: 10px;
+     padding-top: 16px;
+     border-top: 1px solid #ffffff;
+}
+:root[data-theme='dark'] .fm-manage .bm-move-row.fm-multi-move {
+     border-top-color: rgba(255, 255, 255, 0.45);
+}
 .fm-manage .fm-move-summary {      /* "This action will move N folders and N bookmarks." */
      margin-top: -2px;
      font-size: 14px;
