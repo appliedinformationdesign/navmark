@@ -51,7 +51,8 @@ import {
      recordBookmarkOpens,
      getBookmarkUsage,
      summarizeUsage,
-     usageStatsHtml,
+     // usageStatsHtml, // hover Opens | Per week | Since last strip: consider for future implementation (see usageStripFor)
+     lastOpenedLineHtml,
      // usageLineHtml, // Bookmark Manager usage line: consider for future implementation (see usageLineFor)
      getRecordingState,
      MODE_KEY,
@@ -2669,13 +2670,24 @@ initUsageCache();
 //      return usageLineHtml(summarizeUsage(usageCache, b));
 // }
 
-// Purpose: the Opens | Per week | Since last strip for one bookmark ('' until counts load or while off).
-function usageStripFor(b) {
-     if (!usageCache || !b || usageOff) return ''; // hidden while click history is off
-     return usageStatsHtml(summarizeUsage(usageCache, b));
+// CONSIDER FOR FUTURE IMPLEMENTATION (removed from the hover pop-up Dec 20, 2026):
+// the Opens | Per week | Since last strip for one bookmark. Miles: opens and rate only
+// mean something compared with other bookmarks, which My Bookmark Use does.
+// To bring it back, uncomment this and the usageStatsHtml import above, and use
+// ${usageStripFor(b)} in buildPreview in place of ${lastOpenedFor(b)}.
+// function usageStripFor(b) {
+//      if (!usageCache || !b || usageOff) return ''; // hidden while click history is off
+//      return usageStatsHtml(summarizeUsage(usageCache, b));
+// }
+
+// Purpose: the hover pop-up's one small "Last opened …" line ('' if never opened,
+// until counts load, or while bookmark use is off).
+function lastOpenedFor(b) {
+     if (!usageCache || !b || usageOff) return '';
+     return lastOpenedLineHtml(summarizeUsage(usageCache, b));
 }
 
-// Builds and shows the bookmark hover pop-up: title, URL, open counts, Bookmark Manager
+// Builds and shows the bookmark hover pop-up: title, URL, last-opened line, Bookmark Manager
 // button, usage tips, and a button to hide the pop-up for good. Stays open while the
 // pointer moves between the card and the pop-up.
 function buildPreview(b, anchorEl) {
@@ -2710,7 +2722,7 @@ function buildPreview(b, anchorEl) {
   Hide pop-up (undo in Settings)
 </div>
 
-${usageStripFor(b)}
+${lastOpenedFor(b)}
 `;
 
      document.body.appendChild(el);

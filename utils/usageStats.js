@@ -299,6 +299,8 @@ export function perWeekPendingTip(trackingSince) {
      return `Appears after ${PER_WEEK_MIN_DAYS} days of counting (started ${formatShortDate(trackingSince)}).`;
 }
 
+// NOT USED for now (hover strip removed Dec 20, 2026; consider for future
+// implementation, see usageStripFor in index.js).
 // Purpose: the three-number stats strip (Opens | Per week | Since last) as HTML.
 // Only numbers and fixed words go in, so no escaping is needed.
 export function usageStatsHtml(s) {
@@ -334,4 +336,13 @@ export function usageLineHtml(s) {
           : pm;
      const since = s.daysSinceLast == null ? '–' : String(s.daysSinceLast);
      return `<div class="bm-usage-line" title="Opens from Navmark on this computer, counted since ${formatShortDate(s.trackingSince)}">${s.opens} ${s.opens === 1 ? 'open' : 'opens'} · Rate: ${rate} per week · Days since last opened: ${since}</div>`;
+}
+
+// Purpose: the hover pop-up's one small line: "Last opened today", "Last opened
+// yesterday" or "Last opened N days ago"; '' when the bookmark was never opened.
+export function lastOpenedLineHtml(s) {
+     const d = s.daysSinceLast;
+     if (d == null) return '';
+     const when = d === 0 ? 'today' : d === 1 ? 'yesterday' : `${d} days ago`;
+     return `<div class="nm-last-opened" title="Opens from Navmark on this computer, counted since ${formatShortDate(s.trackingSince)}">Last opened ${when}</div>`;
 }
