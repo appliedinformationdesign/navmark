@@ -35,9 +35,6 @@ body.dropdown-lock {
   --nm-red-hover: #b91c1c;
   --nm-green: #15803d;
   --nm-green-hover: #166534;
-
-  /* bottom edge of the always-interactive top bars */
-  --topbar-safe-bottom: calc(var(--breadcrumb-top) + -10px);
 }
 
 /*flip the chrome star in dark mode howto.html */
@@ -45,11 +42,12 @@ body.dropdown-lock {
     filter: invert(1);
 }
 
-/* Scrim covers only below the topbar */
+/* Dim layer behind an open dropdown: covers the whole window, top edge
+   included, so bookmarks scrolled up under the top bar are dimmed too. */
 html.dropdown-lock .dropdown-scrim{
   display: block;
   position: fixed;
-    top: var(--topbar-safe-bottom);
+  top: 0;
   left: 0;
   right: auto;
   width: 100vw;          /* <-- covers the “scrollbar strip” too */
@@ -57,6 +55,12 @@ html.dropdown-lock .dropdown-scrim{
   bottom: 0;
   z-index: 9998;
   background: rgba(0,0,0,0.22); /* last value is dim strength */
+}
+
+/* While a dropdown is open, the top bar (search bars, web search, Settings)
+   sits above the dim layer, so it stays bright and clickable. */
+html.dropdown-lock #top-bar {
+  z-index: 9999;
 }
 /* end scrim */
 
