@@ -46,3 +46,10 @@
 .recent-site-child .tab-search-url {
   opacity: 0.85;
 }
+
+/* Recent rows: the Active/Reopen badge and the "ago" time open the page,
+   just like the title and address, so they get the pointing hand too. */
+#tab-history-dropdown .badge,
+#tab-history-dropdown .time-box {
+  cursor: pointer;
+}
