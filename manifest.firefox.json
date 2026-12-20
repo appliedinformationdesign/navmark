@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "Navmark",
   "version": "3.0",
-  "description": "A Smarter Start Page — Organize, search, and navigate your bookmarks and open tabs in one place.",
+  "description": "Your bookmarks, folders, and open tabs on every new tab. Search everything as you type. Free, open source, no tracking.",
 
   "browser_specific_settings": {
     "gecko": {
@@ -44,7 +44,6 @@
     "storage",
     "tabs",
     "history",
-    "clipboardWrite",
     "contextMenus",
     "search"
   ],
