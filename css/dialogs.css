@@ -763,7 +763,8 @@ html[data-theme='light'] .bm-select,
 :root[data-theme='dark'] .bm-manage .bm-section + .bm-section {
      border-top-color: rgba(255, 255, 255, 0.45);
 }
-.bm-manage .bm-usage-line {           /* "12 opens · 3 per month · last opened…" under Delete */
+/* Usage line under Delete: not shown for now (consider for future implementation, see usageLineFor in index.js) */
+.bm-manage .bm-usage-line {           /* "12 opens · Rate: 0.7 per week · …" under Delete */
      margin: -4px 0 0;
      font-size: 13px;
      text-align: center;

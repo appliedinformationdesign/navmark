@@ -12,7 +12,7 @@
 import {
      getBookmarkUsage,
      summarizeUsage,
-     formatPerMonth,
+     formatPerWeek,
      formatWeekLabel,
      formatShortDate,
      opensInLastDays,
@@ -20,8 +20,6 @@ import {
      eraseUsageFor,
      eraseAllUsage,
      setRecordingMode,
-     perMonthPendingTip,
-     PER_MONTH_MIN_DAYS,
 } from './utils/usageStats.js';
 
 // Shows a notice in the Navmark dialog when it is on the page (new tab), else the browser's alert (full Settings page).
@@ -39,24 +37,25 @@ const COLUMNS = [
      {
           key: 'opens',
           label: 'Opened',
-          tip: 'Times you opened this bookmark from Navmark in the chosen period. "Ever" = since counting started. Periods count whole weeks.',
+          tip: 'Total bookmark opens in selected period since start.',
      },
      {
-          key: 'perMonth',
-          label: 'Per month',
-          tip: 'Opens divided by months since you saved the bookmark, or since counting started if later. Never less than 1 month, so a new bookmark is not overstated.',
+          key: 'perWeek',
+          label: 'Per week',
+          tip: 'Bookmark opens divided by complete weeks since start.',
      },
      { key: 'lastOpened', label: 'Last opened', tip: 'High to low = most recently opened first.' },
      {
           key: 'busyWeek',
           label: 'Last busy week',
-          tip: 'The most recent week (Sunday to Saturday) in which you opened this bookmark 3 or more times. One or two "just checking" opens don\'t count.',
+          tip: 'Most recent Sun. to Sat. week with 3 or more opens.',
      },
 ];
 // Periods for the Opened column (days).
 // 0 = Ever (all opens since counting started).
 const PERIODS = [
      { days: 0, label: 'Ever' },
+     { days: 7, label: '1 week' },
      { days: 28, label: '4 weeks' },
      { days: 90, label: '90 days' },
      { days: 180, label: '180 days' },
@@ -110,7 +109,7 @@ function lastOpenedText(days) {
 // Purpose: the number a row is sorted by for a column (never-used rows sort lowest).
 function sortValue(r, col) {
      const s = r.s;
-     if (col === 'perMonth') return s.perMonth ?? s.opens;
+     if (col === 'perWeek') return s.perWeek ?? s.opens;
      if (col === 'lastOpened') return s.daysSinceLast == null ? -Infinity : -s.daysSinceLast;
      if (col === 'busyWeek') return s.lastBusyWeek ? Date.parse(s.lastBusyWeek) : -Infinity;
      return r.opened;
@@ -135,7 +134,7 @@ function rowsHtml(rows) {
      return sortRows(rows)
           .map((r) => {
                const { b, s } = r;
-               const pm = formatPerMonth(s.perMonth);
+               const pm = formatPerWeek(s.perWeek);
                const zero = s.opens === 0 ? ' ch-dim' : '';
                const bar = r.opened ? `<span class="ch-bar" style="width:${Math.max(3, Math.round((r.opened / max) * 70))}px"></span>` : '';
                return `
@@ -156,8 +155,8 @@ function rowsHtml(rows) {
 function summaryText(rows, since) {
      const total = rows.length;
      const used = rows.filter((r) => r.s.opens > 0).length;
-     // The 30-day per-month wait is explained in the Per month tooltip, not here.
-     return `Bookmark use from Navmark on this computer: ${used} of ${total} bookmarks opened since ${formatShortDate(since)}.`;
+     // The 7-day per-week wait is explained in the Per week tooltip, not here.
+     return `Bookmark use from Navmark on this computer: ${used} of ${total} bookmarks opened since start (${formatShortDate(since)}).`;
 }
 
 // Purpose: close the pop-up and undo the page scroll lock.
@@ -173,8 +172,9 @@ export function closeClickHistory() {
 }
 
 // Purpose: header cell HTML for a sortable column: name on top, ▼ ▲ arrows below.
-function headerCell(c, pendingTip) {
-     const tip = c.key === 'perMonth' && pendingTip ? `${c.tip} ${pendingTip}` : c.tip;
+// The tooltip is the column's fixed `tip` (the start date is in the subtitle).
+function headerCell(c) {
+     const tip = c.tip;
      const period =
           c.key === 'opens'
                ? ` <select class="ch-period" aria-label="Period">${PERIODS.map(
@@ -191,10 +191,12 @@ function headerCell(c, pendingTip) {
 }
 
 // Purpose: load the remembered sort (column + direction), if any.
+// A sort saved before the rate became weekly ('perMonth') maps to 'perWeek'.
 async function loadSort() {
      try {
           const got = await chrome.storage.local.get(SORT_KEY);
           const v = got[SORT_KEY];
+          if (v && v.sort === 'perMonth') v.sort = 'perWeek';
           if (v && COLUMNS.some((c) => c.key === v.sort)) view.sort = v.sort;
           if (v && (v.dir === 'asc' || v.dir === 'desc')) view.dir = v.dir;
           if (v && PERIODS.some((p) => p.days === v.period)) view.period = v.period;
@@ -230,7 +232,6 @@ export async function openClickHistory() {
                r.opened = view.period ? opensInLastDays(usage, r.b.id, view.period, now) : r.s.opens;
      };
      computeRecent();
-     const pmPending = now - usage.trackingSince < PER_MONTH_MIN_DAYS * 86400000;
      selected.clear();
 
      panel = document.createElement('div');
@@ -261,7 +262,7 @@ export async function openClickHistory() {
       <thead><tr>
         <th class="ch-check"></th>
         <th class="ch-name-h">Bookmark</th>
-        ${COLUMNS.map((c) => headerCell(c, pmPending ? perMonthPendingTip(usage.trackingSince) : '')).join('')}
+        ${COLUMNS.map((c) => headerCell(c)).join('')}
       </tr></thead>
       <tbody></tbody>
     </table>
