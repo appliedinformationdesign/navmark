@@ -344,5 +344,5 @@ export function lastOpenedLineHtml(s) {
      const d = s.daysSinceLast;
      if (d == null) return '';
      const when = d === 0 ? 'today' : d === 1 ? 'yesterday' : `${d} days ago`;
-     return `<div class="nm-last-opened" title="Opens from Navmark on this computer, counted since ${formatShortDate(s.trackingSince)}">Last opened ${when}</div>`;
+     return `<div class="nm-last-opened">Last opened ${when}</div>`; // self-explanatory: no tooltip
 }
