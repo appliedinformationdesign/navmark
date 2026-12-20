@@ -10,6 +10,7 @@
 //   Open Folder | Delete Folder…       → delete asks first (showFolderDeleteModal)
 //   Export the Bookmarks in This Folder
 //   Move This Folder to… [folder list]  → its own subfolders can't be picked
+//     ("Move N Selected Folders to…" when it is selected with other folders)
 //   footer: where it is, and what it holds
 // Esc, or a click outside, closes without saving.
 // Top-level folders (Bookmarks Bar, Other Bookmarks) can't be renamed, moved or
@@ -31,6 +32,8 @@ let deps = null;
  * @param {(folder)=>void} d.exportFolder             shows the export pop-up
  * @param {(select:HTMLSelectElement,opts)=>Promise} d.fillFolderSelect
  * @param {(folderId:string, targetId:string)=>Promise} d.moveFolder
+ * @param {(folderIds:string[], targetId:string)=>Promise} d.moveFolders  several selected folders
+ * @param {()=>Promise<string[]>} d.selectedFolderIds  selected folders on this page
  * @param {(s:string)=>string} d.escapeHtml
  */
 export function initFolderManager(d) {
@@ -100,7 +103,7 @@ function renderFolderManagerHtml(folder, { topLevel, name, parentName }) {
     <div class="bm-field bm-usage-field fm-footer">
       ${parentName ? `<div class="bm-usage-off">In <b>${esc(parentName)}</b></div>` : ''}
       <div class="bm-usage-off">${contentsSentence(nb, nf)}</div>
-      <div class="bm-usage-off fm-tip">Click a folder to preview it · double-click to open it · right-click for this pop-up</div>
+      <div class="bm-usage-off fm-tip">Click a folder to preview it · double-click to open it · right-click or ✎ for this pop-up</div>
     </div>
   </div>`;
 }
@@ -196,23 +199,33 @@ function wireFolderManager(modal, backdrop, folder, { topLevel, name }) {
      wireMoveRow(modal, folder, close);
 }
 
-// Fills the "Move This Folder to…" list and wires the button. The folder itself,
-// its own subfolders and the folder it is already in can't be picked.
+// Fills the "Move This Folder to…" list and wires the button. When this folder
+// is selected along with other folders, the button moves them all ("Move N
+// Selected Folders to…"), like the Bookmark Manager does for bookmarks.
+// The moving folders, their own subfolders and the folder they are in can't be picked.
 async function wireMoveRow(modal, folder, close) {
      const select = modal.querySelector('#folder-manager-move');
      const btn = modal.querySelector('#folder-manager-move-btn');
      if (!select || !btn) return;
 
      await deps.fillFolderSelect(select, { placeholder: 'Select folder…' });
-     const [node] = await chrome.bookmarks.getSubTree(String(folder.id));
-     const blocked = new Set([String(node?.parentId || '')]);
-     // Collects this folder and every folder inside it (can't move into those).
+     const selected = (await deps.selectedFolderIds()).map(String);
+     const ids = selected.length > 1 && selected.includes(String(folder.id)) ? selected : [String(folder.id)];
+     if (ids.length > 1) btn.textContent = `Move ${ids.length} Selected Folders to…`;
+
+     const blocked = new Set();
+     // Collects a folder and every folder inside it (can't move into those).
      const addFolders = (n) => {
           if (n.url) return;
           blocked.add(String(n.id));
           (n.children || []).forEach(addFolders);
      };
-     if (node) addFolders(node);
+     for (const id of ids) {
+          const [node] = await chrome.bookmarks.getSubTree(id).catch(() => []);
+          if (!node) continue;
+          blocked.add(String(node.parentId || ''));
+          addFolders(node);
+     }
      for (const opt of select.options) {
           if (opt.value && blocked.has(opt.value)) opt.disabled = true;
      }
@@ -235,6 +248,7 @@ async function wireMoveRow(modal, folder, close) {
           if (btn.disabled) return;
           const target = select.value;
           close();
-          await deps.moveFolder(String(folder.id), target);
+          if (ids.length > 1) await deps.moveFolders(ids, target);
+          else await deps.moveFolder(String(folder.id), target);
      });
 }
