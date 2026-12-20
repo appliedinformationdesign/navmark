@@ -1281,8 +1281,8 @@ function ensureDropdownHeader(panel, titleText = '', onClose) {
           closeBtn = document.createElement('button');
           closeBtn.type = 'button';
           closeBtn.className = 'dropdown-close-btn';
+          // No tooltip: a red × is understood; screen readers still get the label.
           closeBtn.setAttribute('aria-label', 'Close');
-          closeBtn.title = 'Close';
 
           closeBtn.innerHTML = `
                <span class="dropdown-close-icon" aria-hidden="true">×</span>
