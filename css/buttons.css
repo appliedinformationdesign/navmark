@@ -130,8 +130,6 @@
 .badge-active,
 .badge-reopen,
 .recent-view-toggle button.is-active,
-#bm-save,
-#bm-save:hover,
 #folder-delete-confirm,
 #folder-delete-confirm:hover,
 #nm-confirm-ok,
@@ -159,7 +157,6 @@
 .tab-close-btn:not(.is-disabled):active,
 .badge-reopen:active,
 .badge-active:active,
-#bm-save:active,
 #folder-delete-confirm:active,
 #nm-confirm-ok:active,
 .export-actions .btn-copy:active,
@@ -181,8 +178,6 @@
 
 /* Neutral "Cancel" buttons in dialogs (were flat outline or flat grey):
    the plain raised grey of .nm-btn, like Export in the Bookmark Manager. */
-#bm-cancel,
-#bm-cancel:hover,
 #folder-delete-cancel,
 #folder-delete-cancel:hover,
 #nm-confirm-cancel,
@@ -193,12 +188,10 @@
   color: var(--color-text, #222);
   filter: none;
 }
-#bm-cancel:hover,
 #folder-delete-cancel:hover,
 #nm-confirm-cancel:hover {
   background: linear-gradient(var(--nm-btn-hover-top), var(--nm-btn-hover-bottom));
 }
-#bm-cancel:active,
 #folder-delete-cancel:active,
 #nm-confirm-cancel:active {
   box-shadow: var(--nm-btn-pressed-shadow);

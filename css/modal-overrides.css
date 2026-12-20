@@ -75,15 +75,13 @@
  * Unified to a single refined red.
  */
 
-.bm-btn-danger,
-#bookmark-delete-all-marked {
+.bm-btn-danger {
   background: #dc2626;
   border-color: #b91c1c;
   color: #fff;
   font-weight: 600;
 }
-.bm-btn-danger:hover,
-#bookmark-delete-all-marked:hover {
+.bm-btn-danger:hover {
   background: #b91c1c;
   filter: none;
 }
@@ -200,14 +198,12 @@
   --save-icon-size: 13px;
   padding: 2px 4px !important;
   font-size: 0.82rem !important;
-  min-width: 87px !important;
   min-height: 26px !important;
 }
 
 /* ── Tabs-dropdown close button: match Bookmark font size ────────── */
 .tab-actions .tab-close-btn {
   font-size: 0.82rem !important;
-  min-width: 88px;
 }
 
 /* ── Pin button: expanded hit target (no layout change) ─────────── */

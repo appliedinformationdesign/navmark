@@ -103,10 +103,6 @@
  * above — card width/height (100×120px) are unaffected by margin.
  */
 
-#bookmark-grid {
-  gap: 8px;
-}
-
 
 /* ══ DARK THEME CARD STATES ══════════════════════════════════════════
  *
@@ -302,8 +298,7 @@
  * box-shadow rings are visible — no dotted line bleed-through.
  */
 
-.bookmark-card.just-dropped,
-.folder-card-just-dropped {
+.bookmark-card.just-dropped {
   outline: none !important;
 }
 
@@ -312,8 +307,7 @@
  * black outer for separation — same thicknesses as the light-theme rings.
  */
 
-:root[data-theme="dark"] .bookmark-card.just-dropped,
-:root[data-theme="dark"] .folder-card-just-dropped {
+:root[data-theme="dark"] .bookmark-card.just-dropped {
   box-shadow: 0 0 0 2px #fff, 0 0 0 3px #000;
 }
 
