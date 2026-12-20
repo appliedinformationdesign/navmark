@@ -56,7 +56,12 @@ function buildPanel() {
      document.addEventListener(
           'pointerdown',
           (e) => {
-               if (isSettingsPanelOpen() && !panel.contains(e.target)) closeSettingsPanel();
+               if (isSettingsPanelOpen() && !panel.contains(e.target)) {
+                    // Same signal dropdowns give: this press only closes Settings,
+                    // so index.js leaves the bookmark/folder selection alone.
+                    window.__settingsJustClosedAt = Date.now();
+                    closeSettingsPanel();
+               }
           },
           true
      );

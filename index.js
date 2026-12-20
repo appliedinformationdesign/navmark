@@ -531,6 +531,9 @@ function seenCreated(id) {
                     return;
                }
 
+               // 2b) Settings panel open: its own Esc closes it; keep the selection
+               if (document.getElementById('settings-panel')?.hidden === false) return;
+
                // 3) No dropdown open => ESC clears selection (bookmarks and folders)
                if (document.querySelector(SELECTED_CARDS)) {
                     clearAllMarkedBookmarks();
@@ -2866,6 +2869,14 @@ function bindBackgroundClickToClearSelection() {
                if (
                     window.__dropdownJustClosedAt &&
                     Date.now() - window.__dropdownJustClosedAt < 250
+               ) {
+                    return;
+               }
+               // A press that closes the Settings panel (or lands while it is open)
+               // only closes it: changing settings never clears the selection.
+               if (
+                    document.getElementById('settings-panel')?.hidden === false ||
+                    (window.__settingsJustClosedAt && Date.now() - window.__settingsJustClosedAt < 250)
                ) {
                     return;
                }
