@@ -333,6 +333,9 @@ New ideas go here until they are ready for a numbered section above.
   2. Decide whether Discover is worth keeping.
   3. If kept, consider letting users add their own services: a name, a link pattern with a placeholder for the text (like a browser's custom search engines), and a character limit. Today the two services and their limits are hard-coded in several places in the code, so this would first pull them into one list.
 - **Desktop app.** Shelved for now.
+- **Group drag to reorder bookmarks in the grid** (added Dec 20). Select several bookmarks, drag them to a new spot in the current grid, and drop. All dropped bookmarks land together, in their original order, at the drop point; the rest of the grid closes up around them. Today multi-select drag only moves the selection into a folder: a multi-drag dropped inside the grid is deliberately ignored rather than reordered (`index.js`, the bookmark drop handler).
+- **Select folders like bookmarks, and group-drag folders and bookmarks together** (added Dec 20). Folder cards get the same selection behavior as bookmark cards (Ctrl/Cmd-click and the selection checkmark). A mixed selection of folders and bookmarks can be dragged and dropped as one group in the grid, landing together in order. Needs care with the existing "drop onto a folder moves items inside" rule, so dropping a group next to a folder doesn't drop it into that folder.
+- **Folder cards as tall as bookmark cards** (added Dec 20). The top of the folder tab lines up with the top of the bookmark cards, and the folder's bottom edge lines up with theirs. The extra room fits three lines of folder name and a selection checkmark like bookmarks have. Today at Large a folder is about 104 px tall (10 px tab plus 94 px body), centered in the 120 px bookmark slot; Medium and Compact are shorter in the same proportion (`css/grid-folders.css`).
 
 ## Code quality log
 
