@@ -20,8 +20,6 @@ import {
      eraseUsageFor,
      eraseAllUsage,
      setRecordingMode,
-     perWeekPendingTip,
-     PER_WEEK_MIN_DAYS,
 } from './utils/usageStats.js';
 
 // Shows a notice in the Navmark dialog when it is on the page (new tab), else the browser's alert (full Settings page).
@@ -174,8 +172,9 @@ export function closeClickHistory() {
 }
 
 // Purpose: header cell HTML for a sortable column: name on top, ▼ ▲ arrows below.
-function headerCell(c, pendingTip) {
-     const tip = c.key === 'perWeek' && pendingTip ? `${c.tip} ${pendingTip}` : c.tip;
+// The tooltip is the column's fixed `tip` (the start date is in the subtitle).
+function headerCell(c) {
+     const tip = c.tip;
      const period =
           c.key === 'opens'
                ? ` <select class="ch-period" aria-label="Period">${PERIODS.map(
@@ -233,7 +232,6 @@ export async function openClickHistory() {
                r.opened = view.period ? opensInLastDays(usage, r.b.id, view.period, now) : r.s.opens;
      };
      computeRecent();
-     const pmPending = now - usage.trackingSince < PER_WEEK_MIN_DAYS * 86400000;
      selected.clear();
 
      panel = document.createElement('div');
@@ -264,7 +262,7 @@ export async function openClickHistory() {
       <thead><tr>
         <th class="ch-check"></th>
         <th class="ch-name-h">Bookmark</th>
-        ${COLUMNS.map((c) => headerCell(c, pmPending ? perWeekPendingTip(usage.trackingSince) : '')).join('')}
+        ${COLUMNS.map((c) => headerCell(c)).join('')}
       </tr></thead>
       <tbody></tbody>
     </table>
