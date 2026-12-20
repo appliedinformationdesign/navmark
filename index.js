@@ -1634,22 +1634,27 @@ async function getFolderNodeById(id) {
 // Apply the saved theme as early as possible (see utils/theme.js).
 applyStoredTheme();
 
-// True if the Bookmarks, Tabs or Folders dropdown is showing (checks their
+// True if the Bookmarks, Folders, Tabs or Recent dropdown is showing (checks their
 // display style). One of three similar checks (code quality log #14).
 function anyDropdownOpen() {
-     return ['bookmark-search-dropdown', 'tab-switcher-dropdown', 'folder-search-dropdown'].some(
-          (id) => document.getElementById(id)?.style.display === 'block'
-     );
+     return [
+          'bookmark-search-dropdown',
+          'tab-switcher-dropdown',
+          'folder-search-dropdown',
+          'tab-history-dropdown',
+     ].some((id) => document.getElementById(id)?.style.display === 'block');
 }
 
-// Measures where dropdowns should sit under the top bar, and measures again on
-// resize or scroll while one is open.
+// Measures where dropdowns should sit under the top bar. While one is open, a
+// resize or scroll re-measures only its left edge and width, never its top: an
+// open dropdown stays put and the page scrolls behind it (all four dropdowns
+// behave like Recent always did).
 function initDropdownAnchoring() {
      updateDropdownAnchorVars(); // first measurement
 
-     // Re-measures dropdown positions while a dropdown is open.
+     // Keeps an open dropdown lined up left and right with the breadcrumb.
      const onViewportChange = () => {
-          if (anyDropdownOpen()) updateDropdownAnchorVars();
+          if (anyDropdownOpen()) updateDropdownAnchorVars(undefined, { horizontalOnly: true });
      };
      window.addEventListener('resize', onViewportChange, { passive: true });
      window.addEventListener('scroll', onViewportChange, { passive: true });
@@ -9719,17 +9724,20 @@ function getDropdownAnchor() {
 // Stores the anchor's position in CSS variables (--breadcrumb-left, -top,
 // -bottom, -width) and how much room is left below it (--dropdown-max-h).
 // The dropdown CSS uses these to place every dropdown under the breadcrumb.
-function updateDropdownAnchorVars(anchorEl = getDropdownAnchor()) {
+// horizontalOnly: update just left and width (used on resize, so an open
+// dropdown doesn't jump to wherever the scrolled breadcrumb is now).
+function updateDropdownAnchorVars(anchorEl = getDropdownAnchor(), { horizontalOnly = false } = {}) {
      if (!anchorEl) return;
      const r = anchorEl.getBoundingClientRect();
      const root = document.documentElement;
 
      // Viewport coords for position: fixed
      root.style.setProperty('--breadcrumb-left', r.left + 'px');
+     root.style.setProperty('--breadcrumb-width', r.width + 'px');
+     if (horizontalOnly) return;
      root.style.setProperty('--breadcrumb_top', r.top + 'px'); // if used anywhere
      root.style.setProperty('--breadcrumb-top', r.top + 'px'); // (keep  current name)
      root.style.setProperty('--breadcrumb-bottom', r.bottom + 'px');
-     root.style.setProperty('--breadcrumb-width', r.width + 'px');
 
      // How much space is left below the anchor inside the viewport
      const belowSpace = Math.max(160, window.innerHeight - (r.top - 2) - 50);
@@ -9748,12 +9756,13 @@ document.getElementById('engine-button')?.addEventListener('pointerdown', (e) =>
 });
 
 // Stores the breadcrumb's position in CSS variables for the dropdowns, on load and
-// resize. Overlaps with updateDropdownAnchorVars above.
+// resize. Overlaps with updateDropdownAnchorVars above. Skipped while a dropdown
+// is open, so an open dropdown never jumps to the scrolled breadcrumb's position.
 function updateDropdownPositionVars() {
      const root = document.documentElement;
      const breadcrumb = document.getElementById('breadcrumb');
 
-     if (!breadcrumb) return;
+     if (!breadcrumb || anyDropdownOpen()) return;
 
      const bcRect = breadcrumb.getBoundingClientRect();
 
