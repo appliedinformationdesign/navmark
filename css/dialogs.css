@@ -822,3 +822,22 @@ html[data-theme='light'] .bm-select,
 #nm-confirm-message .nm-confirm-para {
      margin: 0 0 10px;
 }
+
+/* Delete confirms: the item being deleted (title, then address), and the list
+   of selected bookmarks (first five names). */
+#nm-confirm-message .nm-confirm-item {
+     margin: 8px 0;
+     padding: 8px 10px;
+     border-radius: 6px;
+     background: var(--color-panel, rgba(127, 127, 127, 0.12));
+     overflow-wrap: anywhere;
+}
+#nm-confirm-message .nm-confirm-item span {
+     font-size: 0.85em;
+     opacity: 0.8;
+}
+#nm-confirm-message .nm-confirm-list {
+     margin: 6px 0;
+     padding-left: 20px;
+     overflow-wrap: anywhere;
+}

@@ -4977,9 +4977,21 @@ function attachModalActions(modal, b) {
           closeBookmarkManagerModalFor(modal);
      });
 
-     //SINGLE DELETE
-     modal.querySelector('#bookmark-delete')?.addEventListener('click', () => {
-          chrome.bookmarks.remove(b.id);
+     //SINGLE DELETE: asks first, showing the bookmark's title and address.
+     modal.querySelector('#bookmark-delete')?.addEventListener('click', async () => {
+          const ok = await navmarkConfirm({
+               title: 'Delete Bookmark',
+               messageHtml:
+                    `<div class="nm-confirm-para">Delete this bookmark?</div>` +
+                    `<div class="nm-confirm-item"><b>${escapeHtml(b.title || 'Untitled')}</b><br><span>${escapeHtml(b.url || '')}</span></div>`,
+               okText: 'Yes, Delete',
+               cancelText: 'No, Cancel',
+               okDanger: true,
+               safeDefault: true,
+               showCannotBeUndone: true,
+          });
+          if (!ok) return;
+          await chrome.bookmarks.remove(b.id);
           closeBookmarkManagerModalFor(modal); //remove dim background, restore brightness
           refreshBookmarkTreeAndRender(currentFolder.id);
      });
@@ -4998,11 +5010,13 @@ function attachModalActions(modal, b) {
      modal.querySelector('#modal-delete-all-marked')?.addEventListener('click', async () => {
           
 
+          let deleted = false;
           try {
-               await deleteAllMarkedBookmarksInCurrentFolder();
+               deleted = await deleteAllMarkedBookmarksInCurrentFolder();
           } catch (err) {
                console.error('❌ Error in deleteAllMarkedBookmarksInCurrentFolder:', err);
           }
+          if (!deleted) return; // No, Cancel: stay in the Bookmark Manager
           closeBookmarkManagerModalFor(modal); //remove dim background, restore brightness
           refreshBookmarkTreeAndRender(currentFolder.id);
      });
@@ -5498,7 +5512,7 @@ async function openAllSelectedBookmarks() {
 }
 
 // Deletes every selected bookmark in the current folder after a Navmark confirm
-// dialog, clears their marks and redraws.
+// dialog, clears their marks and redraws. Returns true if it deleted them.
 async function deleteAllMarkedBookmarksInCurrentFolder() {
      const { markedBookmarks } = await chrome.storage.local.get(['markedBookmarks']);
      const marked = markedBookmarks || {};
@@ -5514,14 +5528,22 @@ async function deleteAllMarkedBookmarksInCurrentFolder() {
      }
 
      //new navmark confirm dialog delete multiple selected bookmarks//////
+     // Names the first few, so the user sees what is going.
+     const n = markedInFolder.length;
+     const shown = markedInFolder.slice(0, 5).map((bm) => `<li>${escapeHtml(bm.title || bm.url || 'Untitled')}</li>`);
+     if (n > 5) shown.push(`<li>…and ${n - 5} more</li>`);
      const ok = await navmarkConfirm({
           title: 'Delete Bookmarks',
-          message: `Delete <strong>${markedInFolder.length}</strong> selected bookmark(s) in this folder?`,
+          messageHtml:
+               `<div class="nm-confirm-para">Delete <strong>${n}</strong> selected bookmark${n === 1 ? '' : 's'} in this folder?</div>` +
+               `<ul class="nm-confirm-list">${shown.join('')}</ul>`,
           okText: 'Yes, Delete',
           cancelText: 'No, Cancel',
           okDanger: true,
+          safeDefault: true,
+          showCannotBeUndone: true,
      });
-     if (!ok) return;
+     if (!ok) return false;
      //////////////////////////////////////////////
 
      for (const bookmark of markedInFolder) {
@@ -5538,6 +5560,7 @@ async function deleteAllMarkedBookmarksInCurrentFolder() {
      chrome.storage.local.set({ markedBookmarks: updatedMarks });
 
      refreshBookmarkTreeAndRender(currentFolderId);
+     return true;
 }
 
 // Bookmark Manager's Export button: the current folder's bookmarks.
@@ -10092,6 +10115,8 @@ export function navmarkConfirm({
      cancelBtn.style.display = hideCancel ? 'none' : '';
 
      modal.style.display = 'flex';
+     const card = modal.querySelector('.modal-card');
+     placeConfirmCard(card, cancelBtn, okBtn);
      (safeDefault ? cancelBtn : okBtn).focus();
 
      return new Promise((resolve) => {
@@ -10103,6 +10128,7 @@ export function navmarkConfirm({
                done = true;
                modal.style.display = 'none';
                cancelBtn.style.display = ''; // reset for next time
+               if (card) card.removeAttribute('style'); // back to centered for next time
                document.removeEventListener('keydown', onKeyDown);
                modal.removeEventListener('pointerdown', onBackdrop);
                okBtn.removeEventListener('click', onOk);
@@ -10132,6 +10158,51 @@ export function navmarkConfirm({
           modal.addEventListener('pointerdown', onBackdrop);
           document.addEventListener('keydown', onKeyDown);
      });
+}
+
+// Where the last mouse or touch press happened (viewport px), so a confirm
+// dialog can keep its buttons away from it: a double-click on a Delete button
+// must never land its second click on "Yes, Delete".
+let lastPressPoint = null;
+document.addEventListener(
+     'pointerdown',
+     (e) => {
+          lastPressPoint = { x: e.clientX, y: e.clientY };
+     },
+     true
+);
+
+// Positions the confirm card. Over an open Bookmark or Folder Manager it sits
+// at the top of the manager, just under the manager's title, far from the
+// manager's Delete buttons. Then, at any window size, if Yes or Cancel would
+// be under (or within 40px of) the last press, the card moves up or down
+// until they are clear of it.
+function placeConfirmCard(card, ...buttons) {
+     if (!card) return;
+     const manager = [...document.querySelectorAll('.bookmark-main-modal')].find((m) => m.offsetParent);
+     const title = manager?.querySelector('.tab-to-bookmark-modal-title');
+     const pin = (top, left) =>
+          Object.assign(card.style, { position: 'fixed', top: `${top}px`, left: `${left}px`, margin: '0' });
+     let r = card.getBoundingClientRect();
+     if (title) {
+          const m = manager.getBoundingClientRect();
+          pin(title.getBoundingClientRect().bottom + 8, m.left + (m.width - r.width) / 2);
+          r = card.getBoundingClientRect();
+     }
+     const p = lastPressPoint;
+     if (!p) return;
+     const GAP = 40;
+     const near = (b) => {
+          const br = b.getBoundingClientRect();
+          return b.offsetParent && p.x > br.left - GAP && p.x < br.right + GAP && p.y > br.top - GAP && p.y < br.bottom + GAP;
+     };
+     if (!buttons.some(near)) return;
+     // Buttons sit at the card's bottom: either end the card above the press,
+     // or start it below the press, whichever fits the window (above first).
+     const above = p.y - GAP - r.height;
+     const below = p.y + GAP;
+     const top = above >= 8 ? above : Math.min(below, window.innerHeight - r.height - 8);
+     pin(top, r.left);
 }
 
 // Turns HTML into plain text (used for the browser-confirm fallback).
