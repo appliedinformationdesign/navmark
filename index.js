@@ -46,6 +46,7 @@
 import { openPublicAIModal } from './aipublic.js';
 import { openSettingsPanel } from './settingsPanel.js';
 import { openClickHistory } from './clickHistory.js';
+import { initFolderManager, showFolderManager } from './folderManager.js';
 import {
      recordBookmarkOpens,
      getBookmarkUsage,
@@ -529,8 +530,8 @@ function seenCreated(id) {
                     return;
                }
 
-               // 3) No dropdown open => ESC clears selection
-               if (document.querySelector('.bookmark-card.bookmark-marked')) {
+               // 3) No dropdown open => ESC clears selection (bookmarks and folders)
+               if (document.querySelector(SELECTED_CARDS)) {
                     clearAllMarkedBookmarks();
                     e.preventDefault();
                     e.stopPropagation();
@@ -1931,7 +1932,8 @@ async function renderFolderViewInner(targetFolder, parentFolder, folderId) {
 }
 
 // Ghost card that adds a folder to the folder being shown: a dashed file-folder
-// outline with a plus, the folder counterpart of the Add Bookmark card.
+// outline, full card height, with a plus and a folder icon (where the Add
+// Bookmark card has its star): the folder counterpart of the Add Bookmark card.
 // Styles: css/grid-folders.css.
 function createAddFolderCard() {
      const card = document.createElement('div');
@@ -1942,14 +1944,19 @@ function createAddFolderCard() {
      // around the folder shape without a seam where the tab meets the body.
      card.innerHTML = `
         <div class="afg-shape">
-            <svg class="afg-outline" viewBox="0 0 100 104" preserveAspectRatio="none" aria-hidden="true">
+            <svg class="afg-outline" viewBox="0 0 100 120" preserveAspectRatio="none" aria-hidden="true">
                 <path vector-effect="non-scaling-stroke"
-                      d="M1 12 V5 Q1 1 5 1 H38 Q42 1 44 5 L46 10 H95 Q99 10 99 14 V99 Q99 103 95 103 H5 Q1 103 1 99 Z"/>
+                      d="M1 12 V5 Q1 1 5 1 H38 Q42 1 44 5 L46 10 H95 Q99 10 99 14 V115 Q99 119 95 119 H5 Q1 119 1 115 Z"/>
             </svg>
             <div class="afg-body">
-                <svg class="afg-plus" width="24" height="24" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-                    <path d="M11 11V5h2v6h6v2h-6v6h-2v-6H5v-2z"/>
-                </svg>
+                <div class="add-bm-icon-row">
+                    <svg class="add-bm-plus" width="28" height="28" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                        <path d="M11 11V5h2v6h6v2h-6v6h-2v-6H5v-2z"/>
+                    </svg>
+                    <svg class="add-bm-star afg-folder" width="16" height="16" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true">
+                        <path d="M160-160q-33 0-56.5-23.5T80-240v-480q0-33 23.5-56.5T160-800h240l80 80h320q33 0 56.5 23.5T880-640H447l-80-80H160v480l96-320h684L837-217q-8 26-29.5 41.5T760-160H160Zm84-80h516l72-240H316l-72 240Zm0 0 72-240-72 240Zm-84-400v-80 80Z"/>
+                    </svg>
+                </div>
                 <span class="afg-label">Add Folder</span>
             </div>
         </div>`;
@@ -2478,12 +2485,12 @@ function bindDragAndDrop(card, b) {
      });
 }
 
-// Unselects every bookmark: clears the saved marks and the check marks on screen.
+// Unselects every bookmark and folder: clears the saved marks and the check marks on screen.
 function clearAllMarkedBookmarks() {
      chrome.storage.local.set({ markedBookmarks: {} }, () => {
           // Fast UI cleanup without rerender
-          document.querySelectorAll('.bookmark-card.bookmark-marked').forEach((card) => {
-               card.classList.remove('bookmark-marked');
+          document.querySelectorAll(SELECTED_CARDS).forEach((card) => {
+               card.classList.remove('bookmark-marked', 'gf-marked');
                const btn = card.querySelector('.bookmark-mark-btn');
                if (btn) {
                     btn.setAttribute('aria-checked', 'false');
@@ -2856,7 +2863,7 @@ function bindBackgroundClickToClearSelection() {
                if (e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
 
                // If nothing selected, do nothing
-               if (!document.querySelector('.bookmark-card.bookmark-marked')) return;
+               if (!document.querySelector(SELECTED_CARDS)) return;
 
                // ✅ Snapshot dropdown state BEFORE dropdown outside-closers run
                const dropdownWasOpen = isAnyDropdownOpenRobust();
@@ -2876,7 +2883,6 @@ function bindBackgroundClickToClearSelection() {
                // Things that should NOT clear selection when clicked // safe zone
                if (
                     isInside('.bookmark-card') ||
-                    isInside('.folder-card') ||
                     isInside('.grid-folder') ||
                     isInside('.bookmark-mark-btn') ||
                     isInside('.bookmark-edit-icon') ||
@@ -2950,6 +2956,39 @@ initGridFolders({
      rerender: () => currentFolderId && refreshTreeAndShowFolderById(currentFolderId),
 });
 
+// Folder Manager pop-up (folderManager.js): right-click a folder card.
+initFolderManager({
+     // Same clean-up the Bookmark Manager does first: no hover pop-up on top.
+     beforeOpen: () => {
+          suppressHoverPreview = true;
+          if (hoverTimer) {
+               clearTimeout(hoverTimer);
+               hoverTimer = null;
+          }
+          removePreview();
+     },
+     closeModal: closeBookmarkManagerModalFor,
+     isTopLevel: (id) =>
+          Array.isArray(bookmarksTree?.folders) && bookmarksTree.folders.some((f) => f.id === id),
+     displayTitle: folderDisplayTitle,
+     parentName: (id) => {
+          const p = findParentFolder(bookmarksTree, id);
+          if (!p) return '';
+          return p === bookmarksTree ? 'Navmark' : folderDisplayTitle(p.title, p.id);
+     },
+     goToFolder: refreshTreeAndShowFolderById,
+     rerender: () => refreshTreeAndShowFolderById(currentFolderId),
+     confirmDelete: showFolderDeleteModal,
+     // Read the folder fresh: the card's folder object may not carry its bookmarks.
+     exportFolder: async (folder) => {
+          const kids = await chrome.bookmarks.getChildren(String(folder.id));
+          exportBookmarksOf({ ...folder, bookmarks: kids.filter((k) => k.url) });
+     },
+     fillFolderSelect: populateFolderDropdownTreeAlpha,
+     moveFolder: changeFolderLocation,
+     escapeHtml,
+});
+
 // Favicon for a small list row, with the same letter-icon fallback the cards
 // and the bookmark search dropdown use (globe or failed favicon → letter).
 function setListRowIcon(img, b) {
@@ -2965,13 +3004,13 @@ function setListRowIcon(img, b) {
      img.onerror = toLetter;
 }
 
-// Folder card: a file-folder shape (tab on the upper left) in the same slot as
-// a bookmark card. Used both in the bookmark grid and in the "Folders in …"
+// Folder card: a file-folder shape (tab on the upper left), as tall as a
+// bookmark card. Used both in the bookmark grid and in the "Folders in …"
 // section below it, so a folder looks the same wherever it shows.
-// Click opens the quick list, double-click goes to the folder, right-click or
-// the pencil renames, X deletes, drag moves. Top-level folders (Bookmarks Bar,
-// Other Bookmarks) can't be renamed, deleted or dragged, so they get no pencil
-// or X. Styles: css/grid-folders.css.
+// Click opens the quick list, double-click goes to the folder, right-click
+// opens the Folder Manager (rename, delete, move, export), the select box marks
+// it, drag moves. Top-level folders (Bookmarks Bar, Other Bookmarks) can't be
+// selected or dragged, so they get no select box. Styles: css/grid-folders.css.
 function renderFolderCard(folder) {
      const isTopLevelFolder =
           Array.isArray(bookmarksTree?.folders) &&
@@ -2996,15 +3035,14 @@ function renderFolderCard(folder) {
      card.innerHTML = `
         <div class="gf-tab" aria-hidden="true"></div>
         <div class="gf-body">
-            <button type="button" class="edit-pencil" title="Rename Folder">✎</button>
-            <button type="button" class="folder-delete-btn" title="Delete Folder">✕</button>
+            <button type="button" class="bookmark-mark-btn gf-mark-btn" title="Select" aria-checked="false"></button>
             <div class="folder-title-wrapper"><span class="folder-title"></span><span class="gf-origin"></span></div>
             <div class="gf-count">
                 <div class="gf-count-bookmarks"></div>
                 <div class="gf-count-folders"></div>
             </div>
         </div>`;
-     if (isTopLevelFolder) card.querySelectorAll('.edit-pencil, .folder-delete-btn').forEach((b) => b.remove());
+     if (isTopLevelFolder) card.querySelector('.gf-mark-btn').remove();
      card.querySelector('.folder-title').textContent = origin ? folderDisplayTitle(folder.title) : name;
      const originEl = card.querySelector('.gf-origin');
      originEl.textContent = origin;
@@ -3014,19 +3052,87 @@ function renderFolderCard(folder) {
      card.querySelector('.gf-count-bookmarks').textContent =
           nb > 0 ? plural(nb, 'bookmark') : nf > 0 ? '' : 'Empty';
      card.querySelector('.gf-count-folders').textContent = nf > 0 ? plural(nf, 'folder') : '';
-     card.title = `${name}\n${plural(nb, 'bookmark')}, ${plural(nf, 'folder')}`;
+     // Compact cards have room for one short line: star + bookmarks, folder + folders
+     card.querySelector('.gf-count').insertAdjacentHTML('beforeend', compactCountHtml(nb, nf));
+     card.title =
+          `${name}\n${plural(nb, 'bookmark')}, ${plural(nf, 'folder')}\n` +
+          'Click: preview · Double-click: open · Right-click: Folder Manager';
 
      bindFolderCardClick(card, folder);
-     if (!isTopLevelFolder) {
-          bindDeleteFolder(card.querySelector('.folder-delete-btn'), card, folder);
-          bindEditFolderTitle(card.querySelector('.edit-pencil'), card, folder);
-     }
+     if (!isTopLevelFolder) bindFolderMarkToggle(card, folder);
      bindFolderDragAndDrop(card, folder);
      return card;
 }
 
+// The one-line count for Compact folder cards (hidden at the other sizes):
+// outline star + bookmark count, folder outline + folder count; "Empty" if both are 0.
+function compactCountHtml(nb, nf) {
+     const STAR =
+          '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8-4.3-4.1 5.9-.9z"/></svg>';
+     const FOLDER = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6.5h6l2 2h10v10.5H3z"/></svg>';
+     if (nb + nf === 0) return '<div class="gf-count-compact">Empty</div>';
+     const bm = nb > 0 || nf === 0 ? `<span class="gf-mini">${STAR}${nb}</span>` : '';
+     const fd = nf > 0 ? `<span class="gf-mini">${FOLDER}${nf}</span>` : '';
+     return `<div class="gf-count-compact">${bm}${fd}</div>`;
+}
+
+// Cards that are selected right now: bookmarks and folders.
+const SELECTED_CARDS = '.bookmark-card.bookmark-marked, .grid-folder.gf-marked';
+
+// Wires a folder card's select box (and Ctrl/Cmd-click) to mark or unmark the
+// folder. Folder marks live with the bookmark marks in local storage
+// ('markedBookmarks'; Chrome ids are unique across bookmarks and folders), so Esc
+// and click-away clear both. Bookmark-only actions (Open/Delete/Move Selected)
+// look only at the folder's bookmarks, so they skip marked folders.
+function bindFolderMarkToggle(card, folder) {
+     const markBtn = card.querySelector('.gf-mark-btn');
+     if (!markBtn) return;
+
+     // Shows or hides the check mark and the selected outline on this card.
+     const showMarked = (on) => {
+          card.classList.toggle('gf-marked', on);
+          markBtn.setAttribute('aria-checked', on ? 'true' : 'false');
+          markBtn.textContent = on ? '✔' : '';
+     };
+
+     // Flips this folder's saved mark and updates the card to match.
+     const toggle = async () => {
+          const { markedBookmarks } = await chrome.storage.local.get(['markedBookmarks']);
+          const marked = { ...(markedBookmarks || {}) };
+          const on = !marked[folder.id];
+          if (on) marked[folder.id] = true;
+          else delete marked[folder.id];
+          await chrome.storage.local.set({ markedBookmarks: marked });
+          showMarked(on);
+     };
+
+     chrome.storage.local.get(['markedBookmarks'], ({ markedBookmarks }) => {
+          showMarked(!!markedBookmarks?.[folder.id]);
+     });
+
+     markBtn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          e.preventDefault();
+          toggle();
+     });
+     // No preview list or double-click from the select box itself
+     markBtn.addEventListener('dblclick', (e) => e.stopPropagation());
+
+     // Ctrl-click (Cmd-click on Mac) anywhere on the card selects it, like bookmarks
+     card.addEventListener(
+          'click',
+          (e) => {
+               if (!(e.ctrlKey || e.metaKey)) return;
+               e.preventDefault();
+               e.stopPropagation();
+               toggle();
+          },
+          true
+     );
+}
+
 ///////////////////////////////////////////////////////////////////
- 
+
 
 // True if any search dropdown or the folder list is open: asks the dropdown
 // manager first, then checks each panel's class and style. The most complete of
@@ -3062,103 +3168,24 @@ function isAnyDropdownOpenRobust() {
 // Folder cards work like folders on Chrome's bookmarks bar:
 //   click        → pop up the folder's contents (folderList.js); click again to close
 //   double-click → go to the folder's page
-//   right-click  → rename in place (top-level folders can't be renamed)
+//   right-click  → open the Folder Manager pop-up
 function bindFolderCardClick(folderCard, folder) {
-     // True if the click was on the card's ×, pencil or rename box (those handle themselves).
-     const onControl = (e) =>
-          e.target.closest('.folder-delete-btn') ||
-          e.target.closest('.edit-pencil') ||
-          e.target.closest('.folder-title-input');
-
      folderCard.addEventListener('click', (e) => {
-          if (onControl(e)) return;
+          if (e.target.closest('.gf-mark-btn')) return; // the select box handles itself
           if (e.detail > 1) return; // second click of a double-click: dblclick handles it
           toggleFolderList(folderCard, folder);
      });
 
-     folderCard.addEventListener('dblclick', (e) => {
-          if (onControl(e)) return;
+     folderCard.addEventListener('dblclick', () => {
           closeFolderList();
           refreshTreeAndShowFolderById(folder.id);
      });
 
      folderCard.addEventListener('contextmenu', (e) => {
-          if (e.target.closest('.folder-title-input')) return; // normal copy/paste menu while renaming
           e.preventDefault();
-          if (!folderCard.querySelector('.edit-pencil')) return; // top-level folder: no rename
           closeFolderList();
-          startFolderRename(folderCard, folder);
+          showFolderManager(folder);
      });
-}
-
-// Wires a folder card's × button to the delete-folder confirmation.
-function bindDeleteFolder(deleteBtn, folderCard, folder) {
-     deleteBtn.addEventListener('click', (e) => {
-          e.stopPropagation();
-          showFolderDeleteModal(folder.id, folderCard);
-     });
-}
-
-// Wires a folder card's pencil button to rename the folder in place.
-function bindEditFolderTitle(pencilBtn, folderCard, folder) {
-     pencilBtn.addEventListener('click', (e) => {
-          e.stopPropagation();
-          startFolderRename(folderCard, folder);
-     });
-}
-
-// Rename a folder in place: the title becomes a text box. Enter or clicking
-// away saves, Esc cancels. Used by the pencil button and by right-click.
-function startFolderRename(folderCard, folder) {
-     const titleWrapper = folderCard.querySelector('.folder-title-wrapper');
-     const titleSpan = folderCard.querySelector('.folder-title');
-     if (!titleWrapper || !titleSpan) return; // already renaming
-
-     const originalTitle = titleSpan.textContent;
-     let finished = false; // Esc then blur must not also save
-
-     const input = document.createElement('input');
-     input.type = 'text';
-     input.value = originalTitle;
-     input.className = 'folder-title-input';
-     input.style.width = '100%';
-
-     titleWrapper.innerHTML = '';
-     titleWrapper.appendChild(input);
-     input.focus();
-     input.select();
-
-     input.addEventListener('blur', () => {
-          if (finished) return;
-          finished = true;
-          const newTitle = input.value.trim();
-          if (!newTitle || newTitle === originalTitle) return restoreTitle(originalTitle);
-
-          chrome.bookmarks.update(folder.id, { title: newTitle }, () => {
-               chrome.bookmarks.getTree().then((treeNodes) => {
-                    bookmarksTree = mapChromeTreeToFolderTree(treeNodes[0]);
-                    const parentFolder = findParentFolder(bookmarksTree, folder.id);
-                    refreshTreeAndShowFolderById(parentFolder?.id || bookmarksTree.id);
-               });
-          });
-     });
-
-     input.addEventListener('keydown', (e) => {
-          if (e.key === 'Enter') input.blur();
-          if (e.key === 'Escape') {
-               finished = true;
-               restoreTitle(originalTitle);
-          }
-     });
-
-     // Puts the plain title text back in place of the rename box.
-     function restoreTitle(title) {
-          titleWrapper.innerHTML = '';
-          const span = document.createElement('span');
-          span.className = 'folder-title';
-          span.textContent = title;
-          titleWrapper.appendChild(span);
-     }
 }
 
 // The "place between" spot for the current drag, or null. Only for a folder
@@ -5394,27 +5421,28 @@ async function deleteAllMarkedBookmarksInCurrentFolder() {
      refreshBookmarkTreeAndRender(currentFolderId);
 }
 
-// Export button: gathers the current folder's bookmarks as plain text
-// (title line, URL line, blank line) and shows them in the export pop-up.
+// Bookmark Manager's Export button: the current folder's bookmarks.
 function exportAllBookmarksInCurrentFolder() {
-     if (
-          !currentFolder ||
-          !Array.isArray(currentFolder.bookmarks) ||
-          currentFolder.bookmarks.length === 0
-     ) {
+     exportBookmarksOf(currentFolder);
+}
+
+// Gathers one folder's bookmarks as plain text (title line, URL line, blank
+// line) and shows them in the export pop-up. Used by both managers.
+function exportBookmarksOf(folder) {
+     if (!folder || !Array.isArray(folder.bookmarks) || folder.bookmarks.length === 0) {
           nmNotice('No bookmarks in this folder to export.');
           return;
      }
 
-     const plainText = currentFolder.bookmarks.map((b) => `${b.title}\n${b.url}`).join('\n\n');
+     const plainText = folder.bookmarks.map((b) => `${b.title}\n${b.url}`).join('\n\n');
 
-     showExportModal(plainText);
+     showExportModal(plainText, folderDisplayTitle(folder.title, folder.id));
 }
 
 // Shows the export pop-up: a read-only text box with the folder's bookmarks and a
 // Copy button. Closing it also closes the Bookmark Manager behind it.
-function showExportModal(textContent) {
-     const title = `📤 Bookmarks for Export from ${currentFolder?.title || 'Untitled Folder'}`;
+function showExportModal(textContent, folderTitle = currentFolder?.title) {
+     const title = `📤 Bookmarks for Export from ${folderTitle || 'Untitled Folder'}`;
 
      const parentBackdrop = document.querySelector('.modal-backdrop'); // from the opener
 
@@ -5498,12 +5526,14 @@ function showExportModal(textContent) {
      dialog.querySelector('#copy-export')?.focus();
 }
 
-// Forgets selection marks for bookmarks not in the current folder (including
-// deleted ones), so the saved list doesn't grow stale.
+// Forgets selection marks for bookmarks and folders not in the current folder
+// (including deleted ones), so the saved list doesn't grow stale.
 function cleanMarkedBookmarksForCurrentFolder() {
      chrome.storage.local.get('markedBookmarks', ({ markedBookmarks }) => {
           const marked = markedBookmarks || {};
-          const visibleIds = currentFolder?.bookmarks?.map((b) => b.id) || [];
+          const visibleIds = [...(currentFolder?.bookmarks || []), ...(currentFolder?.folders || [])].map(
+               (n) => n.id
+          );
 
           const cleaned = {};
           for (const id of visibleIds) {
@@ -5658,15 +5688,17 @@ function cardById(id) {
 }
 
 // Asks for confirmation, then deletes a folder and everything in it and redraws.
-// Top-level folders (Bookmarks Bar etc.) are refused. The folder name is filled in
-// as plain text after the dialog opens, so odd characters can't break it.
+// The warning gives the folder's own bookmarks and subfolders, and the total
+// number of bookmarks that will go, counting every level below. Cancel has the
+// focus, so Enter doesn't delete. Top-level folders (Bookmarks Bar etc.) are
+// refused. Returns true if the folder was deleted.
 async function showFolderDeleteModal(folderOrId) {
      const folder =
           typeof folderOrId === 'object' && folderOrId
                ? folderOrId
                : findFolderInTree(bookmarksTree, String(folderOrId));
 
-     const folderId = folder?.id ?? String(folderOrId);
+     const folderId = String(folder?.id ?? folderOrId);
      const folderName = (folder?.title || 'this folder').trim();
 
      const isRootFolder =
@@ -5675,29 +5707,48 @@ async function showFolderDeleteModal(folderOrId) {
 
      if (isRootFolder) {
           console.warn('[folders] Refusing to delete top-level folder:', folderName, folderId);
-          return;
+          return false;
+     }
+
+     // Direct contents, and every bookmark at any depth
+     const [node] = await chrome.bookmarks.getSubTree(folderId);
+     const kids = node?.children || [];
+     const nb = kids.filter((k) => k.url).length;
+     const nf = kids.length - nb;
+     // Counts every bookmark in a folder, all levels down.
+     const countAll = (n) => (n.url ? 1 : (n.children || []).reduce((t, c) => t + countAll(c), 0));
+     const total = node ? countAll(node) : 0;
+     const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
+
+     let messageHtml;
+     if (nb + nf === 0) {
+          messageHtml = '<div class="nm-confirm-para">This folder is empty.</div>';
+     } else if (nf === 0) {
+          messageHtml =
+               `<div class="nm-confirm-para">It contains <strong>${plural(nb, 'bookmark')}</strong>.</div>` +
+               `<div class="nm-confirm-para">This action deletes the folder and all of its contents, including <strong>${plural(total, 'bookmark')}</strong> in total.</div>`;
+     } else {
+          const has = nb ? `<strong>${plural(nb, 'bookmark')}</strong> and ` : '';
+          messageHtml =
+               `<div class="nm-confirm-para">It contains ${has}<strong>${plural(nf, 'subfolder')}</strong>, which may hold more folders.</div>` +
+               `<div class="nm-confirm-para">This action deletes the folder, all of its subfolders, and all of their contents, including <strong>${plural(total, 'bookmark')}</strong> in total.</div>`;
      }
 
      const ok = await navmarkConfirm({
-          title: `Delete "${folderName}" folder and all folders and bookmarks it contains?`,
-          messageHtml:
-               'Are you sure you want to delete the <strong class="fn"></strong> folder, and everything it contains?',
+          title: `Delete the "${folderName}" folder?`,
+          messageHtml,
           okText: 'Yes, Delete',
           cancelText: 'No, Cancel',
           okDanger: true,
           showCannotBeUndone: true,
+          safeDefault: true,
      });
-
-     // fill the .fn safely AFTER the modal is visible and the DOM exists
-     const msgEl = document.getElementById('nm-confirm-message');
-     msgEl?.querySelector('.fn') && (msgEl.querySelector('.fn').textContent = folderName);
-
-     if (!ok) return;
+     if (!ok) return false;
 
      log(`🗑️ Deleting folder with id: ${folderId}`);
-     chrome.bookmarks.removeTree(folderId, () => {
-          refreshTreeAndShowFolderById(currentFolderId);
-     });
+     await chrome.bookmarks.removeTree(folderId);
+     refreshTreeAndShowFolderById(currentFolderId);
+     return true;
 }
 
 // --------------------
@@ -5722,21 +5773,6 @@ function attachGlobalEventHandlers(ui) {
           }
      });
 }
-
-document.addEventListener('click', (e) => {
-     if (e.target.classList.contains('folder-delete-btn')) {
-          e.stopPropagation();
-          const folderId = e.target.closest('.folder-card')?.dataset.folderId;
-          if (folderId) {
-               ////temp fix... add bookmarksTree as intended, and evaluate for regression below
-               const folder = findFolderInTree(bookmarksTree, folderId);
-               const folderCard = e.target.closest('.folder-card');
-               if (folder && folderCard) {
-                    showFolderDeleteModal(folder.id, folderCard);
-               }
-          }
-     }
-});
 
 // --------------------
 // ✅ SEARCH & TAB SWITCHER LOGIC

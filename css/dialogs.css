@@ -732,3 +732,28 @@ html[data-theme='light'] .bm-select,
 .bm-manage .bm-usage-off {
      text-align: center;
 }
+
+/* ══ FOLDER MANAGER (folderManager.js) ══
+ * Uses the Bookmark Manager's layout above (.bm-manage); only these differ. */
+.fm-manage .fm-name-fixed {          /* top-level folder: name shown, not editable */
+     padding: 8px 10px;
+     font-size: 18px;
+     font-weight: 600;
+     border-radius: 6px;
+     background: var(--color-panel, rgba(0, 0, 0, 0.05));
+}
+.fm-manage .fm-footer {
+     line-height: 1.5;
+}
+.fm-manage .fm-footer .bm-usage-off {
+     font-size: 14px;
+}
+.fm-manage .fm-footer .fm-tip {
+     font-size: 12px;
+     opacity: 0.8;
+}
+
+/* Paragraphs inside the Navmark confirm dialog (e.g. the folder delete warning) */
+#nm-confirm-message .nm-confirm-para {
+     margin: 0 0 10px;
+}
