@@ -192,7 +192,7 @@
 
      /* Typography */
 
-     color: var(--color-text) !important;
+     color: var(--color-text);
      word-break: break-word;
      padding: 0;
      margin: 0;
@@ -453,7 +453,7 @@
 .bookmark-mark-btn {
      display: flex !important;
      align-items: center !important;
-     justify-content: center !important;
+     justify-content: center;
      font-size: 1.3em !important;
      width: 37px !important;
      height: 32px !important;

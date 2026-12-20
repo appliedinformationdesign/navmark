@@ -149,9 +149,9 @@ body {
 
   --background-image: none; /* Fallback if no user image is set */
  
-  --color-bg: var(--color-panel) !important;/* dropdown headers, bookmark manager text entry: panel gray */
+  --color-bg: var(--color-panel);/* dropdown headers, bookmark manager text entry: panel gray */
 
-  --icon-selected-color: #ececf0 !important;  /* open menu buttons: neutral gray, not pale yellow */
+  --icon-selected-color: #ececf0;  /* open menu buttons: neutral gray, not pale yellow */
 
   /* Light theme mirrors dark: the page background is the user's; surfaces
      (cards, nav bar, search boxes, How-To page) are white; pop-up panels
@@ -210,9 +210,9 @@ body {
 
   --background-color: #121212;
 
-  --color-bg: #000 !important; /* bg for bookmark manager text entry */
+  --color-bg: #000; /* bg for bookmark manager text entry */
    
-   --icon-selected-color: blue !important; /*discover button hover*/
+   --icon-selected-color: blue; /*discover button hover*/
    
   --color-bg-alt: #23272a;
   --color-panel: #23272a;    /* Settings panel (unchanged dark look) */
@@ -388,7 +388,7 @@ button, input, select, textarea {
 /* Center the Folders label above the folder section */
 #folder-section > h2 {
 
-  color: var(--color-text)!important;
+  color: var(--color-text);
   text-align: center;
   width: 100%;
   margin: 0 auto 12px auto;

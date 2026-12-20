@@ -106,38 +106,38 @@
 .tab-to-bookmark-save::before,
 .tab-to-bookmark-save::after {
      display: inline-block !important;
-     width: var(--save-icon-size) !important;
-     height: var(--save-icon-size) !important;
+     width: var(--save-icon-size);
+     height: var(--save-icon-size);
      box-sizing: content-box !important;
-     margin: 0 !important;
-     padding: 0 !important;
-     border: 0 !important;
-     line-height: 0 !important;
-     content: '' !important;
-     background-color: currentColor !important;
-     -webkit-mask-repeat: no-repeat !important;
-     mask-repeat: no-repeat !important;
-     -webkit-mask-position: center !important;
-     mask-position: center !important;
-     -webkit-mask-size: 100% 100% !important;
-     mask-size: 100% 100% !important;
-     flex: 0 0 var(--save-icon-size) !important;
+     margin: 0;
+     padding: 0;
+     border: 0;
+     line-height: 0;
+     content: '';
+     background-color: currentColor;
+     -webkit-mask-repeat: no-repeat;
+     mask-repeat: no-repeat;
+     -webkit-mask-position: center;
+     mask-position: center;
+     -webkit-mask-size: 100% 100%;
+     mask-size: 100% 100%;
+     flex: 0 0 var(--save-icon-size);
 }
 /* Leading plus sign (same path as the Add Bookmark ghost card) */
 .tab-to-bookmark-save::before {
-     margin-right: 2px !important;
-     -webkit-mask-image: url('data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%2024%2024%27%3E%3Cpath%20d%3D%27M11%2011V5h2v6h6v2h-6v6h-2v-6H5v-2z%27%2F%3E%3C%2Fsvg%3E') !important;
-     mask-image: url('data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%2024%2024%27%3E%3Cpath%20d%3D%27M11%2011V5h2v6h6v2h-6v6h-2v-6H5v-2z%27%2F%3E%3C%2Fsvg%3E') !important;
+     margin-right: 2px;
+     -webkit-mask-image: url('data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%2024%2024%27%3E%3Cpath%20d%3D%27M11%2011V5h2v6h6v2h-6v6h-2v-6H5v-2z%27%2F%3E%3C%2Fsvg%3E');
+     mask-image: url('data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%2024%2024%27%3E%3Cpath%20d%3D%27M11%2011V5h2v6h6v2h-6v6h-2v-6H5v-2z%27%2F%3E%3C%2Fsvg%3E');
 }
 /* Trailing outline star: Material Symbols "star" (weight 700 so it reads
    white on green), Apache 2.0. Same star as the Add Bookmark ghost card. */
 .tab-to-bookmark-save::after {
-     -webkit-mask-image: url('data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%20-960%20960%20960%27%3E%3Cpath%20d%3D%27m337.07-265.04%20142.97-85.16L623-264l-39-161%20126-110-166-14-64-152-64%20152-166%2013%20126.37%20109.02-39.3%20161.94ZM196-68l75-324L19-610l331.6-27.79L480-944l129.4%20306.21L941-610%20689-392l76%20324-285-173L196-68Zm284-405Z%27%2F%3E%3C%2Fsvg%3E') !important;
-     mask-image: url('data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%20-960%20960%20960%27%3E%3Cpath%20d%3D%27m337.07-265.04%20142.97-85.16L623-264l-39-161%20126-110-166-14-64-152-64%20152-166%2013%20126.37%20109.02-39.3%20161.94ZM196-68l75-324L19-610l331.6-27.79L480-944l129.4%20306.21L941-610%20689-392l76%20324-285-173L196-68Zm284-405Z%27%2F%3E%3C%2Fsvg%3E') !important;
-     width: 20px !important;
-     height: 20px !important;
-     flex: 0 0 20px !important;
-     margin-left: 3px !important;
+     -webkit-mask-image: url('data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%20-960%20960%20960%27%3E%3Cpath%20d%3D%27m337.07-265.04%20142.97-85.16L623-264l-39-161%20126-110-166-14-64-152-64%20152-166%2013%20126.37%20109.02-39.3%20161.94ZM196-68l75-324L19-610l331.6-27.79L480-944l129.4%20306.21L941-610%20689-392l76%20324-285-173L196-68Zm284-405Z%27%2F%3E%3C%2Fsvg%3E');
+     mask-image: url('data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%20-960%20960%20960%27%3E%3Cpath%20d%3D%27m337.07-265.04%20142.97-85.16L623-264l-39-161%20126-110-166-14-64-152-64%20152-166%2013%20126.37%20109.02-39.3%20161.94ZM196-68l75-324L19-610l331.6-27.79L480-944l129.4%20306.21L941-610%20689-392l76%20324-285-173L196-68Zm284-405Z%27%2F%3E%3C%2Fsvg%3E');
+     width: 20px;
+     height: 20px;
+     flex: 0 0 20px;
+     margin-left: 3px;
 }
 /* Inside the Tabs and Recent rows: text + star only (no plus), a little
    smaller, wide enough that the star never touches the edge. */
@@ -150,9 +150,9 @@
      --save-icon-size: 13px;
      padding: 2px 4px !important;
      font-size: 0.82rem !important;
-     min-height: 26px !important;
+     min-height: 26px;
      border: none !important; /* hide Chrome's default button border */
-     min-width: 98px !important;
+     min-width: 98px;
      padding-right: 7px !important;
      justify-content: center;
      flex-shrink: 0;
@@ -160,7 +160,7 @@
 .tab-actions .tab-close-btn {
      font-size: 0.82rem !important;
      border: none !important;
-     min-width: 80px !important;
+     min-width: 80px;
 }
 
 /* Tabs dropdown header: "Bookmark & Close Unpinned" (green) and

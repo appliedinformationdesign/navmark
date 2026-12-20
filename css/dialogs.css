@@ -25,17 +25,17 @@
 
 #bookmark-url,
 #bookmark-title {
-     width: 100% !important;
+     width: 100%;
      box-sizing: border-box;
-     font-size: var(--fs-2xl) !important;
+     font-size: var(--fs-2xl);
      background-color: var(--color-input);
 }
 
 /*bookmark manager dropdown */
 #bookmark-move-combined {
-     width: 100% !important;
+     width: 100%;
      box-sizing: border-box;
-     font-size: var(--fs-md) !important;
+     font-size: var(--fs-md);
      background-color: var(--color-input);
 }
 
@@ -66,9 +66,9 @@
      #bookmark-url,
      #bookmark-title,
      #bookmark-move-combined {
-          width: 100% !important;
+          width: 100%;
           box-sizing: border-box;
-          font-size: var(--fs-md) !important;
+          font-size: var(--fs-md);
      }
 
      /* Button grid inside modal: stack or tighten spacing if needed */
