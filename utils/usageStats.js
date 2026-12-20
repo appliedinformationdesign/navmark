@@ -321,3 +321,16 @@ export function usageStatsHtml(s) {
   <div class="nm-usage__cell"><b>${lastVal}</b><span>${lastLbl}</span></div>
 </div>`;
 }
+
+// One short line for the Bookmark Manager, in label-size text, that reads
+// sensibly from zero up: "0 opens · Rate: – per month · Days since last
+// opened: –", filling in as numbers appear ("1 open · Rate: 2 per month ·
+// Days since last opened: 0"). Rate stays "–" before 30 days of counting.
+export function usageLineHtml(s) {
+     const pm = formatPerMonth(s.perMonth);
+     const rate = pm == null || !s.opens
+          ? `<span class="nm-usage__pending" title="${perMonthPendingTip(s.trackingSince)}">–</span>`
+          : pm;
+     const since = s.daysSinceLast == null ? '–' : String(s.daysSinceLast);
+     return `<div class="bm-usage-line" title="Opens from Navmark on this computer, counted since ${formatShortDate(s.trackingSince)}">${s.opens} ${s.opens === 1 ? 'open' : 'opens'} · Rate: ${rate} per month · Days since last opened: ${since}</div>`;
+}

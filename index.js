@@ -52,6 +52,7 @@ import {
      getBookmarkUsage,
      summarizeUsage,
      usageStatsHtml,
+     usageLineHtml,
      getRecordingState,
      MODE_KEY,
 } from './utils/usageStats.js';
@@ -2657,6 +2658,13 @@ function initUsageCache() {
 }
 initUsageCache();
 
+// The Bookmark Manager's one small usage line ("12 opens · 3 per month · last
+// opened 5 days ago"), or '' while bookmark use is off.
+function usageLineFor(b) {
+     if (!usageCache || !b || usageOff) return '';
+     return usageLineHtml(summarizeUsage(usageCache, b));
+}
+
 // Purpose: the Opens | Per month | Since last strip for one bookmark ('' until counts load or while off).
 function usageStripFor(b) {
      if (!usageCache || !b || usageOff) return ''; // hidden while click history is off
@@ -4833,7 +4841,7 @@ function renderManageHtml(b) {
 
     <div class="bm-field">
       <label class="bm-label">URL:</label>
-      <textarea id="bookmark-url" class="bm-input bm-textarea" rows="4">${escapeHtml(b.url)}</textarea>
+      <textarea id="bookmark-url" class="bm-input bm-textarea" rows="3">${escapeHtml(b.url)}</textarea>
           <label class="bm-checkbox">
                <input type="checkbox" id="preserve-url-format">
                     Allow non-HTTPS URLs (advanced)
@@ -4841,33 +4849,46 @@ function renderManageHtml(b) {
           </label>
     </div>
 
-    <button id="bookmark-save" class="bm-btn bm-btn-primary bm-btn-block">Save and Close</button>
-
-    <div class="bm-row-two">
-      <button id="bookmark-open" class="bm-btn">Open</button>
-      <button id="modal-open-all-marked" class="bm-btn">Open All Selected</button>
-      <button id="bookmark-delete" class="bm-btn bm-btn-danger">Delete</button>
-      <button id="modal-delete-all-marked" class="bm-btn bm-btn-danger">Delete All Selected</button>
+    <!-- Sections by scope, divided by thin lines: this bookmark, the selected
+         bookmarks, every bookmark in this folder, all bookmarks (My Bookmark Use). -->
+    <div class="bm-section bm-section-this">
+      <button id="bookmark-save" class="bm-btn bm-btn-primary bm-btn-block">Save and Close</button>
+      <div class="bm-row-two">
+        <button id="bookmark-open" class="bm-btn">Open This Bookmark</button>
+        <button id="bookmark-delete" class="bm-btn bm-btn-danger">Delete This Bookmark</button>
+      </div>
+      ${usageLineFor(b) || (usageOff ? '<div class="bm-usage-line">Bookmark use is off. Turn it on in Settings or My Bookmark Use.</div>' : '')}
+      <div class="bm-row-two bm-move-row">
+        <button id="bookmark-move-btn" class="bm-btn bm-btn-primary">Move This Bookmark to…</button>
+        <select id="bookmark-move-combined" class="bm-select" aria-label="Destination folder for this bookmark">
+          <option value="">Select folder...</option>
+        </select>
+      </div>
     </div>
 
-    <button id="modal-export-folder" class="bm-btn bm-btn-block btn-export">
-      Export All Bookmarks in This Folder (to plain text)
-    </button>
+    <div class="bm-section bm-section-selected">
+      <div class="bm-row-two">
+        <button id="modal-open-all-marked" class="bm-btn">Open All Selected</button>
+        <button id="modal-delete-all-marked" class="bm-btn bm-btn-danger">Delete All Selected</button>
+      </div>
+      <div class="bm-row-two bm-move-row">
+        <button id="bookmark-move-selected-btn" class="bm-btn bm-btn-primary">Move Selected Bookmarks to…</button>
+        <select id="bookmark-move-selected" class="bm-select" aria-label="Destination folder for the selected bookmarks">
+          <option value="">Select folder...</option>
+        </select>
+      </div>
+    </div>
 
-    <div class="bm-row-two bm-move-row">
-      <button id="bookmark-move-btn" class="bm-btn bm-btn-primary">
-        Move This Bookmark to…
+    <div class="bm-section">
+      <button id="modal-export-folder" class="bm-btn bm-btn-block btn-export">
+        Export All Bookmarks in This Folder (to plain text)
       </button>
-      <select id="bookmark-move-combined" class="bm-select" aria-label="Destination folder">
-        <option value="">Select folder...</option>
-      </select>
     </div>
 
-    <div class="bm-field bm-usage-field">
+    <div class="bm-section bm-field bm-usage-field">
       <div class="bm-usage-head">
         <button type="button" id="bookmark-click-history" class="nm-btn" title="See every bookmark's use, sorted">My Bookmark Use</button>
       </div>
-      ${usageStripFor(b) || (usageOff ? '<div class="bm-usage-off">Bookmark use is off. Turn it on in Settings or My Bookmark Use.</div>' : '')}
     </div>
   </div>`;
 }
@@ -4970,9 +4991,21 @@ function attachModalActions(modal, b) {
           closeBookmarkManagerModalFor(modal);
      });
 
-     //SINGLE DELETE
-     modal.querySelector('#bookmark-delete')?.addEventListener('click', () => {
-          chrome.bookmarks.remove(b.id);
+     //SINGLE DELETE: asks first, showing the bookmark's title and address.
+     modal.querySelector('#bookmark-delete')?.addEventListener('click', async () => {
+          const ok = await navmarkConfirm({
+               title: 'Delete Bookmark',
+               messageHtml:
+                    `<div class="nm-confirm-para">Delete this bookmark?</div>` +
+                    `<div class="nm-confirm-item"><b>${escapeHtml(b.title || 'Untitled')}</b><br><span>${escapeHtml(b.url || '')}</span></div>`,
+               okText: 'Yes, Delete',
+               cancelText: 'No, Cancel',
+               okDanger: true,
+               safeDefault: true,
+               showCannotBeUndone: true,
+          });
+          if (!ok) return;
+          await chrome.bookmarks.remove(b.id);
           closeBookmarkManagerModalFor(modal); //remove dim background, restore brightness
           refreshBookmarkTreeAndRender(currentFolder.id);
      });
@@ -4991,11 +5024,13 @@ function attachModalActions(modal, b) {
      modal.querySelector('#modal-delete-all-marked')?.addEventListener('click', async () => {
           
 
+          let deleted = false;
           try {
-               await deleteAllMarkedBookmarksInCurrentFolder();
+               deleted = await deleteAllMarkedBookmarksInCurrentFolder();
           } catch (err) {
                console.error('❌ Error in deleteAllMarkedBookmarksInCurrentFolder:', err);
           }
+          if (!deleted) return; // No, Cancel: stay in the Bookmark Manager
           closeBookmarkManagerModalFor(modal); //remove dim background, restore brightness
           refreshBookmarkTreeAndRender(currentFolder.id);
      });
@@ -5130,86 +5165,63 @@ function looksLikeUnbracketedIPv6Url(raw) {
      return host.includes('::') || colons >= 2;
 }
 
-// Wires the Bookmark Manager's move row: the button reads as a sentence that the
-// folder list finishes ("Move N Selected Bookmarks to… [folder]"); it stays greyed out until a folder is picked.
+// Wires the Bookmark Manager's two move rows, which are always both shown:
+// "Move This Bookmark to…" (top section, just this bookmark) and
+// "Move N Selected Bookmarks to…" (selected section, greyed out while nothing
+// is selected). Each button stays greyed out until its folder list has a pick.
 async function wireMoveControls({ modal, bookmark }) {
-     const moveSelect = modal.querySelector('#bookmark-move-combined');
-     const moveBtn = modal.querySelector('#bookmark-move-btn');
-
-     if (!moveSelect || !moveBtn || !bookmark?.id) return;
-
-     // Prevent double-wiring if this function is ever called twice for the same modal
-     if (modal.__moveControlsWired) return;
+     if (!bookmark?.id || modal.__moveControlsWired) return; // wire once per pop-up
      modal.__moveControlsWired = true;
 
-     await populateFolderDropdownTreeAlpha(moveSelect, { placeholder: 'Select folder…' });
-
-     // Ensure we start from "no destination chosen"
-     moveSelect.value = '';
-     moveSelect?.focus?.(); //autofocus folder dropdown on open...
-
-     moveBtn.disabled = true;
-     moveBtn.title = 'Pick a destination folder first';
-
-     // Current folder id (don't allow moving into the same folder)
+     // Current folder id (moving into the same folder does nothing)
      const curFolderId = String(
           typeof currentFolderId !== 'undefined' && currentFolderId
                ? currentFolderId
                : bookmark.parentId || '1'
      );
+     const { markedBookmarks } = await chrome.storage.local.get(['markedBookmarks']);
+     const marked = markedBookmarks || {};
+     const selectedIds = (currentFolder?.bookmarks || []).map((b) => b.id).filter((id) => marked[id]);
 
-     // A folder is a valid move target if one is picked and it isn't this folder.
-     const isValidFolder = (id) => !!id && String(id) !== curFolderId;
-
-     // Purpose: enable Move only once a destination folder (other than this one) is picked.
-     const updateMoveEnabled = () => {
-          moveBtn.disabled = !isValidFolder(moveSelect.value);
-          moveBtn.title = moveBtn.disabled ? 'Pick a destination folder first' : '';
+     // One row: fill its folder list, enable its button once a folder other than
+     // this one is picked, and move these ids on click or Enter.
+     const wireRow = async (btn, select, ids) => {
+          if (!btn || !select) return;
+          await populateFolderDropdownTreeAlpha(select, { placeholder: 'Select folder…' });
+          select.value = '';
+          const noIds = ids.length === 0;
+          select.disabled = noIds;
+          // Purpose: enable Move only once a destination folder (other than this one) is picked.
+          const update = () => {
+               btn.disabled = noIds || !select.value || String(select.value) === curFolderId;
+               btn.title = noIds
+                    ? 'Select bookmarks first: Ctrl/Cmd-click them in the grid'
+                    : btn.disabled
+                      ? 'Pick a destination folder first'
+                      : '';
+          };
+          update();
+          select.addEventListener('change', update);
+          btn.addEventListener('click', async () => {
+               if (btn.disabled) return;
+               await doMoveBookmarks(ids, select.value, { modal });
+          });
+          select.addEventListener('keydown', (e) => {
+               if (e.key === 'Enter' && !btn.disabled) {
+                    e.preventDefault();
+                    btn.click();
+               }
+          });
      };
 
-     // Compute single vs multi move once, then wire the click
-     chrome.storage.local.get(['markedBookmarks'], ({ markedBookmarks }) => {
-          const marked = markedBookmarks || {};
-          const folderBookmarkIds = currentFolder?.bookmarks?.map((b) => b.id) || [];
-          const validMarkedIds = folderBookmarkIds.filter((id) => marked[id]);
-
-          const isThisMarked = !!marked[bookmark.id];
-          const useMarked = validMarkedIds.length > 0 && isThisMarked;
-
-          if (useMarked) {
-               const n = validMarkedIds.length;
-               moveBtn.textContent = `Move ${n} Selected Bookmark${n > 1 ? 's' : ''} to…`;
-               moveBtn.dataset._ids = JSON.stringify(validMarkedIds);
-          } else {
-               moveBtn.textContent = 'Move This Bookmark to…';
-               moveBtn.dataset._ids = JSON.stringify([bookmark.id]);
-          }
-
-          // After label/ids are set, update enabled state
-          updateMoveEnabled();
-     });
-
-     // Change enables/disables
-     moveSelect.addEventListener('change', updateMoveEnabled);
-
-     // Click performs the move
-     moveBtn.addEventListener('click', async () => {
-          if (moveBtn.disabled) return;
-
-          const targetFolderId = moveSelect.value;
-          const ids = JSON.parse(moveBtn.dataset._ids || '[]');
-          if (!ids.length) return;
-
-          await doMoveBookmarks(ids, targetFolderId, { modal });
-     });
-
-     // Enter triggers move
-     moveSelect.addEventListener('keydown', (e) => {
-          if (e.key === 'Enter' && !moveBtn.disabled) {
-               e.preventDefault();
-               moveBtn.click();
-          }
-     });
+     const selBtn = modal.querySelector('#bookmark-move-selected-btn');
+     if (selBtn && selectedIds.length) {
+          const n = selectedIds.length;
+          selBtn.textContent = `Move ${n} Selected Bookmark${n > 1 ? 's' : ''} to…`;
+     }
+     await wireRow(modal.querySelector('#bookmark-move-btn'), modal.querySelector('#bookmark-move-combined'), [bookmark.id]);
+     await wireRow(selBtn, modal.querySelector('#bookmark-move-selected'), selectedIds);
+     modal.querySelector('#bookmark-move-combined')?.focus?.(); // as before: folder list focused on open
 }
 
 // Moves bookmarks to the end of the target folder, clears their selection marks,
@@ -5487,7 +5499,7 @@ async function openAllSelectedBookmarks() {
 }
 
 // Deletes every selected bookmark in the current folder after a Navmark confirm
-// dialog, clears their marks and redraws.
+// dialog, clears their marks and redraws. Returns true if it deleted them.
 async function deleteAllMarkedBookmarksInCurrentFolder() {
      const { markedBookmarks } = await chrome.storage.local.get(['markedBookmarks']);
      const marked = markedBookmarks || {};
@@ -5503,14 +5515,22 @@ async function deleteAllMarkedBookmarksInCurrentFolder() {
      }
 
      //new navmark confirm dialog delete multiple selected bookmarks//////
+     // Names the first few, so the user sees what is going.
+     const n = markedInFolder.length;
+     const shown = markedInFolder.slice(0, 5).map((bm) => `<li>${escapeHtml(bm.title || bm.url || 'Untitled')}</li>`);
+     if (n > 5) shown.push(`<li>…and ${n - 5} more</li>`);
      const ok = await navmarkConfirm({
           title: 'Delete Bookmarks',
-          message: `Delete <strong>${markedInFolder.length}</strong> selected bookmark(s) in this folder?`,
+          messageHtml:
+               `<div class="nm-confirm-para">Delete <strong>${n}</strong> selected bookmark${n === 1 ? '' : 's'} in this folder?</div>` +
+               `<ul class="nm-confirm-list">${shown.join('')}</ul>`,
           okText: 'Yes, Delete',
           cancelText: 'No, Cancel',
           okDanger: true,
+          safeDefault: true,
+          showCannotBeUndone: true,
      });
-     if (!ok) return;
+     if (!ok) return false;
      //////////////////////////////////////////////
 
      for (const bookmark of markedInFolder) {
@@ -5527,6 +5547,7 @@ async function deleteAllMarkedBookmarksInCurrentFolder() {
      chrome.storage.local.set({ markedBookmarks: updatedMarks });
 
      refreshBookmarkTreeAndRender(currentFolderId);
+     return true;
 }
 
 // Bookmark Manager's Export button: the current folder's bookmarks.
@@ -5572,7 +5593,8 @@ async function exportBookmarksOf(folder) {
 // Shows the export pop-up: a choice "This folder only (N) | Include subfolders (N)"
 // (same segmented buttons as Settings), a read-only text box that follows the
 // choice, and Copy. Starts on "This folder only" unless that has no bookmarks.
-// Closing it also closes the manager behind it.
+// It covers the manager it was opened from, all but the manager's title, and
+// Close (or Esc, or a click outside) returns to that manager.
 function showExportModal({ title: folderTitle, onlyText, onlyCount, allText, allCount, hasSubfolders }) {
      const title = `📤 Bookmarks for Export from ${folderTitle}`;
 
@@ -5621,6 +5643,14 @@ function showExportModal({ title: folderTitle, onlyText, onlyCount, allText, all
      const prevOverflow = document.documentElement.style.overflow;
      document.documentElement.style.overflow = 'hidden';
 
+     // Sit over the manager, below its title line (measured after the scroll lock,
+     // which can remove the page scrollbar and re-center the manager).
+     const managerEl = parentBackdrop?.querySelector('.bookmark-main-modal');
+     const place = () => placeOverManager(dialog, managerEl);
+     place();
+     requestAnimationFrame(place); // again once the scroll lock's re-layout has settled
+     window.addEventListener('resize', place);
+
      const textarea = dialog.querySelector('#export-textarea');
      // Shows one version of the text and marks its button as chosen.
      const choose = (scope) => {
@@ -5650,17 +5680,15 @@ function showExportModal({ title: folderTitle, onlyText, onlyCount, allText, all
           }
      });
 
-     // Removes the export pop-up and the manager behind it (through the manager's
-     // own close, so the page's "a pop-up is open" flag is cleared too), and
-     // restores page scrolling.
+     // Removes the export pop-up and returns to the manager behind it (still open),
+     // restoring page scrolling.
      function closeModal() {
           dialog.remove();
           backdrop.remove(); //from this modal
-          const managerEl = parentBackdrop?.querySelector('.bookmark-main-modal');
-          if (managerEl) closeBookmarkManagerModalFor(managerEl);
-          else parentBackdrop?.remove();
           document.documentElement.style.overflow = prevOverflow || '';
           document.removeEventListener('keydown', onKeydown);
+          window.removeEventListener('resize', place);
+          managerEl?.querySelector('.btn-export')?.focus(); // back on the Export button
      }
 
      dialog.querySelector('#close-export')?.addEventListener('click', closeModal);
@@ -5674,6 +5702,29 @@ function showExportModal({ title: folderTitle, onlyText, onlyCount, allText, all
 
      // focus first actionable control
      dialog.querySelector('#copy-export')?.focus();
+}
+
+// Places the export pop-up over a manager pop-up: starting just below the
+// manager's title, overhanging it by the same few pixels on the left and right,
+// and reaching down to about 88% of the window (never shorter than the manager),
+// so as much of the list as possible shows at once. Without a manager it keeps
+// its default centered spot. Call after page scrolling is locked, so a
+// disappearing scrollbar can't shift the manager afterwards.
+function placeOverManager(dialog, managerEl) {
+     const title = managerEl?.querySelector('.tab-to-bookmark-modal-title');
+     if (!managerEl || !title) return;
+     const OVERHANG = 6;
+     const m = managerEl.getBoundingClientRect();
+     const top = title.getBoundingClientRect().bottom + 8;
+     Object.assign(dialog.style, {
+          top: `${top}px`,
+          left: `${m.left - OVERHANG}px`,
+          width: `${m.width + OVERHANG * 2}px`,
+          height: `${Math.min(window.innerHeight - top - 8, Math.max(m.bottom - top, window.innerHeight * 0.88))}px`,
+          maxHeight: 'none',
+          transform: 'none',
+          boxSizing: 'border-box',
+     });
 }
 
 // Forgets selection marks for bookmarks and folders not in the current folder
@@ -10051,6 +10102,8 @@ export function navmarkConfirm({
      cancelBtn.style.display = hideCancel ? 'none' : '';
 
      modal.style.display = 'flex';
+     const card = modal.querySelector('.modal-card');
+     placeConfirmCard(card, cancelBtn, okBtn);
      (safeDefault ? cancelBtn : okBtn).focus();
 
      return new Promise((resolve) => {
@@ -10062,6 +10115,7 @@ export function navmarkConfirm({
                done = true;
                modal.style.display = 'none';
                cancelBtn.style.display = ''; // reset for next time
+               if (card) card.removeAttribute('style'); // back to centered for next time
                document.removeEventListener('keydown', onKeyDown);
                modal.removeEventListener('pointerdown', onBackdrop);
                okBtn.removeEventListener('click', onOk);
@@ -10091,6 +10145,51 @@ export function navmarkConfirm({
           modal.addEventListener('pointerdown', onBackdrop);
           document.addEventListener('keydown', onKeyDown);
      });
+}
+
+// Where the last mouse or touch press happened (viewport px), so a confirm
+// dialog can keep its buttons away from it: a double-click on a Delete button
+// must never land its second click on "Yes, Delete".
+let lastPressPoint = null;
+document.addEventListener(
+     'pointerdown',
+     (e) => {
+          lastPressPoint = { x: e.clientX, y: e.clientY };
+     },
+     true
+);
+
+// Positions the confirm card. Over an open Bookmark or Folder Manager it sits
+// at the top of the manager, just under the manager's title, far from the
+// manager's Delete buttons. Then, at any window size, if Yes or Cancel would
+// be under (or within 40px of) the last press, the card moves up or down
+// until they are clear of it.
+function placeConfirmCard(card, ...buttons) {
+     if (!card) return;
+     const manager = [...document.querySelectorAll('.bookmark-main-modal')].find((m) => m.offsetParent);
+     const title = manager?.querySelector('.tab-to-bookmark-modal-title');
+     const pin = (top, left) =>
+          Object.assign(card.style, { position: 'fixed', top: `${top}px`, left: `${left}px`, margin: '0' });
+     let r = card.getBoundingClientRect();
+     if (title) {
+          const m = manager.getBoundingClientRect();
+          pin(title.getBoundingClientRect().bottom + 8, m.left + (m.width - r.width) / 2);
+          r = card.getBoundingClientRect();
+     }
+     const p = lastPressPoint;
+     if (!p) return;
+     const GAP = 40;
+     const near = (b) => {
+          const br = b.getBoundingClientRect();
+          return b.offsetParent && p.x > br.left - GAP && p.x < br.right + GAP && p.y > br.top - GAP && p.y < br.bottom + GAP;
+     };
+     if (!buttons.some(near)) return;
+     // Buttons sit at the card's bottom: either end the card above the press,
+     // or start it below the press, whichever fits the window (above first).
+     const above = p.y - GAP - r.height;
+     const below = p.y + GAP;
+     const top = above >= 8 ? above : Math.min(below, window.innerHeight - r.height - 8);
+     pin(top, r.left);
 }
 
 // Turns HTML into plain text (used for the browser-confirm fallback).
