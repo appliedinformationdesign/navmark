@@ -78,8 +78,10 @@ function renderFolderManagerHtml(folder, { topLevel, name, parentName }) {
     ${
          topLevel
               ? '<button id="folder-manager-open" class="bm-btn bm-btn-open bm-btn-block">Open This Folder</button>'
-              : `<button id="folder-manager-open" class="bm-btn bm-btn-open bm-btn-block">Open This Folder</button>
-    <button id="folder-manager-delete" class="bm-btn bm-btn-danger bm-btn-block">Delete This Folder…</button>`
+              : `<div class="bm-row-two">
+      <button id="folder-manager-open" class="bm-btn bm-btn-open">Open This Folder</button>
+      <button id="folder-manager-delete" class="bm-btn bm-btn-danger">Delete This Folder…</button>
+    </div>`
     }
 
     <button id="folder-manager-export" class="bm-btn bm-btn-block btn-export">

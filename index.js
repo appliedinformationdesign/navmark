@@ -4853,8 +4853,10 @@ function renderManageHtml(b) {
          bookmarks, every bookmark in this folder, all bookmarks (My Bookmark Use). -->
     <div class="bm-section bm-section-this">
       <button id="bookmark-save" class="bm-btn bm-btn-primary bm-btn-block">Save and Close</button>
-      <button id="bookmark-open" class="bm-btn bm-btn-block">Open This Bookmark</button>
-      <button id="bookmark-delete" class="bm-btn bm-btn-danger bm-btn-block">Delete This Bookmark</button>
+      <div class="bm-row-two">
+        <button id="bookmark-open" class="bm-btn">Open This Bookmark</button>
+        <button id="bookmark-delete" class="bm-btn bm-btn-danger">Delete This Bookmark</button>
+      </div>
       ${usageLineFor(b) || (usageOff ? '<div class="bm-usage-line">Bookmark use is off. Turn it on in Settings or My Bookmark Use.</div>' : '')}
       <div class="bm-row-two bm-move-row">
         <button id="bookmark-move-btn" class="bm-btn bm-btn-primary">Move This Bookmark to…</button>
