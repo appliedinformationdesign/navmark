@@ -765,6 +765,16 @@ html[data-theme='light'] .bm-select,
 .fm-manage .fm-footer {
      line-height: 1.5;
 }
+.fm-manage .fm-multi,
+.fm-manage .fm-move-summary {
+     color: var(--color-text);      /* readable in dark mode too */
+}
+.fm-manage .fm-multi {             /* "3 folders selected" under the title */
+     margin-top: 4px;
+     font-size: 15px;
+     font-weight: 600;
+     text-align: center;
+}
 .fm-manage .fm-move-summary {      /* "This action will move N folders and N bookmarks." */
      margin-top: -2px;
      font-size: 14px;

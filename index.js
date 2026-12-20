@@ -5572,7 +5572,8 @@ async function exportBookmarksOf(folder) {
 // Shows the export pop-up: a choice "This folder only (N) | Include subfolders (N)"
 // (same segmented buttons as Settings), a read-only text box that follows the
 // choice, and Copy. Starts on "This folder only" unless that has no bookmarks.
-// Closing it also closes the manager behind it.
+// It covers the manager it was opened from, all but the manager's title, and
+// Close (or Esc, or a click outside) returns to that manager.
 function showExportModal({ title: folderTitle, onlyText, onlyCount, allText, allCount, hasSubfolders }) {
      const title = `📤 Bookmarks for Export from ${folderTitle}`;
 
@@ -5617,6 +5618,10 @@ function showExportModal({ title: folderTitle, onlyText, onlyCount, allText, all
      document.body.appendChild(backdrop);
      document.body.appendChild(dialog);
 
+     // Sit exactly over the manager, below its title line.
+     const managerEl = parentBackdrop?.querySelector('.bookmark-main-modal');
+     placeOverManager(dialog, managerEl);
+
      // prevent background scroll while open
      const prevOverflow = document.documentElement.style.overflow;
      document.documentElement.style.overflow = 'hidden';
@@ -5650,17 +5655,14 @@ function showExportModal({ title: folderTitle, onlyText, onlyCount, allText, all
           }
      });
 
-     // Removes the export pop-up and the manager behind it (through the manager's
-     // own close, so the page's "a pop-up is open" flag is cleared too), and
-     // restores page scrolling.
+     // Removes the export pop-up and returns to the manager behind it (still open),
+     // restoring page scrolling.
      function closeModal() {
           dialog.remove();
           backdrop.remove(); //from this modal
-          const managerEl = parentBackdrop?.querySelector('.bookmark-main-modal');
-          if (managerEl) closeBookmarkManagerModalFor(managerEl);
-          else parentBackdrop?.remove();
           document.documentElement.style.overflow = prevOverflow || '';
           document.removeEventListener('keydown', onKeydown);
+          managerEl?.querySelector('.btn-export')?.focus(); // back on the Export button
      }
 
      dialog.querySelector('#close-export')?.addEventListener('click', closeModal);
@@ -5674,6 +5676,25 @@ function showExportModal({ title: folderTitle, onlyText, onlyCount, allText, all
 
      // focus first actionable control
      dialog.querySelector('#copy-export')?.focus();
+}
+
+// Places the export pop-up over a manager pop-up: same left edge, width and
+// bottom, starting just below the manager's title. Without a manager it keeps
+// its default centered spot.
+function placeOverManager(dialog, managerEl) {
+     const title = managerEl?.querySelector('.tab-to-bookmark-modal-title');
+     if (!managerEl || !title) return;
+     const m = managerEl.getBoundingClientRect();
+     const top = title.getBoundingClientRect().bottom + 8;
+     Object.assign(dialog.style, {
+          top: `${top}px`,
+          left: `${m.left}px`,
+          width: `${m.width}px`,
+          height: `${m.bottom - top}px`,
+          maxHeight: 'none',
+          transform: 'none',
+          boxSizing: 'border-box',
+     });
 }
 
 // Forgets selection marks for bookmarks and folders not in the current folder

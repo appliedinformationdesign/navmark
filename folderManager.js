@@ -65,6 +65,7 @@ function renderFolderManagerHtml(folder, { topLevel, name, parentName }) {
   <div class="bookmark-modal-body bm-manage fm-manage">
     <div class="bm-field">
       <div class="tab-to-bookmark-modal-title">Folder Manager</div>
+      <div id="folder-manager-multi" class="fm-multi" hidden></div>
     </div>
 
     <div class="bm-field">
@@ -77,10 +78,8 @@ function renderFolderManagerHtml(folder, { topLevel, name, parentName }) {
     ${
          topLevel
               ? '<button id="folder-manager-open" class="bm-btn bm-btn-open bm-btn-block">Open Folder</button>'
-              : `<div class="bm-row-two">
-      <button id="folder-manager-open" class="bm-btn bm-btn-open">Open Folder</button>
-      <button id="folder-manager-delete" class="bm-btn bm-btn-danger">Delete Folder…</button>
-    </div>`
+              : `<button id="folder-manager-open" class="bm-btn bm-btn-open bm-btn-block">Open Folder</button>
+    <button id="folder-manager-delete" class="bm-btn bm-btn-danger bm-btn-block">Delete Folder…</button>`
     }
 
     <button id="folder-manager-export" class="bm-btn bm-btn-block btn-export">
@@ -102,8 +101,8 @@ function renderFolderManagerHtml(folder, { topLevel, name, parentName }) {
     }
 
     <div class="bm-field bm-usage-field fm-footer">
-      ${parentName ? `<div class="bm-usage-off">In <b>${esc(parentName)}</b></div>` : ''}
-      <div class="bm-usage-off">${contentsSentence(nb, nf)}</div>
+      ${parentName ? `<div class="bm-usage-off fm-about">In <b>${esc(parentName)}</b></div>` : ''}
+      <div class="bm-usage-off fm-about">${contentsSentence(nb, nf)}</div>
       <div class="bm-usage-off fm-tip">Click a folder to preview it · double-click to open it · right-click or ✎ for this pop-up</div>
     </div>
   </div>`;
@@ -237,12 +236,19 @@ async function wireMoveRow(modal, folder, close) {
           addFolders(node);
           count(node);
      }
-     // Several folders: say what the whole move takes along, right under Move
-     // (the footer still describes only the folder that was right-clicked).
+     // Several folders: the pop-up is about the selection, not just the folder
+     // that was right-clicked. Say how many are selected under the title and drop
+     // the one-folder footer (location and contents). The move summary appears
+     // once a valid destination is picked, since only then is a move on the table.
      const summary = modal.querySelector('#folder-manager-move-summary');
-     if (summary && ids.length > 1) {
-          summary.innerHTML = `This action will move <b>${plural(movingFolders, 'folder')}</b> and <b>${plural(movingBookmarks, 'bookmark')}</b>.`;
-          summary.hidden = false;
+     if (ids.length > 1) {
+          const multi = modal.querySelector('#folder-manager-multi');
+          if (multi) {
+               multi.textContent = `${ids.length} folders selected`;
+               multi.hidden = false;
+          }
+          modal.querySelectorAll('.fm-footer .fm-about').forEach((el) => (el.hidden = true));
+          if (summary) summary.innerHTML = `This action will move <b>${plural(movingFolders, 'folder')}</b> and <b>${plural(movingBookmarks, 'bookmark')}</b>.`;
      }
      for (const opt of select.options) {
           if (opt.value && blocked.has(opt.value)) opt.disabled = true;
@@ -254,6 +260,7 @@ async function wireMoveRow(modal, folder, close) {
           const opt = select.selectedOptions[0];
           btn.disabled = !select.value || !!opt?.disabled;
           btn.title = btn.disabled ? 'Pick a destination folder first' : '';
+          if (summary && ids.length > 1) summary.hidden = btn.disabled;
      };
      select.addEventListener('change', update);
      select.addEventListener('keydown', (e) => {
