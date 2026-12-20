@@ -1661,6 +1661,16 @@ body.dark .keycap {
   margin: 0;             /* important so it aligns vertically */
 }
 
+/* How-To header: small "Support Navmark" coffee link on the right.
+   An <a> with the shared .nm-btn raised look (buttons.css). */
+.howto-coffee{
+  display: inline-block;
+  white-space: nowrap;
+  text-decoration: none;
+  font-size: 13px;
+  padding: 5px 10px;
+}
+
 
 /* multidrag css multi drag*/
 
