@@ -1450,10 +1450,6 @@ border-radius:8px;
    cursor: pointer;
 }
 
-.tab-close-btn:hover {
-  opacity: 1;
-}
-
 /* --- Find Bookmarks dropdown styles --- */
 
 #find-bookmarks-container,
@@ -1876,33 +1872,6 @@ padding-bottom: 20px;
   background-color: red;
 }
 
-
-.tab-close-btn{
-  display:inline-flex; 
-  align-items:center; 
-  gap:8px;
-  padding:3px 5px;
-  padding-top:4px;
-  border-radius:6px;
-
- background: #ac1323;
-
-  color: #fff;
-   
-  font-size: var(--fs-sm); 
-  line-height:1;
-  cursor:pointer; 
-  user-select:none;
-  min-width: 80px;
-  min-height: 26px;
-  opacity: 1 !important;
-}
-
-.tab-close-btn:hover{
- background: #ab0c26;
-
-}
-
 .field label { 
   font-size: var(--fs-xxs); 
   letter-spacing: .03em; 
@@ -1973,75 +1942,6 @@ padding-bottom: 20px;
 /* Footer controls */
 .remember { display: inline-flex; align-items: center; gap: 6px; color: var(--color-text-light); }
 .remember input { accent-color: var(--color-primary); }
-
-
- 
-
-
-.tab-to-bookmark-save{
-  --save-icon-size: 16px;        /* or 1.2em; lives on the element */
-  display:inline-flex; 
-  align-items:center; 
-  padding:3px 5px; 
-  border-radius:6px;
-  background: rgb(0, 148, 57);
-  color: #fff;
-  font-size: var(--fs-sm); 
-  cursor:pointer; 
-  user-select:none;
-  min-width: 80px;
-}
-
-.tab-to-bookmark-save:hover{
-   background: #007139;
-}
- 
- 
-/* Left icon: BOOKMARK */
-.tab-to-bookmark-save::before{
-  -webkit-mask-image: url("data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%2024%2024%27%3E%3Cpath%20d%3D%27M6%203a2%202%200%200%201%202-2h8a2%202%200%200%201%202%202v19l-6-3-6%203V3z%27%2F%3E%3C%2Fsvg%3E");
-          mask-image: url("data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%2024%2024%27%3E%3Cpath%20d%3D%27M6%203a2%202%200%200%201%202-2h8a2%202%200%200%201%202%202v19l-6-3-6%203V3z%27%2F%3E%3C%2Fsvg%3E");
-}
-
-/* Right icon: STAR */
-.tab-to-bookmark-save::after{
-  -webkit-mask-image: url("data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%2024%2024%27%3E%3Cpath%20d%3D%27M12%202l2.92%205.92%206.54.95-4.73%204.61%201.12%206.52L12%2017.77%206.15%2020l1.12-6.52L2.54%208.87l6.54-.95L12%202z%27%2F%3E%3C%2Fsvg%3E");
-          mask-image: url("data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%2024%2024%27%3E%3Cpath%20d%3D%27M12%202l2.92%205.92%206.54.95-4.73%204.61%201.12%206.52L12%2017.77%206.15%2020l1.12-6.52L2.54%208.87l6.54-.95L12%202z%27%2F%3E%3C%2Fsvg%3E");
-}
- 
-
-/* FINAL, single source of truth — put this AFTER any earlier copies */
-.tab-to-bookmark-save::before,
-.tab-to-bookmark-save::after {
-  /* icon box sizing */
-  display: inline-block !important;
-  width: var(--save-icon-size) !important;
-  height: var(--save-icon-size) !important;
-  box-sizing: content-box !important;
-
-  /* nuke inherited layout that can explode sizes */
-  margin: 0 !important;
-  padding: 0 !important;
-  border: 0 !important;
-  line-height: 0 !important;
-
-  /* the mask-based icon */
-  content: "" !important;
-  background-color: currentColor !important;
-  -webkit-mask-repeat: no-repeat !important;
-          mask-repeat: no-repeat !important;
-  -webkit-mask-position: center !important;
-          mask-position: center !important;
-  -webkit-mask-size: 100% 100% !important;  /* fill the box fully */
-          mask-size: 100% 100% !important;
-
-  /* prevent flex from grabbing it */
-  flex: 0 0 var(--save-icon-size) !important;
-}
-
-/* optional spacing: keeps icons visually tight to text */
-.tab-to-bookmark-save::before { margin-right: 2px !important; }
-.tab-to-bookmark-save::after  { margin-left:  2px !important; }
 
 
 .tab-history-time { margin-left: auto; }
@@ -2148,49 +2048,6 @@ padding-bottom: 20px;
   color: var(--color-text-light);
 }
 
-/* Buttons */
-.bm-btn {
-  appearance: none;
-  border: 0px solid var(--color-border); 
-  /*stop black borders everywhere on buttons with 0px */
-  
-  background: var(--color-card-alt); 
-  color: white;
-  border-radius: 8px;
-  padding: 8px 10px;
-  margin-bottom: 10px;
-  font-size: var(--fs-sm);
-  cursor: pointer;
-  transition: background .15s, filter .15s, transform .05s;
-  white-space: nowrap;
-}
-
-
-.bm-btn:hover { filter: brightness(1.08); }
-.bm-btn:active { transform: translateY(1px); }
-.bm-btn-block { width: 100%;
- }
-
-/* manage bookmarks export button */
-.btn-export {
-  background: rgb(164, 0, 142);
-  border-color: #000000;
-  color: #fff;
-}
-.btn-export:hover{ 
-   background: rgb(117, 0, 102);
-}
-
-/* manage bookmarks save and roll over buttons */
-.bm-btn-primary {
-  background: rgb(0, 148, 57);
-  /* border-color: #000000; */
-  color: #fff;
-
-}
-.bm-btn-primary:hover { 
-  background: #007139; }
-
 /* Two-column button grid (Open/Delete pairs) */
 .bm-row-two {
   display: grid;
@@ -2214,50 +2071,6 @@ html[data-theme="dark"] {
   --color-input: #3a3a3a;
   --color-text-light: #aaa;
 }
-
-/* blue open button left */
-#bookmark-open{
-  background: #685ef9;
-  border-color: #000000;
-  color: #fff;
-}
-#bookmark-open:hover{
-   background: #2c16d3;
-}
-
-/*blue open button right hand*/
-#modal-open-all-marked{
-  background: #685ef9;
-  border-color: #000000;
-  color: #fff;
-}
-#modal-open-all-marked:hover{
-   background: #2c16d3;
-}
-
- #bookmark-delete{
-  background: #dd192c;
-  /*border-color: #000000;*/
-  color: #fff;
- }
-
- #bookmark-delete:hover{
-  background: #ab0c26;
- }
-
-.bm-btn-danger:hover { 
-   filter: brightness(1.05); 
-  }
-
-.bm-btn-danger{
-background: #dd192c;
-  border-color: #000000;
-  color: #fff;
- }
-
- .bm-btn-danger:hover {
-  background: #ab0c26;
- }
 
  
 
@@ -2521,15 +2334,6 @@ background-color: var(--background-color-alt);
   font-weight: 600;
   user-select: none;
   white-space: nowrap;
-}
-
-.badge-active{
-   background: var(--color-accent-openflag, #1976d2);
-    color: #fff;
-}
-
-.badge-reopen{
-  background: rgba(0,0,0,.12); /* you can swap to your accent color later */
 }
 
 
@@ -3320,25 +3124,12 @@ body.dark .keycap {
   margin: 0 8px;
 }
 
-.tab-close-btn.is-disabled:hover {
-  filter: none;
-  background: black;
-}
-
 /* keep all three on one line */
 .tabs-bulk-actions{
   display: flex;
   gap: 8px;
   flex-wrap: nowrap;          /* <-- key */
   white-space: nowrap;        /* extra safety */
-}
-
-.tabs-save-close-unpinned-btn,
-.tabs-save-close-all-btn,
-.tabs-close-unpinned-btn {
-  padding-left: 5px;
-  margin-left: 10px;
-  font-weight:400;
 }
 
 
@@ -3348,43 +3139,6 @@ body.dark .keycap {
   align-items: center;
   justify-content: space-between; /* title left, button right */
   gap: 10px;
-}
-
-/* pretty button */
-.tabs-save-close-unpinned-btn,
-.tabs-save-close-all-btn,
-.tabs-close-unpinned-btn {
-  font-size: var(--fs-sm);
-  color: white;
-  padding: 3px 10px;
-  border-radius: 5px;
-  border: none;
-  cursor: pointer;
-}
-
-.tabs-save-close-unpinned-btn:hover,
-.tabs-save-close-all-btn:hover,
-.tabs-close-unpinned-btn:hover {
-  filter: brightness(1.2);
-  font-weight: 400;
-}
-
-/*last make each button type different color*/
-.tabs-save-close-unpinned-btn,
-.tabs-save-close-all-btn{
-  background: rgb(0, 148, 57);
-}
-
-.tabs-close-unpinned-btn{
-   background: #ac1323;
-}
-
-
-/* grey out disabled close btn*/
-.tab-close-btn.is-disabled {
-  opacity: 0.35;
-  cursor: not-allowed;
-  filter: grayscale(1);
 }
 
 .tab-search-result .tab-close-warning {
@@ -3473,25 +3227,6 @@ body.dark .keycap {
   justify-content: flex-end;
   gap: 10px;
   margin-top: 12px;
-}
-
-#folder-delete-cancel {
-  border: 1px solid var(--color-border, #e0e0e0);
-  background: transparent;
-  color: var(--color-text, #111);
-  border-radius: 8px;
-  padding: 8px 12px;
-  margin-right: 230px;
-  font-weight: 700;
-}
-
-#folder-delete-confirm {
-  border: 1px solid #b00020;
-  background: #b00020;
-  color: #fff;
-  border-radius: 8px;
-  padding: 8px 12px;
-  font-weight: 800;
 }
 
 
@@ -3655,50 +3390,6 @@ body.dark .keycap {
   text-align: center;
 }
 
-/* CTA: clear, friendly, not "danger" */
-.bm-hovercard__cta{
-  display: block;
-  width: 90%;
-  padding: 9px 10px;
-  border-radius: 10px;
-
-  border: 1px solid var(--color-border);
-
-  background: rgb(0, 148, 57);
-  border-color: #000000;
-  color: #fff;
-
-  cursor: pointer;
-  user-select: none;
-
-  font-size: var(--fs-sm);
-  font-weight: 600;
-  line-height: 1.2;
-
-  /* looks like a single intentional action row */
-  text-align: center;
-
-  transition: background 120ms ease, border-color 120ms ease, transform 120ms ease;
-}
-
-.bm-hovercard__cta:hover{
-   background: #007139;
-}
-
-.bm-hovercard__cta:active{
-  transform: translateY(1px);
-}
-
-/* Keyboard accessibility */
-.bm-hovercard__cta:focus{
-  outline: none;
-}
-
-.bm-hovercard__cta:focus-visible{
-  outline: 2px solid var(--color-accent, #4f86ff);
-  outline-offset: 2px;
-}
-
 /* Tips: two short, quiet lines of how-tos */
 .bm-hovercard__tips{
   margin: 8px 0 0;
@@ -3718,35 +3409,6 @@ body.dark .keycap {
   .bm-hovercard{
     padding: 10px 10px 8px;
   }
-}
-
-
-.bm-hovercard__dismiss{
-  margin-top: 8px;
-  font-size: 0.6875rem; /* 11px */
-  opacity: 1;
-  text-align: center;
-  cursor: pointer;
-  user-select: none;
-  padding: 4px 0px;
-  border-radius: 8px;
-  border: 1px solid rgba(127,127,127,.25);
-  
-  background-color: #b00101; 
-  color: white;
-  border-color: #000000;
-  /*font-weight: bold;*/
-}
-
-.bm-hovercard__dismiss:hover{ 
-  opacity: 1; 
-  background: #ab0c26;
-  
-}
-
-.bm-hovercard__dismiss:focus-visible{
-  outline: 2px solid var(--color-accent, #4f86ff);
-  outline-offset: 2px;
 }
 
 
@@ -3821,32 +3483,6 @@ body.dark .keycap {
   padding-left: 20px;
   font-size: var(--fs-lg);
   color: var(--color-text);
-}
-
-#nm-confirm-ok {
-  background: #b00020;
-  color: #fff;
-  font-weight: 800;
-  border-radius: 8px;
-  padding:10px;
-}
-#nm-confirm-ok:hover{
-  background: #cd0707;
-}
-
-
-#nm-confirm-cancel {
-  border: 1px solid var(--color-border);
-  color: var(--color-text);
-  border-radius: 8px;
-  margin-right: auto;
-  padding:10px;
-  background: grey;
-
-}
-
-#nm-confirm-cancel:hover{
- background: rgb(180, 180, 180);
 }
 
 #nm-confirm-modal.alert .modal-actions { 
