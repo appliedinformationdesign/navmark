@@ -763,6 +763,13 @@ html[data-theme='light'] .bm-select,
 :root[data-theme='dark'] .bm-manage .bm-section + .bm-section {
      border-top-color: rgba(255, 255, 255, 0.45);
 }
+.bm-manage .bm-usage-line {           /* "12 opens · 3 per month · last opened…" under Delete */
+     margin: -4px 0 0;
+     font-size: 13px;
+     text-align: center;
+     color: var(--color-text);
+     opacity: 0.75;
+}
 .bm-manage .bm-usage-head .nm-btn {     /* My Bookmark Use: full width */
      width: 100%;
      padding: 7px 12px;
@@ -795,14 +802,17 @@ html[data-theme='light'] .bm-select,
      font-weight: 600;
      text-align: center;
 }
-/* Several folders selected: a thin line and a little space between the
-   one-folder actions (save, open, delete, export) and Move N Selected Folders. */
-.fm-manage .bm-move-row.fm-multi-move {
-     margin-top: 10px;
+/* A thin line and a little space between the one-folder actions (save, open,
+   delete, export, move this folder) and Move N Selected Folders. */
+.fm-manage .fm-selected-section {
+     display: flex;
+     flex-direction: column;
+     gap: 12px;
+     margin-top: 6px;
      padding-top: 16px;
      border-top: 1px solid #ffffff;
 }
-:root[data-theme='dark'] .fm-manage .bm-move-row.fm-multi-move {
+:root[data-theme='dark'] .fm-manage .fm-selected-section {
      border-top-color: rgba(255, 255, 255, 0.45);
 }
 .fm-manage .fm-move-summary {      /* "This action will move N folders and N bookmarks." */

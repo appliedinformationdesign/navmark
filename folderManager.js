@@ -93,11 +93,21 @@ function renderFolderManagerHtml(folder, { topLevel, name, parentName }) {
       <button id="folder-manager-move-btn" class="bm-btn bm-btn-primary" disabled title="Pick a destination folder first">
         Move This Folder to…
       </button>
-      <select id="folder-manager-move" class="bm-select" aria-label="Destination folder">
+      <select id="folder-manager-move" class="bm-select" aria-label="Destination folder for this folder">
         <option value="">Select folder…</option>
       </select>
     </div>
-    <div id="folder-manager-move-summary" class="fm-move-summary" hidden></div>`
+    <div class="fm-selected-section">
+      <div class="bm-row-two bm-move-row">
+        <button id="folder-manager-move-selected-btn" class="bm-btn bm-btn-primary" disabled title="Select folders first: Ctrl/Cmd-click them in the grid">
+          Move Selected Folders to…
+        </button>
+        <select id="folder-manager-move-selected" class="bm-select" aria-label="Destination folder for the selected folders" disabled>
+          <option value="">Select folder…</option>
+        </select>
+      </div>
+      <div id="folder-manager-move-summary" class="fm-move-summary" hidden></div>
+    </div>`
     }
 
     <div class="bm-field bm-usage-field fm-footer">
@@ -199,19 +209,63 @@ function wireFolderManager(modal, backdrop, folder, { topLevel, name }) {
      wireMoveRow(modal, folder, close);
 }
 
-// Fills the "Move This Folder to…" list and wires the button. When this folder
-// is selected along with other folders, the button moves them all ("Move N
-// Selected Folders to…"), like the Bookmark Manager does for bookmarks.
-// The moving folders, their own subfolders and the folder they are in can't be picked.
+// Wires the two move rows, which are always both shown (fixed layout):
+// "Move This Folder to…" moves just this folder; "Move N Selected Folders to…"
+// (below the divider) moves every selected folder on this page, and is greyed
+// out while none is selected. In each list the moving folders, their own
+// subfolders and the folder they are in can't be picked. The selected move
+// says what it takes along once a destination is picked.
 async function wireMoveRow(modal, folder, close) {
-     const select = modal.querySelector('#folder-manager-move');
-     const btn = modal.querySelector('#folder-manager-move-btn');
-     if (!select || !btn) return;
-
-     await deps.fillFolderSelect(select, { placeholder: 'Select folder…' });
      const selected = (await deps.selectedFolderIds()).map(String);
-     const ids = selected.length > 1 && selected.includes(String(folder.id)) ? selected : [String(folder.id)];
-     if (ids.length > 1) btn.textContent = `Move ${ids.length} Selected Folders to…`;
+     describeSelection(modal, folder, selected);
+     await wireOneMoveRow(modal, {
+          btn: modal.querySelector('#folder-manager-move-btn'),
+          select: modal.querySelector('#folder-manager-move'),
+          ids: [String(folder.id)],
+          close,
+          move: (target) => deps.moveFolder(String(folder.id), target),
+     });
+     const selBtn = modal.querySelector('#folder-manager-move-selected-btn');
+     if (selBtn && selected.length) {
+          selBtn.textContent = `Move ${selected.length} Selected Folder${selected.length === 1 ? '' : 's'} to…`;
+     }
+     await wireOneMoveRow(modal, {
+          btn: selBtn,
+          select: modal.querySelector('#folder-manager-move-selected'),
+          ids: selected,
+          close,
+          summary: modal.querySelector('#folder-manager-move-summary'),
+          move: (target) => deps.moveFolders(selected, target),
+     });
+}
+
+// Under the title: how this folder relates to the selection. Nothing when no
+// folder is selected; with a selection, the one-folder footer is hidden.
+function describeSelection(modal, folder, selected) {
+     const line = modal.querySelector('#folder-manager-multi');
+     if (!line || !selected.length) return;
+     const n = selected.length;
+     if (selected.includes(String(folder.id))) {
+          line.textContent =
+               n === 1
+                    ? 'This folder is selected'
+                    : `This folder and ${n - 1} additional folder${n - 1 === 1 ? '' : 's'} selected (${n} total)`;
+     } else {
+          line.textContent = `${n} other folder${n === 1 ? '' : 's'} selected`;
+     }
+     line.hidden = false;
+     modal.querySelectorAll('.fm-footer .fm-about').forEach((el) => (el.hidden = true));
+}
+
+// Fills one move row's folder list, blocks impossible destinations, and moves
+// `ids` on click or Enter. With a summary element, it shows how many folders
+// and bookmarks the move takes along once a valid destination is picked.
+async function wireOneMoveRow(modal, { btn, select, ids, close, summary, move }) {
+     if (!btn || !select) return;
+     await deps.fillFolderSelect(select, { placeholder: 'Select folder…' });
+     select.value = '';
+     if (!ids.length) return; // nothing selected: row stays greyed out
+     select.disabled = false;
 
      const blocked = new Set();
      // Collects a folder and every folder inside it (can't move into those).
@@ -220,7 +274,7 @@ async function wireMoveRow(modal, folder, close) {
           blocked.add(String(n.id));
           (n.children || []).forEach(addFolders);
      };
-     // Totals for a multi-folder move: every folder (nested ones too) and every bookmark.
+     // Totals for the summary: every folder (nested ones too) and every bookmark.
      let movingFolders = 0;
      let movingBookmarks = 0;
      // Counts a subtree's folders and bookmarks into the totals.
@@ -236,35 +290,21 @@ async function wireMoveRow(modal, folder, close) {
           addFolders(node);
           count(node);
      }
-     // Several folders: the pop-up is about the selection, not just the folder
-     // that was right-clicked. Say how many are selected under the title and drop
-     // the one-folder footer (location and contents). The move summary appears
-     // once a valid destination is picked, since only then is a move on the table.
-     const summary = modal.querySelector('#folder-manager-move-summary');
-     if (ids.length > 1) {
-          const multi = modal.querySelector('#folder-manager-multi');
-          if (multi) {
-               const more = ids.length - 1;
-               multi.textContent = `This folder and ${more} additional folder${more === 1 ? '' : 's'} selected (${ids.length} total)`;
-               multi.hidden = false;
-          }
-          modal.querySelectorAll('.fm-footer .fm-about').forEach((el) => (el.hidden = true));
-          // A divider sets the multi-folder Move apart from the one-folder actions above.
-          modal.querySelector('.bm-move-row')?.classList.add('fm-multi-move');
-          if (summary) summary.innerHTML = `This action will move <b>${plural(movingFolders, 'folder')}</b> and <b>${plural(movingBookmarks, 'bookmark')}</b>.`;
-     }
      for (const opt of select.options) {
           if (opt.value && blocked.has(opt.value)) opt.disabled = true;
      }
-     select.value = '';
+     if (summary) {
+          summary.innerHTML = `This action will move <b>${plural(movingFolders, 'folder')}</b> and <b>${plural(movingBookmarks, 'bookmark')}</b>.`;
+     }
 
      // Purpose: enable Move only once a valid destination folder is picked.
      const update = () => {
           const opt = select.selectedOptions[0];
           btn.disabled = !select.value || !!opt?.disabled;
           btn.title = btn.disabled ? 'Pick a destination folder first' : '';
-          if (summary && ids.length > 1) summary.hidden = btn.disabled;
+          if (summary) summary.hidden = btn.disabled;
      };
+     update();
      select.addEventListener('change', update);
      select.addEventListener('keydown', (e) => {
           if (e.key === 'Enter' && !btn.disabled) {
@@ -276,7 +316,6 @@ async function wireMoveRow(modal, folder, close) {
           if (btn.disabled) return;
           const target = select.value;
           close();
-          if (ids.length > 1) await deps.moveFolders(ids, target);
-          else await deps.moveFolder(String(folder.id), target);
+          await move(target);
      });
 }

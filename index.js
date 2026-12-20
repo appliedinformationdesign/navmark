@@ -52,6 +52,7 @@ import {
      getBookmarkUsage,
      summarizeUsage,
      usageStatsHtml,
+     usageLineHtml,
      getRecordingState,
      MODE_KEY,
 } from './utils/usageStats.js';
@@ -2657,6 +2658,13 @@ function initUsageCache() {
 }
 initUsageCache();
 
+// The Bookmark Manager's one small usage line ("12 opens · 3 per month · last
+// opened 5 days ago"), or '' while bookmark use is off.
+function usageLineFor(b) {
+     if (!usageCache || !b || usageOff) return '';
+     return usageLineHtml(summarizeUsage(usageCache, b));
+}
+
 // Purpose: the Opens | Per month | Since last strip for one bookmark ('' until counts load or while off).
 function usageStripFor(b) {
      if (!usageCache || !b || usageOff) return ''; // hidden while click history is off
@@ -4847,6 +4855,13 @@ function renderManageHtml(b) {
       <button id="bookmark-save" class="bm-btn bm-btn-primary bm-btn-block">Save and Close</button>
       <button id="bookmark-open" class="bm-btn bm-btn-block">Open This Bookmark</button>
       <button id="bookmark-delete" class="bm-btn bm-btn-danger bm-btn-block">Delete This Bookmark</button>
+      ${usageLineFor(b) || (usageOff ? '<div class="bm-usage-line">Bookmark use is off. Turn it on in Settings or My Bookmark Use.</div>' : '')}
+      <div class="bm-row-two bm-move-row">
+        <button id="bookmark-move-btn" class="bm-btn bm-btn-primary">Move This Bookmark to…</button>
+        <select id="bookmark-move-combined" class="bm-select" aria-label="Destination folder for this bookmark">
+          <option value="">Select folder...</option>
+        </select>
+      </div>
     </div>
 
     <div class="bm-section bm-section-selected">
@@ -4855,10 +4870,8 @@ function renderManageHtml(b) {
         <button id="modal-delete-all-marked" class="bm-btn bm-btn-danger">Delete All Selected</button>
       </div>
       <div class="bm-row-two bm-move-row">
-        <button id="bookmark-move-btn" class="bm-btn bm-btn-primary">
-          Move This Bookmark to…
-        </button>
-        <select id="bookmark-move-combined" class="bm-select" aria-label="Destination folder">
+        <button id="bookmark-move-selected-btn" class="bm-btn bm-btn-primary">Move Selected Bookmarks to…</button>
+        <select id="bookmark-move-selected" class="bm-select" aria-label="Destination folder for the selected bookmarks">
           <option value="">Select folder...</option>
         </select>
       </div>
@@ -4874,7 +4887,6 @@ function renderManageHtml(b) {
       <div class="bm-usage-head">
         <button type="button" id="bookmark-click-history" class="nm-btn" title="See every bookmark's use, sorted">My Bookmark Use</button>
       </div>
-      ${usageStripFor(b) || (usageOff ? '<div class="bm-usage-off">Bookmark use is off. Turn it on in Settings or My Bookmark Use.</div>' : '')}
     </div>
   </div>`;
 }
@@ -5151,90 +5163,63 @@ function looksLikeUnbracketedIPv6Url(raw) {
      return host.includes('::') || colons >= 2;
 }
 
-// Wires the Bookmark Manager's move row: the button reads as a sentence that the
-// folder list finishes ("Move N Selected Bookmarks to… [folder]"); it stays greyed out until a folder is picked.
+// Wires the Bookmark Manager's two move rows, which are always both shown:
+// "Move This Bookmark to…" (top section, just this bookmark) and
+// "Move N Selected Bookmarks to…" (selected section, greyed out while nothing
+// is selected). Each button stays greyed out until its folder list has a pick.
 async function wireMoveControls({ modal, bookmark }) {
-     const moveSelect = modal.querySelector('#bookmark-move-combined');
-     const moveBtn = modal.querySelector('#bookmark-move-btn');
-
-     if (!moveSelect || !moveBtn || !bookmark?.id) return;
-
-     // Prevent double-wiring if this function is ever called twice for the same modal
-     if (modal.__moveControlsWired) return;
+     if (!bookmark?.id || modal.__moveControlsWired) return; // wire once per pop-up
      modal.__moveControlsWired = true;
 
-     await populateFolderDropdownTreeAlpha(moveSelect, { placeholder: 'Select folder…' });
-
-     // Ensure we start from "no destination chosen"
-     moveSelect.value = '';
-     moveSelect?.focus?.(); //autofocus folder dropdown on open...
-
-     moveBtn.disabled = true;
-     moveBtn.title = 'Pick a destination folder first';
-
-     // Current folder id (don't allow moving into the same folder)
+     // Current folder id (moving into the same folder does nothing)
      const curFolderId = String(
           typeof currentFolderId !== 'undefined' && currentFolderId
                ? currentFolderId
                : bookmark.parentId || '1'
      );
+     const { markedBookmarks } = await chrome.storage.local.get(['markedBookmarks']);
+     const marked = markedBookmarks || {};
+     const selectedIds = (currentFolder?.bookmarks || []).map((b) => b.id).filter((id) => marked[id]);
 
-     // A folder is a valid move target if one is picked and it isn't this folder.
-     const isValidFolder = (id) => !!id && String(id) !== curFolderId;
-
-     // Purpose: enable Move only once a destination folder (other than this one) is picked.
-     const updateMoveEnabled = () => {
-          moveBtn.disabled = !isValidFolder(moveSelect.value);
-          moveBtn.title = moveBtn.disabled ? 'Pick a destination folder first' : '';
+     // One row: fill its folder list, enable its button once a folder other than
+     // this one is picked, and move these ids on click or Enter.
+     const wireRow = async (btn, select, ids) => {
+          if (!btn || !select) return;
+          await populateFolderDropdownTreeAlpha(select, { placeholder: 'Select folder…' });
+          select.value = '';
+          const noIds = ids.length === 0;
+          select.disabled = noIds;
+          // Purpose: enable Move only once a destination folder (other than this one) is picked.
+          const update = () => {
+               btn.disabled = noIds || !select.value || String(select.value) === curFolderId;
+               btn.title = noIds
+                    ? 'Select bookmarks first: Ctrl/Cmd-click them in the grid'
+                    : btn.disabled
+                      ? 'Pick a destination folder first'
+                      : '';
+          };
+          update();
+          select.addEventListener('change', update);
+          btn.addEventListener('click', async () => {
+               if (btn.disabled) return;
+               await doMoveBookmarks(ids, select.value, { modal });
+          });
+          select.addEventListener('keydown', (e) => {
+               if (e.key === 'Enter' && !btn.disabled) {
+                    e.preventDefault();
+                    btn.click();
+               }
+          });
      };
 
-     // Compute single vs multi move once, then wire the click
-     chrome.storage.local.get(['markedBookmarks'], ({ markedBookmarks }) => {
-          const marked = markedBookmarks || {};
-          const folderBookmarkIds = currentFolder?.bookmarks?.map((b) => b.id) || [];
-          const validMarkedIds = folderBookmarkIds.filter((id) => marked[id]);
-
-          const isThisMarked = !!marked[bookmark.id];
-          const useMarked = validMarkedIds.length > 0 && isThisMarked;
-
-          if (useMarked) {
-               const n = validMarkedIds.length;
-               moveBtn.textContent = `Move ${n} Selected Bookmark${n > 1 ? 's' : ''} to…`;
-               moveBtn.dataset._ids = JSON.stringify(validMarkedIds);
-          } else {
-               moveBtn.textContent = 'Move This Bookmark to…';
-               moveBtn.dataset._ids = JSON.stringify([bookmark.id]);
-               // Moving only this bookmark: the row belongs with the other
-               // this-bookmark actions, above the selected-bookmarks line.
-               const row = moveBtn.closest('.bm-move-row');
-               modal.querySelector('.bm-section-this')?.appendChild(row);
-          }
-
-          // After label/ids are set, update enabled state
-          updateMoveEnabled();
-     });
-
-     // Change enables/disables
-     moveSelect.addEventListener('change', updateMoveEnabled);
-
-     // Click performs the move
-     moveBtn.addEventListener('click', async () => {
-          if (moveBtn.disabled) return;
-
-          const targetFolderId = moveSelect.value;
-          const ids = JSON.parse(moveBtn.dataset._ids || '[]');
-          if (!ids.length) return;
-
-          await doMoveBookmarks(ids, targetFolderId, { modal });
-     });
-
-     // Enter triggers move
-     moveSelect.addEventListener('keydown', (e) => {
-          if (e.key === 'Enter' && !moveBtn.disabled) {
-               e.preventDefault();
-               moveBtn.click();
-          }
-     });
+     const selBtn = modal.querySelector('#bookmark-move-selected-btn');
+     if (selBtn && selectedIds.length) {
+          const n = selectedIds.length;
+          selBtn.textContent = `Move ${n} Selected Bookmark${n > 1 ? 's' : ''} to…`;
+     }
+     await wireRow(modal.querySelector('#bookmark-move-btn'), modal.querySelector('#bookmark-move-combined'), [bookmark.id]);
+     await wireRow(selBtn, modal.querySelector('#bookmark-move-selected'), selectedIds);
+     modal.querySelector('#bookmark-move-combined')?.focus?.(); // as before: folder list focused on open
 }
 
 // Moves bookmarks to the end of the target folder, clears their selection marks,
