@@ -38,6 +38,7 @@ const EXCLUDE_NAMES = new Set([
   'package-lock.json',
   'node_modules',
   'CLAUDE.md',
+  'docs',                       // roadmap and mockups, not part of the extension
   'manifest.firefox.json',      // handled separately — not copied as-is
 ]);
 
