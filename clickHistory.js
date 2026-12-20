@@ -39,18 +39,18 @@ const COLUMNS = [
      {
           key: 'opens',
           label: 'Opened',
-          tip: 'Times you opened this bookmark from Navmark in the chosen period. "Ever" = since counting started. Periods count whole weeks.',
+          tip: 'Total bookmark opens in selected period since start.',
      },
      {
           key: 'perWeek',
           label: 'Per week',
-          tip: 'Opens divided by weeks since you saved the bookmark, or since counting started if later. Never divides by less than 1 week, so a new bookmark is not overstated. Appears after 7 days of counting.',
+          tip: 'Bookmark opens divided by complete weeks since start.',
      },
      { key: 'lastOpened', label: 'Last opened', tip: 'High to low = most recently opened first.' },
      {
           key: 'busyWeek',
           label: 'Last busy week',
-          tip: 'The most recent week (Sunday to Saturday) in which you opened this bookmark 3 or more times. One or two "just checking" opens don\'t count.',
+          tip: 'Most recent Sun. to Sat. week with 3 or more opens.',
      },
 ];
 // Periods for the Opened column (days).
@@ -158,7 +158,7 @@ function summaryText(rows, since) {
      const total = rows.length;
      const used = rows.filter((r) => r.s.opens > 0).length;
      // The 7-day per-week wait is explained in the Per week tooltip, not here.
-     return `Bookmark use from Navmark on this computer: ${used} of ${total} bookmarks opened since ${formatShortDate(since)}.`;
+     return `Bookmark use from Navmark on this computer: ${used} of ${total} bookmarks opened since start (${formatShortDate(since)}).`;
 }
 
 // Purpose: close the pop-up and undo the page scroll lock.

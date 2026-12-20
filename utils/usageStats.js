@@ -224,13 +224,14 @@ export function summarizeUsage(data, bookmark, now = Date.now()) {
      const opens = Number(it?.n) || 0;
      const last = Number(it?.last) || 0;
 
-     // Per week: opens over the weeks since the later of "saved" and "counting started",
-     // never less than one week so a brand-new bookmark doesn't read as a huge rate.
+     // Per week: opens over the COMPLETE weeks since start (the later of "saved" and
+     // "counting started"), never less than one week so a brand-new bookmark doesn't
+     // read as a huge rate.
      const countingDays = (now - since) / DAY_MS;
      let perWeek = null;
      if (countingDays >= PER_WEEK_MIN_DAYS) {
           const start = Math.max(since, Number(bookmark?.dateAdded) || 0);
-          perWeek = opens / Math.max(1, (now - start) / WEEK_MS);
+          perWeek = opens / Math.max(1, Math.floor((now - start) / WEEK_MS));
      }
 
      // Weekly counts: last week with 3+ opens, and opens in the last 4 weeks (this week + 3 before).
@@ -311,7 +312,7 @@ export function usageStatsHtml(s) {
      else if (s.daysSinceLast === 0) { lastVal = 'today'; lastLbl = 'last opened'; }
      else if (s.daysSinceLast === 1) { lastVal = '1'; lastLbl = 'day since last'; }
      else lastVal = String(s.daysSinceLast);
-     const pmTitle = pm == null ? perWeekPendingTip(s.trackingSince) : 'Opens per week since saved (or since counting started), never divided by less than 1 week';
+     const pmTitle = pm == null ? perWeekPendingTip(s.trackingSince) : 'Bookmark opens divided by complete weeks since start';
      return `
 <div class="nm-usage" title="Opens from Navmark on this computer, counted since ${formatShortDate(s.trackingSince)}">
   <div class="nm-usage__cell"><b>${s.opens}</b><span>${s.opens === 1 ? 'open' : 'opens'}</span></div>
