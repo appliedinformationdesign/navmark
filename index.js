@@ -2993,6 +2993,13 @@ initFolderManager({
      exportFolder: exportBookmarksOf, // reads the folder fresh from Chrome
      fillFolderSelect: populateFolderDropdownTreeAlpha,
      moveFolder: changeFolderLocation,
+     moveFolders: moveGroupIntoFolder, // skips a target inside a moving folder, unmarks, redraws once
+     // Selected folders shown on this page (folder ids in markedBookmarks).
+     selectedFolderIds: async () => {
+          const { markedBookmarks } = await chrome.storage.local.get(['markedBookmarks']);
+          const marked = markedBookmarks || {};
+          return (currentFolder?.folders || []).map((f) => String(f.id)).filter((id) => marked[id]);
+     },
      escapeHtml,
 });
 
