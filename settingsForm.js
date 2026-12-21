@@ -3,11 +3,10 @@
 // Navmark by Applied Information Design · https://appliedinformationdesign.com
 
 // settingsForm.js
-// The Settings form, shared by two places:
-//   - options.html (the full Settings page)
-//   - the Settings panel that slides in over the right side of index.html
-// Both call renderSettingsForm(container). The markup and all the wiring live
-// only here, so a new setting is added once and shows up in both places.
+// The Settings form, shown in the Settings panel that slides in over the right
+// side of index.html (settingsPanel.js calls renderSettingsForm(container)).
+// The markup and all the wiring live here. (It used to be shared with a
+// separate options.html page, which was retired as a duplicate.)
 //
 // "Live preview": every control saves as soon as it changes. Theme and
 // background are applied straight to the current page. Other open Navmark
@@ -373,7 +372,7 @@ function setupBackgroundImage(root) {
 }
 
 // How many columns the grid shows right now (Auto mode), or a fallback
-// when there is no grid on this page (the full Settings page).
+// when there is no grid on the page.
 function currentGridColumnCount() {
      const grid = document.getElementById('bookmark-grid');
      if (!grid) return GRID_FALLBACK_COLUMNS;

@@ -5,7 +5,7 @@
 // messageRouter.js — one listener for the messages Navmark's pages and the
 // background script send each other (chrome.runtime.sendMessage). Each page
 // passes in handlers for the message types it cares about; unknown types go to
-// onOther. Used by index.js and options.js.
+// onOther. Used by index.js.
 
 // Installs the listener and calls the matching handler for each message type:
 // bookmark changes, settings and grid columns, theme, and background color.

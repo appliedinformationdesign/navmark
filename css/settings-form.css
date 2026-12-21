@@ -3,7 +3,7 @@
    Navmark by Applied Information Design · https://appliedinformationdesign.com */
 
 /* Settings form controls (settingsForm.js), used by the Settings panel
-   and the full Settings page. Controls are sized to their content. */
+   (the only Settings screen). Controls are sized to their content. */
 
 /* Shared look for the "soft" controls below: a light top-to-bottom
    gradient, a hairline border, a small drop shadow and a faint top
@@ -329,27 +329,4 @@
   white-space: nowrap;
   overflow: hidden;
   cursor: pointer;
-}
-
-/* Full Settings page: labels sit left of controls, so line the hint up
-   under the controls (on narrow windows the rows stack instead). */
-@media (min-width: 641px) {
-  .options-container .settings-form .setting-hint {
-    margin-left: 270px;
-  }
-
-  /* A button under a control (Erase all bookmark use) lines up with the controls too */
-  .options-container .settings-form .ctl-under {
-    flex-basis: 100%;
-    margin-left: 270px;
-  }
-
-  .options-container .settings-form #click-history-hint {
-    max-width: 340px;
-  }
-
-  /* Keep the start-folder list beside its label */
-  .options-container .settings-form select#default-folder-select {
-    max-width: 320px;
-  }
 }

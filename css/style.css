@@ -676,7 +676,7 @@ border-radius:8px;
 /* Sections */
 
 
-/*in options.html*/
+/* Settings form controls (the old options.html page is gone; these now style the Settings panel) */
 
 
 #default-folder-select,
@@ -1227,7 +1227,7 @@ background-color: var(--background-color-alt);
 :root[data-theme="dark"] .brand-for-light,
 :root:not([data-theme="dark"]) .brand-for-dark { display: none !important; }
 
-/* for options.html return button */
+/* How-To page "Back" button */
 #return-floating {
   position: fixed;
   top: 20px;
@@ -1615,7 +1615,7 @@ body.dark .keycap {
 }
 
 
-/* for options.html */
+/* inline icon in text */
 .inline-icon{
   display: inline-block;
   height: 1.8em;

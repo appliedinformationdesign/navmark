@@ -84,7 +84,7 @@ function copyDir(src, dest) {
 
 // ── HTML injection (Firefox only) ─────────────────────────────────────────────
 
-const HTML_FILES = ['index.html', 'options.html', 'howto.html', 'popup.html'];
+const HTML_FILES = ['index.html', 'howto.html', 'popup.html'];
 
 // Firefox build only: adds browser-compat.js as the first script and
 // css/firefox-overrides.css as the last stylesheet in each extension page.
