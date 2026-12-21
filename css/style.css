@@ -1710,6 +1710,25 @@ body.dark .keycap {
   text-shadow: 0 2px 8px rgba(0,0,0,0.55);
 }
 
+/* Split count (folders below A to Z): "☆ 4" over "📁 3", icons the size of the digits */
+.drag-ghost-multi .ghost-count-split{
+  flex-direction: column;
+  gap: 2px;
+  font-size: 34px;
+}
+.drag-ghost-multi .ghost-count-split > div{
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  line-height: 1;
+}
+.drag-ghost-multi .ghost-count-split svg{
+  width: 30px;
+  height: 30px;
+  fill: currentColor;
+  filter: drop-shadow(0 2px 4px rgba(0,0,0,0.55));
+}
+
 /* ──────────────────────────────────────────────
    Bookmark Hover Card (Discoverability)
    Purpose: hint + URL confirmation + one CTA

@@ -1704,7 +1704,14 @@ function startGroupDrag(e, ids) {
           document.querySelectorAll(sel).forEach((el) => el.classList.add('drag-selected'));
      });
      if (activeDragGhost) activeDragGhost.remove();
-     activeDragGhost = buildMultiDragGhost(ids.length);
+     // With folders below A to Z, a grid drop moves only the bookmarks, so the
+     // drag image shows the two counts apart ("4 ☆ / 3 📁") when both are in the group.
+     let split = null;
+     if (!foldersInGrid()) {
+          const folders = ids.filter((id) => document.querySelector(`.grid-folder[data-folder-id="${CSS.escape(id)}"]`)).length;
+          if (folders && folders < ids.length) split = { bookmarks: ids.length - folders, folders };
+     }
+     activeDragGhost = buildMultiDragGhost(ids.length, split);
      try {
           e.dataTransfer.setDragImage(activeDragGhost, 80, 80);
      } catch {}
@@ -1723,8 +1730,9 @@ function endGroupDrag() {
 //Build a multi-drag preview (stack + badge)
 // --------------------
 // Builds the drag image shown when several selected bookmarks are dragged
-// together: stacked cards with the total count in the middle.
-function buildMultiDragGhost(count) {
+// together: stacked cards with the total count in the middle, or, when `split`
+// = { bookmarks, folders } is given, a star line and a folder line with each count.
+function buildMultiDragGhost(count, split = null) {
      const n = Math.max(1, Number(count) || 1);
 
      const wrap = document.createElement('div');
@@ -1742,7 +1750,15 @@ function buildMultiDragGhost(count) {
      // Big centered total count (NOT count-1)
      const countEl = document.createElement('div');
      countEl.className = 'ghost-count';
-     countEl.textContent = String(n);
+     if (split) {
+          // Same star and folder shapes as the Compact folder-card counts (compactCountHtml).
+          const STAR = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8-4.3-4.1 5.9-.9z"/></svg>';
+          const FOLDER = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6.5h6l2 2h10v10.5H3z"/></svg>';
+          countEl.classList.add('ghost-count-split');
+          countEl.innerHTML = `<div>${STAR}${Number(split.bookmarks)}</div><div>${FOLDER}${Number(split.folders)}</div>`;
+     } else {
+          countEl.textContent = String(n);
+     }
      wrap.appendChild(countEl);
 
      document.body.appendChild(wrap);
@@ -3028,7 +3044,7 @@ initFolderManager({
      exportFolder: exportBookmarksOf, // reads the folder fresh from Chrome
      fillFolderSelect: populateFolderDropdownTreeAlpha,
      moveFolder: changeFolderLocation,
-     moveFolders: moveGroupIntoFolder, // skips a target inside a moving folder, unmarks, redraws once
+     moveFolders: moveGroupIntoFolder, // skips a target inside a moving folder, keeps selection, redraws once
      // Selected folders shown on this page (folder ids in markedBookmarks).
      selectedFolderIds: async () => {
           const { markedBookmarks } = await chrome.storage.local.get(['markedBookmarks']);
@@ -3292,12 +3308,17 @@ document.addEventListener('dragstart', clearMovedMark, true);
 // (several selected bookmarks, or nothing of ours is being dragged).
 function gridGapForDrag(e) {
      if (e.dataTransfer?.types?.includes('application/x-bookmark-ids')) {
-          // A group: placeable in the grid unless it holds folders and folders
-          // are listed below A to Z (those only drop into folders).
+          // A group: placeable in the grid. With folders listed below A to Z,
+          // a grid drop moves only the group's bookmarks (moveGroup leaves the
+          // folders, and their saved In grid spots, alone), so it needs at least one.
           const group = currentDragGroup;
           if (!group) return null;
-          const hasFolder = group.some((id) => document.querySelector(`.grid-folder[data-folder-id="${CSS.escape(id)}"]`));
-          if (hasFolder && !foldersInGrid()) return null;
+          if (!foldersInGrid()) {
+               const hasBookmark = group.some((id) =>
+                    document.querySelector(`#bookmark-grid > .bookmark-card[data-bookmark-id="${CSS.escape(id)}"]`)
+               );
+               if (!hasBookmark) return null;
+          }
           const gap = findGridGap(e.clientX, e.clientY, null);
           if (gap && group.includes(gap.targetId)) gap.noop = true;
           return gap;
@@ -3462,7 +3483,7 @@ async function bindFolderDragAndDrop(folderCard, folder) {
 }
 
 // Moves a dragged group (bookmark and folder ids) into a folder: bookmarks go to
-// its end in their group order, folders move inside it. A folder can't go into
+// its end in their group order, folders move inside it, and all stay selected. A folder can't go into
 // itself or one of its own subfolders: those stay put, with a short notice.
 // Then redraws the current folder.
 async function moveGroupIntoFolder(ids, targetFolderId) {
@@ -3498,7 +3519,7 @@ async function moveGroupIntoFolder(ids, targetFolderId) {
                await chrome.storage.local.set({ [orderKey]: order });
           }
      }
-     await unmarkIds(ids); // moved items arrive unselected in their new folder
+     // Moved items stay selected (Miles, Dec 20), so they can be dragged on from the new folder.
      // Redraw from a fresh tree (same as changeFolderLocation), so folder cards
      // that left and the target's counts are current; waits for dragend first.
      const treeNodes = await chrome.bookmarks.getTree();
@@ -3510,14 +3531,6 @@ async function moveGroupIntoFolder(ids, targetFolderId) {
           const what = skipped.length === 1 ? `The "${skipped[0]}" folder` : `${skipped.length} folders`;
           nmNotice(`${what} can't go inside ${skipped.length === 1 ? 'itself' : 'themselves'} and stayed where ${skipped.length === 1 ? 'it was' : 'they were'}.`);
      }
-}
-
-// Removes these ids from the saved selection marks.
-async function unmarkIds(ids) {
-     const { markedBookmarks } = await chrome.storage.local.get(['markedBookmarks']);
-     const marked = { ...(markedBookmarks || {}) };
-     ids.forEach((id) => delete marked[String(id)]);
-     await chrome.storage.local.set({ markedBookmarks: marked });
 }
 
 // how long to show the visual fade - currently transitions blocked to avoid user slow down
@@ -3763,7 +3776,7 @@ async function renderBreadcrumb(folder, bookmarksTree) {
                               );
                               el?.remove();
                          });
-                         await unmarkIds(movedIds); // arrive unselected in their new folder
+                         // Moved items stay selected (Miles, Dec 20), so they can be dragged on from there.
                          // Folders in the group: redraw so their cards and counts update
                          const movedFolder = movedIds.some((id) =>
                               document.querySelector(`.grid-folder[data-folder-id="${CSS.escape(id)}"]`)
@@ -4283,7 +4296,7 @@ function populateBookmarkMap(folder, parentId = null) {
 let lastRefreshTime = 0;
 let lastRefreshFolderId = null;
 // Re-reads the bookmark tree and redraws a folder (default: the current one).
-// Also drops saved selection marks for bookmarks that no longer exist and skips
+// Also drops saved selection marks for items that no longer exist and skips
 // repeat calls for the same folder within a short time.
 async function refreshBookmarkTreeAndRender(folderId = currentFolderId) {
      ////clean up no longer stored marks
@@ -5755,23 +5768,28 @@ function placeOverManager(dialog, managerEl) {
      });
 }
 
-// Forgets selection marks for bookmarks and folders not in the current folder
-// (including deleted ones), so the saved list doesn't grow stale.
+// Forgets selection marks for bookmarks and folders that no longer exist, so the
+// saved list doesn't grow stale. Marks on items in other folders stay: moved items
+// keep their selection (Miles, Dec 20), and Esc still clears everything.
 function cleanMarkedBookmarksForCurrentFolder() {
-     chrome.storage.local.get('markedBookmarks', ({ markedBookmarks }) => {
-          const marked = markedBookmarks || {};
-          const visibleIds = [...(currentFolder?.bookmarks || []), ...(currentFolder?.folders || [])].map(
-               (n) => n.id
+     chrome.storage.local.get('markedBookmarks', async ({ markedBookmarks }) => {
+          const ids = Object.keys(markedBookmarks || {});
+          if (!ids.length) return;
+          const alive = await Promise.all(
+               ids.map((id) =>
+                    chrome.bookmarks.get(id).then(
+                         () => true,
+                         () => false // deleted
+                    )
+               )
           );
-
-          const cleaned = {};
-          for (const id of visibleIds) {
-               if (marked[id]) {
-                    cleaned[id] = true;
-               }
-          }
-
-          chrome.storage.local.set({ markedBookmarks: cleaned });
+          const gone = ids.filter((_, i) => !alive[i]);
+          if (!gone.length) return;
+          // Re-read so a mark made while checking isn't lost.
+          const { markedBookmarks: latest } = await chrome.storage.local.get('markedBookmarks');
+          const cleaned = { ...(latest || {}) };
+          gone.forEach((id) => delete cleaned[id]);
+          await chrome.storage.local.set({ markedBookmarks: cleaned });
      });
 }
 
