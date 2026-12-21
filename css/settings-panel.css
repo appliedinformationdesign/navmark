@@ -132,10 +132,6 @@
   font-size: 0.9em;
 }
 
-.settings-panel-fullpage {
-  color: var(--color-text);
-}
-
 .settings-panel-version {
   color: var(--color-text-light);
 }

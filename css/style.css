@@ -676,7 +676,7 @@ border-radius:8px;
 /* Sections */
 
 
-/*in options.html*/
+/* Settings form controls (the old options.html page is gone; these now style the Settings panel) */
 
 
 #default-folder-select,
@@ -1227,7 +1227,7 @@ background-color: var(--background-color-alt);
 :root[data-theme="dark"] .brand-for-light,
 :root:not([data-theme="dark"]) .brand-for-dark { display: none !important; }
 
-/* for options.html return button */
+/* How-To page "Back" button */
 #return-floating {
   position: fixed;
   top: 20px;
@@ -1615,7 +1615,7 @@ body.dark .keycap {
 }
 
 
-/* for options.html */
+/* inline icon in text */
 .inline-icon{
   display: inline-block;
   height: 1.8em;
@@ -1661,6 +1661,16 @@ body.dark .keycap {
   margin: 0;             /* important so it aligns vertically */
 }
 
+/* How-To header: small "Support Navmark" coffee link on the right.
+   An <a> with the shared .nm-btn raised look (buttons.css). */
+.howto-coffee{
+  display: inline-block;
+  white-space: nowrap;
+  text-decoration: none;
+  font-size: 13px;
+  padding: 5px 10px;
+}
+
 
 /* multidrag css multi drag*/
 
@@ -1698,6 +1708,25 @@ body.dark .keycap {
   font-weight: 800;
   color: rgba(255,255,255,0.95);
   text-shadow: 0 2px 8px rgba(0,0,0,0.55);
+}
+
+/* Split count (folders below A to Z): "☆ 4" over "📁 3", icons the size of the digits */
+.drag-ghost-multi .ghost-count-split{
+  flex-direction: column;
+  gap: 2px;
+  font-size: 34px;
+}
+.drag-ghost-multi .ghost-count-split > div{
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  line-height: 1;
+}
+.drag-ghost-multi .ghost-count-split svg{
+  width: 30px;
+  height: 30px;
+  fill: currentColor;
+  filter: drop-shadow(0 2px 4px rgba(0,0,0,0.55));
 }
 
 /* ──────────────────────────────────────────────

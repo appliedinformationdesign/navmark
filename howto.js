@@ -23,7 +23,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     });
   }
 
-  // Apply theme (matches your options behavior)
+  // Apply theme (same as the main Navmark page)
   try {
     const { theme } = await chrome.storage.sync.get('theme');
     applyThemeSetting(theme || 'light');
@@ -38,7 +38,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     document.querySelectorAll('.firefox-only').forEach(el => { el.hidden = false; });
   }
 
-  // Apply background color / image (same logic as loadBackgroundTheme in options.js)
+  // Apply background color / image (same saved values the Settings panel writes)
   const savedImage = localStorage.getItem('backgroundImage');
   const savedColor = localStorage.getItem('customBackgroundColor');
   if (savedImage) {

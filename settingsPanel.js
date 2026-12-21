@@ -7,15 +7,16 @@
 // (it overlays the grid; nothing moves underneath). Every change applies
 // right away, so the page behind it is the live preview.
 // Closes with the X button, the Escape key, or a click anywhere outside it.
-// The form itself comes from settingsForm.js, shared with options.html.
+// The form itself comes from settingsForm.js. This panel is the only Settings
+// screen (the old separate options.html page was retired).
 
 import { renderSettingsForm } from './settingsForm.js';
 
 let panel = null;
 let returnFocusTo = null;
 
-// Builds the panel once (header with ×, body for the form, footer with a link to
-// the full Settings page and the version) and wires Esc and click-outside to close it.
+// Builds the panel once (header with ×, body for the form, footer with the
+// version) and wires Esc and click-outside to close it.
 function buildPanel() {
      panel = document.createElement('aside');
      panel.id = 'settings-panel';
@@ -31,7 +32,6 @@ function buildPanel() {
           </div>
           <div class="settings-panel-body"></div>
           <div class="settings-panel-footer">
-               <a href="options.html" class="settings-panel-fullpage">Open the full Settings page</a>
                <span class="settings-panel-version"></span>
           </div>`;
      document.body.appendChild(panel);
