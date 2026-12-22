@@ -39,6 +39,13 @@ SVG icon bundled inside the extension (`loadSvgInto` in `index.js`).
   scripts shipped inside the extension can run. No remote code, no `eval`.
   `img-src` allows images only from the extension itself and Google's icon hosts
   (plus appliedinformationdesign.com, which is currently unused).
+- **Firefox data declaration** (`manifest.firefox.json`): Firefox asks every
+  add-on to declare any data that leaves the browser, even when it goes to a
+  service the user picks rather than to the developer. Navmark declares the
+  three items in the table above: `browsingActivity` (website names sent to
+  Google's favicon service for site icons), `searchTerms` (web searches you
+  type), and `bookmarksInfo` (titles and links you choose to send with
+  Discover). None of it goes to the developer.
 
 ## Data Navmark keeps, all inside your browser
 
