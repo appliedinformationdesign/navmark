@@ -51,6 +51,9 @@ usage information, or personal data. Site icons can be loaded from the sites
 themselves or from Google's favicon service; you can turn that off in Settings
 to use locally generated letter icons instead.
 
+For every network request Navmark can make, and where it is in the code, see
+[PRIVACY.md](PRIVACY.md).
+
 ## License
 
 Copyright (C) 2025-2027 Miles Hochstein
