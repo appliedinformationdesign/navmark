@@ -1506,7 +1506,7 @@ function setupMessageRouterHandlers() {
                // created → surgical add (only if it's the current folder)
                if (action === 'created' && data?.parentId === cur) {
                     if (seenCreated(data.id)) {
-                         console.debug('[created] dedup hit, skipping insert for', data.id);
+                         if (DEV) console.debug('[created] dedup hit, skipping insert for', data.id);
                          return;
                     }
 
@@ -5016,7 +5016,7 @@ function closeBookmarkManagerModalFor(modalEl) {
      });
 
      // Optional debug: confirm nothing full-screen remains
-     console.debug(
+     if (DEV) console.debug(
           '[manage] leftovers?',
           document.querySelectorAll('#manage-bookmarks-modal, .modal-backdrop').length
      );
@@ -6667,7 +6667,7 @@ function tabMatchRank(q, t) {
                const id = Number(main.dataset.tabId);
                if (!Number.isFinite(id)) return;
 
-               console.debug('[tabs] open (global capture)', { id });
+               if (DEV) console.debug('[tabs] open (global capture)', { id });
 
                e.preventDefault();
                chrome.tabs.get(id, (t) => {
