@@ -6,7 +6,7 @@ code. It is written for people reviewing the code, and for AI assistants that
 people ask to review it.
 
 The plain-language policy is at
-https://appliedinformationdesign.com/navmark-privacy-and-terms/
+https://navmarkstartpage.com/navmark-privacy-and-terms/
 
 ## The claims
 
@@ -24,7 +24,7 @@ https://appliedinformationdesign.com/navmark-privacy-and-terms/
 | Web search | Only when you search from the top bar, or choose "Search selection" from the right-click menu. | Your search words to the engine you picked: DuckDuckGo, Google, Bing, Brave, or your browser's default engine (through `chrome.search.query`). | `runWebSearch()` and the engine list in `utils/searchEngines.js`; right-click item in `background.js`. |
 | Discover | Only when you open Discover and click Send. | The bookmark titles and links shown in the Discover box, plus your instructions, to the AI service you pick (ChatGPT, Perplexity, or Claude), in the address of a new tab. You can read and edit the text before sending. | `composeUrl()` in `aiEngines.js`; Send button in `aipublic.js`. |
 | Opening your bookmarks, tabs, and recent sites | When you click one. | Your browser opens that website, as it would from its own bookmarks bar. | `chrome.tabs.create` / `window.open` calls in `index.js`, `clickHistory.js`, `popup.js`, `background.js`. |
-| Links in the How-To page | When you click one. | Opens the linked page (GitHub, appliedinformationdesign.com, Buy Me a Coffee). | `howto.html`. |
+| Links in the How-To page | When you click one. | Opens the linked page (GitHub, navmarkstartpage.com, appliedinformationdesign.com, Buy Me a Coffee). | `howto.html`. |
 
 Nothing else in the code makes network requests. There is no `XMLHttpRequest`,
 `sendBeacon`, `WebSocket`, or `EventSource`, and the only `fetch()` loads an
