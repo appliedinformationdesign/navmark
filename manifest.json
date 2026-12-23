@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Navmark Start Page for Bookmarks and Tabs",
-  "version": "3.0",
+  "version": "3.0.1",
   "description": "Your bookmarks and tabs on every new tab. Privacy first. Search everything. Free, verifiable open source, no tracking.",
 
 "content_security_policy": {
