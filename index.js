@@ -2781,7 +2781,7 @@ function buildPreview(b, anchorEl) {
           title: shortTitle(b.title),
           detailsHtml: `<div class="bm-hovercard__url">${escapeHtml(shortUrl(b.url, 300))}</div>`,
           buttons: [{ label: 'Open in Bookmark Manager', run: (e) => showBookmarkModal(b, e) }],
-          tips: ['Right-click to edit · Drag to move', 'Ctrl/Cmd-click to select'],
+          tips: ['Click to open · Right-click to edit', 'Drag to move · Ctrl/Cmd-click to select'],
           onHide: disableHoverPreview,
           footerHtml: lastOpenedFor(b),
      });
