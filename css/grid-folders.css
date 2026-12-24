@@ -124,7 +124,7 @@
   text-overflow: ellipsis;
 }
 .grid-folder .gf-origin:empty { display: none; }
-/* Medium has no room for name + origin + counts: counts go (they're in the tooltip) */
+/* Medium has no room for name + origin + counts: counts go */
 :root[data-icon-size="medium"] .grid-folder.has-origin .gf-count { display: none; }
 /* Compact: smaller origin line */
 :root[data-icon-size="compact"] .grid-folder .gf-origin { font-size: 9px; }

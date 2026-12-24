@@ -2108,13 +2108,9 @@ function renderBookmarkCard(b, bookmarkGrid) {
   </div>
 `;
 
-     // Full title on hover. The Bookmark Manager pop-up already shows it, so the
-     // plain browser tooltip appears only when the user has hidden that pop-up.
-     // Matters most at Medium and Compact sizes, where titles are cut short.
-     card.addEventListener('mouseenter', () => {
-          if (hideHovercard) card.title = b.title || b.url;
-          else card.removeAttribute('title');
-     });
+     card.addEventListener('mouseenter', () =>
+          updateNameTooltip(card, card.querySelector('.bookmark-title'), b.title || b.url, hideHovercard)
+     );
 
      const editIcon = card.querySelector('.bookmark-edit-icon');
      if (editIcon) {
@@ -2159,7 +2155,7 @@ function renderBookmarkCard(b, bookmarkGrid) {
      bindContextMenu(card, b);
      bindDragAndDrop(card, b);
 
-     bindHoverManagerPreview(card, b);
+     bindHoverPopup(card, () => hideHovercard, () => buildPreview(b, card));
 
      return card;
 }
@@ -2325,12 +2321,7 @@ function bindDragAndDrop(card, b) {
           // --- Hovercard: kill + suppress during drag ---
           suppressHoverPreview = true;
 
-          if (hoverTimer) {
-               clearTimeout(hoverTimer);
-               hoverTimer = null;
-          }
-
-          removePreview();
+          cancelPreview();
           // ------------------------------------------------
 
           document
@@ -2525,8 +2516,17 @@ function removePreview() {
      activePreview = null;
 }
 
-// Places the hover pop-up to the right of and a little below the card, flipping
-// left or up so it stays on screen. Removes it if the card is gone.
+// Removes the hover pop-up and stops one that is about to appear.
+function cancelPreview() {
+     if (hoverTimer) clearTimeout(hoverTimer);
+     hoverTimer = null;
+     hoverTimerAnchorEl = null;
+     removePreview();
+}
+
+// Places the hover pop-up below the card's row, or above it when there is no room
+// below, so the cards to the left and right stay free to click and drag. In a window
+// too short for either, it goes beside the card. Removes it if the card is gone.
 function positionPreview(previewEl, anchorEl) {
      //keep hovercard from appearing with bookmark manager
      if (!anchorEl || !document.body.contains(anchorEl)) {
@@ -2542,23 +2542,28 @@ function positionPreview(previewEl, anchorEl) {
           return;
      }
 
-     // place to the right+below the card; clamp to viewport
-     const offsetX = 10;
-     const offsetY = 36;
-
      // first set to measure
      previewEl.style.left = '0px';
      previewEl.style.top = '0px';
 
+     const gap = 8; // between card and pop-up: small enough to cross before it hides
+     const edge = 8; // kept free at the window's edges
      const pr = previewEl.getBoundingClientRect();
-     let left = r.right + offsetX;
-     let top = r.top + offsetY;
-
      const vw = window.innerWidth;
      const vh = window.innerHeight;
 
-     if (left + pr.width > vw - 8) left = Math.max(8, r.left - pr.width - offsetX);
-     if (top + pr.height > vh - 8) top = Math.max(8, vh - pr.height - 8);
+     // Centered on the card, kept inside the window
+     let left = Math.max(edge, Math.min(r.left + (r.width - pr.width) / 2, vw - pr.width - edge));
+     let top;
+     if (r.bottom + gap + pr.height <= vh - edge) {
+          top = r.bottom + gap;
+     } else if (r.top - gap - pr.height >= edge) {
+          top = r.top - gap - pr.height;
+     } else {
+          left = r.right + gap;
+          if (left + pr.width > vw - edge) left = Math.max(edge, r.left - pr.width - gap);
+          top = Math.max(edge, Math.min(r.top, vh - pr.height - edge));
+     }
 
      previewEl.style.left = `${Math.round(left)}px`;
      previewEl.style.top = `${Math.round(top)}px`;
@@ -2567,6 +2572,21 @@ function positionPreview(previewEl, anchorEl) {
 /////////////////////////
 const KEY_HIDE_HOVERCARD = 'opt.hideHovercard';
 let hideHovercard = false;
+const KEY_HIDE_FOLDER_HOVERCARD = 'opt.hideFolderHovercard';
+let hideFolderHovercard = false; // the folder pop-up has its own setting
+
+// Loads the "hide the folder pop-up" setting and follows changes to it, from
+// Settings on this page or any other Navmark tab.
+function initFolderHovercardPref() {
+     chrome.storage.sync.get({ [KEY_HIDE_FOLDER_HOVERCARD]: false }, (res) => {
+          hideFolderHovercard = !!res[KEY_HIDE_FOLDER_HOVERCARD];
+     });
+     chrome.storage.onChanged.addListener((changes, area) => {
+          if (area !== 'sync' || !changes[KEY_HIDE_FOLDER_HOVERCARD]) return;
+          hideFolderHovercard = !!changes[KEY_HIDE_FOLDER_HOVERCARD].newValue;
+          if (hideFolderHovercard) removePreview();
+     });
+}
 
 // Loads the "hide the bookmark pop-up" setting and follows changes from Settings
 // (both the message and the storage change). See log #10 for the duplicate wiring.
@@ -2679,11 +2699,25 @@ function lastOpenedFor(b) {
      return lastOpenedLineHtml(summarizeUsage(usageCache, b));
 }
 
-// Builds and shows the bookmark hover pop-up: title, URL, last-opened line, Bookmark Manager
-// button, usage tips, and a button to hide the pop-up for good. Stays open while the
-// pointer moves between the card and the pop-up.
-function buildPreview(b, anchorEl) {
-     if (hideHovercard) return; //notice user pref for hide
+// Runs fn when a pop-up button is clicked, or Enter or Space is pressed on it.
+// The event stops there, so it never reaches the card or the page.
+function onPopupButton(btn, fn) {
+     const run = (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          fn(e);
+     };
+     btn.addEventListener('click', run);
+     btn.addEventListener('keydown', (e) => {
+          if (e.key === 'Enter' || e.key === ' ') run(e);
+     });
+}
+
+// Builds and shows a hover pop-up by a card: title, optional details, buttons, tips,
+// and a button that hides this kind of pop-up for good. Shared by bookmarks and folders.
+// Stays open while the pointer moves between the card and the pop-up.
+// buttons: [{ label, className?, run(event) }]; detailsHtml and footerHtml must be safe HTML.
+function showHoverPopup(anchorEl, { title, detailsHtml = '', buttons, tips, onHide, footerHtml = '' }) {
      if (suppressHoverPreview) return; //stop hovercard on manage bookmarks open
      if (!anchorEl || !document.body.contains(anchorEl)) return;
 
@@ -2691,55 +2725,36 @@ function buildPreview(b, anchorEl) {
 
      const el = document.createElement('div');
      el.className = 'bm-hovercard';
-
-     const urlLine = shortUrl(b.url, 300);
-     const titleLine = shortTitle(b.title);
-
      el.innerHTML = `
-
-<div class="bm-hovercard__title">${escapeHtml(titleLine)}</div>
-
-<div class="bm-hovercard__url">${escapeHtml(urlLine)}</div>
-
-<div class="bm-hovercard__cta" role="button" tabindex="0">
-  Open in Bookmark Manager   
-</div>
-
+<div class="bm-hovercard__title">${escapeHtml(title)}</div>
+${detailsHtml}
+${buttons
+     .map(
+          (b) =>
+               `<div class="bm-hovercard__cta ${b.className || ''}" role="button" tabindex="0">${escapeHtml(b.label)}</div>`
+     )
+     .join('')}
 <div class="bm-hovercard__tips" aria-hidden="true">
-  <div>Right-click to edit · Drag to move</div>
-  <div>Ctrl/Cmd-click to select</div>
+  ${tips.map((t) => `<div>${escapeHtml(t)}</div>`).join('')}
 </div>
 
 <div class="bm-hovercard__dismiss" role="button" tabindex="0">
   Hide pop-up (undo in Settings)
 </div>
 
-${lastOpenedFor(b)}
+${footerHtml}
 `;
 
      document.body.appendChild(el);
      positionPreview(el, anchorEl);
 
-     const cta = el.querySelector('.bm-hovercard__cta');
-
-     cta.addEventListener('click', async (e) => {
-          e.preventDefault();
-          e.stopPropagation(); // critical: prevents opening the URL
-
-          suppressHoverPreview = true; //stop hovercard on manage bookmarks open
-          removePreview();
-          await showBookmarkModal(b, e);
-     });
-
-     cta.addEventListener('keydown', async (e) => {
-          if (e.key === 'Enter' || e.key === ' ') {
-               e.preventDefault();
-               e.stopPropagation();
-
-               removePreview();
-               await showBookmarkModal(b, e);
-          }
-     });
+     el.querySelectorAll('.bm-hovercard__cta').forEach((btn, i) =>
+          onPopupButton(btn, (e) => {
+               cancelPreview();
+               buttons[i].run(e);
+          })
+     );
+     onPopupButton(el.querySelector('.bm-hovercard__dismiss'), onHide);
 
      // --- keep preview open when moving between card <-> preview; hide when leaving both ---
      el.addEventListener('pointerenter', () => {
@@ -2752,27 +2767,50 @@ ${lastOpenedFor(b)}
 
           setTimeout(() => {
                if (!anchorEl.matches(':hover') && !el.matches(':hover')) {
-                    removePreview();
+                    if (activePreview === el) removePreview();
                }
           }, HIDE_DELAY_MS);
      });
 
-     const dismiss = el.querySelector('.bm-hovercard__dismiss');
-     dismiss?.addEventListener('click', async (e) => {
-          e.preventDefault();
-          e.stopPropagation();
-          await disableHoverPreview();
-     });
-
-     dismiss?.addEventListener('keydown', async (e) => {
-          if (e.key === 'Enter' || e.key === ' ') {
-               e.preventDefault();
-               e.stopPropagation();
-               await disableHoverPreview();
-          }
-     });
-
      activePreview = el;
+}
+
+// The bookmark hover pop-up: title, URL, last-opened line and Bookmark Manager button.
+function buildPreview(b, anchorEl) {
+     showHoverPopup(anchorEl, {
+          title: shortTitle(b.title),
+          detailsHtml: `<div class="bm-hovercard__url">${escapeHtml(shortUrl(b.url, 300))}</div>`,
+          buttons: [{ label: 'Open in Bookmark Manager', run: (e) => showBookmarkModal(b, e) }],
+          tips: ['Right-click to edit · Drag to move', 'Ctrl/Cmd-click to select'],
+          onHide: disableHoverPreview,
+          footerHtml: lastOpenedFor(b),
+     });
+}
+
+// The folder hover pop-up: full name, buttons to open the folder or its manager, and
+// the shortcuts that do the same on the card. Top-level folders can't be moved.
+function buildFolderPreview(folder, anchorEl) {
+     const movable = anchorEl.getAttribute('draggable') === 'true';
+     showHoverPopup(anchorEl, {
+          title: folderDisplayTitle(folder.title, folder.id) || 'Untitled',
+          buttons: [
+               {
+                    label: 'Open Folder',
+                    className: 'bm-hovercard__cta--open',
+                    run: () => refreshTreeAndShowFolderById(folder.id),
+               },
+               { label: 'Open in Folder Manager', run: () => showFolderManager(folder) },
+          ],
+          tips: [
+               'Click to preview · Double-click to open',
+               movable ? 'Right-click to edit · Drag to move' : 'Right-click for Folder Manager',
+          ],
+          onHide: () => {
+               hideFolderHovercard = true; // immediate; the setting below makes it last
+               removePreview();
+               chrome.storage.sync.set({ [KEY_HIDE_FOLDER_HOVERCARD]: true });
+          },
+     });
 }
 
 // Saves the "hide the bookmark pop-up" setting and tells other Navmark pages.
@@ -2811,26 +2849,35 @@ function shortUrl(url, max = 300) {
      }
 }
 
-// Shows the hover pop-up after the pointer rests on a card for about 1 second, and
+// Gives the card a browser tooltip with its full name, but only when its pop-up is
+// hidden and the name is cut off on the card (or missing, for an untitled bookmark).
+function updateNameTooltip(card, nameEl, fullName, popupHidden) {
+     const cutOff = !nameEl.textContent.trim() || nameEl.scrollHeight > nameEl.clientHeight + 1;
+     if (popupHidden && cutOff) card.title = fullName;
+     else card.removeAttribute('title');
+}
+
+// Shows a card's hover pop-up after the pointer rests on it for about 1 second, and
 // hides it shortly after the pointer leaves both the card and the pop-up.
-function bindHoverManagerPreview(card, b) {
+// isHidden() is the user's setting for this kind of pop-up; build() shows it.
+function bindHoverPopup(card, isHidden, build) {
      if (!card || card.__hoverPreviewBound) return;
      card.__hoverPreviewBound = true;
+     // No pop-up when it is turned off, during a drag or a manager, or over an open folder list.
+     const blocked = () => isHidden() || suppressHoverPreview || isFolderListOpen();
 
      card.addEventListener('pointerenter', () => {
-          if (hideHovercard) return; // user pref
-          if (suppressHoverPreview) return;
+          if (blocked()) return;
           if (hoverTimer) clearTimeout(hoverTimer);
           hoverTimerAnchorEl = card;
 
           hoverTimer = setTimeout(() => {
                // Only show if this timer still belongs to this card AND the pointer is still there
-               if (hideHovercard) return;
-               if (suppressHoverPreview) return;
+               if (blocked()) return;
                if (hoverTimerAnchorEl !== card) return;
                if (!card.matches(':hover')) return;
 
-               buildPreview(b, card);
+               build();
           }, HOVER_DELAY_MS);
      });
 
@@ -2996,11 +3043,7 @@ initFolderManager({
      // Same clean-up the Bookmark Manager does first: no hover pop-up on top.
      beforeOpen: () => {
           suppressHoverPreview = true;
-          if (hoverTimer) {
-               clearTimeout(hoverTimer);
-               hoverTimer = null;
-          }
-          removePreview();
+          cancelPreview();
      },
      closeModal: closeBookmarkManagerModalFor,
      isTopLevel: (id) =>
@@ -3060,7 +3103,7 @@ function renderFolderCard(folder) {
      card.dataset.folderId = folder.id;
      card.setAttribute('draggable', isTopLevelFolder ? 'false' : 'true');
 
-     // Full name (with any "(not synced)" label) for the tooltip; the card shows
+     // Full name (with any "(not synced)" label) for the tooltip and pop-up; the card shows
      // the plain name with "Not synced" on its own small line.
      const name = folderDisplayTitle(folder.title, folder.id) || 'Untitled';
      const origin = rootFolderOrigin(folder.id);
@@ -3093,9 +3136,10 @@ function renderFolderCard(folder) {
      card.querySelector('.gf-count-folders').textContent = nf > 0 ? plural(nf, 'folder') : '';
      // Compact cards have room for one short line: star + bookmarks, folder + folders
      card.querySelector('.gf-count').insertAdjacentHTML('beforeend', compactCountHtml(nb, nf));
-     card.title =
-          `${name}\n${plural(nb, 'bookmark')}, ${plural(nf, 'folder')}\n` +
-          'Click: preview · Double-click: open · Right-click: Folder Manager';
+     card.addEventListener('mouseenter', () =>
+          updateNameTooltip(card, card.querySelector('.folder-title'), name, hideFolderHovercard)
+     );
+     bindHoverPopup(card, () => hideFolderHovercard, () => buildFolderPreview(folder, card));
 
      bindFolderCardClick(card, folder);
      if (!isTopLevelFolder) bindFolderMarkToggle(card, folder);
@@ -3221,6 +3265,7 @@ function bindFolderCardClick(folderCard, folder) {
      folderCard.addEventListener('click', (e) => {
           if (e.target.closest('.gf-mark-btn, .gf-edit-btn')) return; // buttons handle themselves
           if (e.detail > 1) return; // second click of a double-click: dblclick handles it
+          cancelPreview(); // the list and the pop-up never overlap
           toggleFolderList(folderCard, folder);
      });
 
@@ -3363,6 +3408,7 @@ async function bindFolderDragAndDrop(folderCard, folder) {
           e.stopPropagation();
           e.dataTransfer.effectAllowed = 'move';
           closeFolderList();
+          cancelPreview();
           // A selected folder with other selected cards: drag them all together
           const group = dragGroupFor(folder.id);
           if (group) {
@@ -4645,11 +4691,7 @@ async function showBookmarkModalImplementation({
 
      // suppress hover preview when any modal opens
      suppressHoverPreview = true;
-     if (hoverTimer) {
-          clearTimeout(hoverTimer);
-          hoverTimer = null;
-     }
-     removePreview();
+     cancelPreview();
 
      // Manage-only: preserve scroll + refresh folder
      let prevScroll = 0;
@@ -10513,6 +10555,7 @@ async function onReady() {
 
      //HOVERCARD - get user pref for hovercard affordance visibility - default true - display it
      initHovercardPref();
+     initFolderHovercardPref();
 
      await setupVisibilityChangeWatcher();
 

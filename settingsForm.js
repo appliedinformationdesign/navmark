@@ -41,6 +41,7 @@ function showNotice(text) {
 const KEY_HIDE_CLOCK = 'hideClock';
 const KEY_HIDE_FOLDER_DOTS = 'hideFolderDots';
 const KEY_HIDE_HOVERCARD = 'opt.hideHovercard';
+const KEY_HIDE_FOLDER_HOVERCARD = 'opt.hideFolderHovercard';
 const MAX_BG_IMAGE_BYTES = 2 * 1024 * 1024; // 2 MB
 
 // localStorage keys that make up the custom background
@@ -173,6 +174,12 @@ ${segmentedHtml(
   <div class="form-row checkbox">
     <label>
       <input type="checkbox" id="opt-show-hoverhint">Show Bookmark Manager pop-up
+    </label>
+  </div>
+
+  <div class="form-row checkbox">
+    <label>
+      <input type="checkbox" id="opt-show-folder-hoverhint">Show Folder Manager pop-up
     </label>
   </div>
 
@@ -641,6 +648,13 @@ export function renderSettingsForm(container) {
           defaultValue: false,
           invert: true,
           message: 'HIDE_HOVERCARD_CHANGED',
+     });
+     setupCheckbox(root, {
+          id: 'opt-show-folder-hoverhint',
+          area: 'sync',
+          key: KEY_HIDE_FOLDER_HOVERCARD,
+          defaultValue: false,
+          invert: true,
      });
      setupCheckbox(root, {
           id: 'use-favicon-service',
