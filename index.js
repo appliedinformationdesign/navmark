@@ -608,7 +608,7 @@ function showRootBranding() {
      ].map(([src, cls]) => {
           const img = document.createElement('img');
           img.src = src;
-          img.alt = 'Navmark';
+          img.alt = 'Navmark Start Page by Applied Information Design';
           img.className = cls;
           img.decoding = 'async';
           return img;
