@@ -367,7 +367,7 @@
 
 .bookmark-card.bookmark-marked,
 .bookmark-card.bookmark-marked:hover {
-     background-color: var(--sel-fill, var(--icon-selected-color)); /* shared with selected folders (css/grid-folders.css) */
+     background-color: var(--sel-fill, var(--icon-selected-color)); /* set in css/grid-folders.css */
      transform: none;
 }
 
