@@ -847,6 +847,25 @@ html[data-theme='light'] .bm-select,
      font-size: 0.85em;
      opacity: 0.8;
 }
+/* "Can't open this link" pop-up (utils/openLink.js): the URL in a thick blue
+   border, then what to do with it. */
+#nm-confirm-message .nm-link-box {
+     padding: 10px 12px;
+     border: 3px solid #2563eb;
+     border-radius: 8px;
+     background: rgba(37, 99, 235, 0.08);
+     font-size: var(--fs-md, 15px);
+     max-height: 160px;
+     overflow-y: auto;
+     overflow-wrap: anywhere;
+}
+#nm-confirm-message .nm-link-box div + div {
+     margin-top: 6px;
+}
+#nm-confirm-message .nm-link-advice {
+     margin-top: 10px;
+     font-weight: 700;
+}
 #nm-confirm-message .nm-confirm-list {
      margin: 6px 0;
      padding-left: 20px;

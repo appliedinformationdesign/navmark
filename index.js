@@ -667,6 +667,7 @@ function updateRootBrandingGuard(currentFolderId) {
 
 import { createDragAutoScroller } from './utils/dragScroller.js';
 import { withBookmarkOrderLock } from './utils/bookmarkOrder.js';
+import { openLink, openLinks } from './utils/openLink.js';
 import { matchQueryWords, wordsOf, plainWordsRank, filterByRank } from './utils/searchMatch.js';
 
 const dragAutoScroll = createDragAutoScroller({
@@ -1119,39 +1120,11 @@ if (typeof window.browser !== 'undefined' && typeof window.chrome === 'undefined
      window.chrome = window.browser;
 }
 
-// True for browser-internal addresses (chrome://, edge://, etc.) that an extension
-// is not allowed to open in a tab.
-function isRestrictedInternalUrl(u) {
-     return /^(chrome|chrome-devtools|edge|brave|opera):\/\//i.test(u);
-}
-
-// Opens a bookmark in a new tab (internal chrome:// pages get copied instead).
-// Pass the bookmark id so the open is counted for the unused-bookmarks review.
+// Opens a bookmark in a new tab, or shows the "can't open this link" pop-up if the
+// browser blocks it. Pass the bookmark id so the open is counted for My Bookmark Use.
 async function openBookmarkUrl(u, bookmarkId) {
-     if (isRestrictedInternalUrl(u)) {
-          try {
-               await navigator.clipboard.writeText(u);
-               nmNotice(
-                    "This is a browser-internal page and can't be opened from here.\n" +
-                         "The URL has been copied\u2014paste it in the address bar or open it from Chrome's native bookmarks."
-               );
-          } catch {
-               nmNotice(
-                    "This is a browser-internal page and can't be opened from here.\n" +
-                         'Please paste this into the address bar:\n' +
-                         u
-               );
-          }
-          return;
-     }
-
-     // Normal case
      if (bookmarkId != null) recordBookmarkOpens(bookmarkId);
-     try {
-          await chrome.tabs.create({ url: u });
-     } catch (e) {
-          console.warn('Open failed:', e);
-     }
+     return openLink(u);
 }
 
 // Old name kept for existing callers: opens the Add New Bookmark pop-up prefilled
@@ -5025,11 +4998,9 @@ function closeBookmarkManagerModalFor(modalEl) {
 // Wires the Bookmark Manager's buttons for this bookmark: Open, Delete, Open All
 // Selected, Delete All Selected, and Save and Close (which checks the URL first).
 function attachModalActions(modal, b) {
-     //SINGLE OPEN
-     modal.querySelector('#bookmark-open')?.addEventListener('click', () => {
-          recordBookmarkOpens(b.id);
-          window.open(b.url, '_blank', 'noopener,noreferrer');
-          closeBookmarkManagerModalFor(modal);
+     //SINGLE OPEN: closes the Manager if the link opened; if not, the pop-up shows over it
+     modal.querySelector('#bookmark-open')?.addEventListener('click', async () => {
+          if (await openBookmarkUrl(b.url, b.id)) closeBookmarkManagerModalFor(modal);
      });
 
      //SINGLE DELETE: asks first, showing the bookmark's title and address.
@@ -5531,12 +5502,9 @@ async function openAllSelectedBookmarks() {
           return;
      }
 
-     recordBookmarkOpens(markedInFolder.filter((b) => b.url).map((b) => b.id));
-     markedInFolder.forEach((bookmark) => {
-          if (bookmark.url) {
-               chrome.tabs.create({ url: bookmark.url });
-          }
-     });
+     const toOpen = markedInFolder.filter((b) => b.url);
+     recordBookmarkOpens(toOpen.map((b) => b.id));
+     await openLinks(toOpen.map((b) => b.url));
 }
 
 // Deletes every selected bookmark in the current folder after a Navmark confirm
@@ -6352,11 +6320,10 @@ async function findBookmarks() {
                ).forEach((clickEl) => {
                     clickEl.addEventListener('mousedown', (e) => {
                          e.preventDefault();
-                         if (b.url) {
-                              recordBookmarkOpens(b.id);
-                              window.open(b.url, '_blank', 'noopener,noreferrer');
-                         }
+                         if (b.url) openBookmarkUrl(b.url, b.id);
                     });
+                    // The address is a real link: without this it opened a second tab.
+                    clickEl.addEventListener('click', (e) => e.preventDefault());
                });
 
                // Click: jump to folder
@@ -6526,10 +6493,7 @@ async function findBookmarks() {
                e.preventDefault();
 
                const row = bookmarkResults[bookmarkDropdownSelected];
-               if (row && row.url) {
-                    recordBookmarkOpens(row.id);
-                    chrome.tabs.create({ url: row.url });
-               }
+               if (row && row.url) openBookmarkUrl(row.url, row.id);
 
                closeBookmarkDropdown();
                return;
@@ -8158,7 +8122,7 @@ async function findHistorySearch() {
                     await chrome.tabs.update(target.tabId, { active: true });
                     await chrome.windows.update(target.windowId, { focused: true });
                } else {
-                    await chrome.tabs.create({ url: r.url });
+                    await openLink(r.url);
                }
           } catch (err) {
                console.error('[history] activate row failed', err);
@@ -8616,7 +8580,7 @@ async function findHistorySearch() {
                el.querySelector('.tab-open-btn')?.addEventListener('mousedown', async (e) => {
                     e.preventDefault();
                     e.stopPropagation();
-                    await chrome.tabs.create({ url: r.url }).catch(console.error);
+                    await openLink(r.url);
                });
 
                el.querySelector('.tab-focus-btn')?.addEventListener('mousedown', async (e) => {
