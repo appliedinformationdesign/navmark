@@ -332,11 +332,12 @@
      padding: 10px;
 }
 
-/* Bookmark hover pop-up: green "Open in Bookmark Manager" and small red
-   "Hide pop-up" */
+/* Hover pop-ups (bookmark and folder): green "Open in ... Manager" and small
+   red "Hide pop-up" */
 .bm-hovercard__cta {
      display: block;
-     width: 90%;
+     width: 100%;
+     box-sizing: border-box; /* same width as Hide pop-up */
      padding: 9px 10px;
      border-radius: 10px;
      border: 1px solid var(--color-border);
@@ -355,6 +356,16 @@
 }
 .bm-hovercard__cta:hover {
      background: var(--btn-green-hover);
+}
+/* Folder pop-up: blue "Open Folder" above the green manager button */
+.bm-hovercard__cta + .bm-hovercard__cta {
+     margin-top: 8px;
+}
+.bm-hovercard__cta--open {
+     background-color: var(--mgr-blue);
+}
+.bm-hovercard__cta--open:hover {
+     background-color: var(--mgr-blue-dark);
 }
 .bm-hovercard__cta:active {
      transform: translateY(1px);
