@@ -21,6 +21,7 @@ import {
      eraseAllUsage,
      setRecordingMode,
 } from './utils/usageStats.js';
+import { openLink } from './utils/openLink.js';
 
 // Shows a notice in the Navmark dialog when it is on the page (new tab), else the browser's alert (full Settings page).
 function showNotice(text) {
@@ -348,7 +349,7 @@ export async function openClickHistory() {
                return;
           }
           if (e.target.closest('.ch-title') && tr.dataset.url) {
-               chrome.tabs.create({ url: tr.dataset.url, active: false }); // not counted
+               openLink(tr.dataset.url, { active: false }); // not counted
           }
      });
 
