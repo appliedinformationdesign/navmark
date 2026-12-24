@@ -1635,7 +1635,7 @@ body.dark .keycap {
 /* Left + right get equal “space” so center stays centered */
 .hdr-left,
 .hdr-right{
-  flex: 0 0 150px;       /* tweak this width to taste */
+  flex: 0 0 200px;       /* fits the logo (.brand-plate) */
   display: flex;
   align-items: center;
 }
@@ -1650,7 +1650,7 @@ body.dark .keycap {
 }
 
 .brand-plate{
-  height: 50px;
+  height: 70px;          /* tall enough to read the logo's three lines */
   width: auto;
   display: block;
 
