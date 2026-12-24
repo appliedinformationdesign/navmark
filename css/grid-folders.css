@@ -415,23 +415,45 @@
 }
 
 /* Just moved: a 3px line around the folder shape, as thick as the moved
-   bookmark's outline: the 1px border plus a 2px ring. The tab's
-   ring is offset shadows (sides, top, corners) so nothing shows below it. */
+   bookmark's outline: the 1px border plus a 2px ring. The tab's ring is
+   on a tab-shaped piece behind the folder, so the body hides its lower edge.
+   To fade like the bookmark's, the ring keeps its size and only its color goes
+   to transparent. --gf-rest is the folder's normal shadow, there throughout. */
+.grid-folder.moved-here {
+  --gf-ring: var(--gf-drop);
+  --gf-rest: 0 2px 4px rgba(0, 0, 0, 0.08), 0 4px 14px rgba(0, 0, 0, 0.09);
+  z-index: 0;                   /* keeps the piece behind the tab inside this card */
+}
+.grid-folder.moved-here.moved-here-out { --gf-ring: transparent; }
+.grid-folder.moved-here.gf-marked {
+  --gf-rest: 0 0 0 1px rgba(0, 120, 255, 0.75), 0 10px 22px rgba(0, 0, 0, 0.18);
+}
 .grid-folder.moved-here .gf-tab,
 .grid-folder.moved-here .gf-body {
-  transition: border-color 0.7s ease-out, box-shadow 0.7s ease-out;
+  transition: border-color 0.7s ease-out, box-shadow 0.7s ease-out, opacity 0.7s ease-out;
 }
+.grid-folder.moved-here .gf-body { box-shadow: 0 0 0 2px var(--gf-ring), var(--gf-rest); }
+.grid-folder.moved-here::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  top: 0;
+  left: 0;
+  width: 44%;                   /* same shape as .gf-tab */
+  height: var(--gf-tab-h);
+  border-radius: 6px 10px 0 0;
+  background: var(--gf-ring);   /* no seam at the tab's rounded corners */
+  box-shadow: 0 0 0 2px var(--gf-ring);
+  transition: background-color 0.7s ease-out, box-shadow 0.7s ease-out;
+}
+.grid-folder.moved-here:not(.moved-here-out) .gf-tab { box-shadow: none; } /* hides the selected ring */
 .grid-folder.moved-here:not(.moved-here-out) .gf-tab,
 .grid-folder.moved-here:not(.moved-here-out) .gf-body {
   border-color: var(--gf-drop);
-  box-shadow: 0 0 0 2px var(--gf-drop);
   opacity: 1;                   /* full strength on an empty (faded) folder too */
 }
-.grid-folder.moved-here:not(.moved-here-out) .gf-tab {
-  box-shadow: -2px 0 0 0 var(--gf-drop), 2px 0 0 0 var(--gf-drop), 0 -2px 0 0 var(--gf-drop),
-    -1.4px -1.4px 0 0 var(--gf-drop), 1.4px -1.4px 0 0 var(--gf-drop);
-}
 @media (prefers-reduced-motion: reduce) {
+  .grid-folder.moved-here::before,
   .grid-folder.moved-here .gf-tab,
   .grid-folder.moved-here .gf-body { transition: none; }
 }
