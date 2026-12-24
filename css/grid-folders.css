@@ -19,14 +19,14 @@
   --gf-pad-top: 24px;          /* room for the select box above the name */
   --gf-mark: 22px;             /* select box size */
   --gf-radius: 10px;
-  --gf-fill: #f4f4f6;          /* light gray, same as the pop-up panels */
-  --gf-fill-hover: #e8e8ec;
+  --gf-fill: #c8d9f0;          /* sky blue: stands out from the white bookmark cards */
+  --gf-fill-hover: #b8cdea;
+  --gf-sel-fill: #a6c0e4;      /* selected folder: a step darker than hover */
   --gf-line: #000000;           /* black: a container edge that shows on any light background */
   --gf-line-hover: #1a66c9;     /* light-theme accent */
   --gf-text: #1a1a1a;
   --gf-drop: #1a66c9;          /* "place here" bar and "drop inside" ring */
-  /* Selected fill, shared with selected bookmark cards (css/cards.css):
-     a step darker than the folder's own light gray. */
+  /* Selected bookmark card's fill (css/cards.css) */
   --sel-fill: #dcdce3;
 }
 :root[data-icon-size="medium"] {
@@ -43,6 +43,7 @@
 :root[data-theme="dark"] {
   --gf-fill: #26364d;
   --gf-fill-hover: #000000;
+  --gf-sel-fill: #000000;
   --gf-line: rgba(140, 180, 255, 0.55);
   --gf-line-hover: rgba(255, 255, 255, 0.85);
   --gf-text: #ffffff;
@@ -376,37 +377,25 @@
 :root[data-theme="dark"] .add-folder-ghost:hover { color: var(--color-accent); }
 
 /* "Here's what you just moved" (index.js markMovedItem): the moved bookmark or
-   folder is outlined in the drop-line color for 5 s, fading out at the end. */
+   folder is outlined in the drop-line color for 5 s, fading out at the end.
+   The folder's half is below, after the selected look it has to win over. */
 .bookmark-card.moved-here {
   outline: 3px solid var(--gf-drop) !important;
   outline-offset: 2px;
   z-index: 3;
   transition: outline-color 0.7s ease-out;
 }
-.grid-folder.moved-here .gf-tab,
-.grid-folder.moved-here .gf-body {
-  border-color: var(--gf-drop);
-  border-width: 2px;
-  transition: border-color 0.7s ease-out;
-}
-.grid-folder.moved-here .gf-tab { border-bottom: none; margin-bottom: -2px; }
 .bookmark-card.moved-here.moved-here-out { outline-color: transparent !important; }
-.grid-folder.moved-here.moved-here-out .gf-tab,
-.grid-folder.moved-here.moved-here-out .gf-body { border-color: var(--gf-line); }
 @media (prefers-reduced-motion: reduce) {
-  .bookmark-card.moved-here,
-  .grid-folder.moved-here .gf-tab,
-  .grid-folder.moved-here .gf-body { transition: none; }
+  .bookmark-card.moved-here { transition: none; }
 }
-.grid-folder.folder-empty.moved-here .gf-tab,
-.grid-folder.folder-empty.moved-here .gf-body { opacity: 1; }
 
 /* Part of a group being dragged (index.js startGroupDrag): dimmed, like the
    selected bookmark cards that travel with it */
 .grid-folder.drag-selected .gf-tab,
 .grid-folder.drag-selected .gf-body { opacity: 0.5; }
 
-/* Selected: the same fill as a selected bookmark card (--sel-fill), kept on
+/* Selected: a darker fill (--gf-sel-fill), kept on
    hover, and one blue line around the whole folder shape, tab included.
    The 1px border plus a 1px shadow ring make a 2px line, like the bookmark's.
    The tab's ring uses three offset shadows so nothing shows below it. */
@@ -414,7 +403,7 @@
 .grid-folder.gf-marked .gf-body,
 .grid-folder.gf-marked:hover .gf-tab,
 .grid-folder.gf-marked:hover .gf-body {
-  background: var(--sel-fill);
+  background: var(--gf-sel-fill);
   border-color: rgba(0, 120, 255, 0.75);
 }
 .grid-folder.gf-marked .gf-body {
@@ -423,6 +412,50 @@
 .grid-folder.gf-marked .gf-tab {
   box-shadow: -1px 0 0 0 rgba(0, 120, 255, 0.75), 1px 0 0 0 rgba(0, 120, 255, 0.75),
     0 -1px 0 0 rgba(0, 120, 255, 0.75);
+}
+
+/* Just moved: a 3px line around the folder shape, as thick as the moved
+   bookmark's outline: the 1px border plus a 2px ring. The tab's ring is
+   on a tab-shaped piece behind the folder, so the body hides its lower edge.
+   To fade like the bookmark's, the ring keeps its size and only its color goes
+   to transparent. --gf-rest is the folder's normal shadow, there throughout. */
+.grid-folder.moved-here {
+  --gf-ring: var(--gf-drop);
+  --gf-rest: 0 2px 4px rgba(0, 0, 0, 0.08), 0 4px 14px rgba(0, 0, 0, 0.09);
+  z-index: 0;                   /* keeps the piece behind the tab inside this card */
+}
+.grid-folder.moved-here.moved-here-out { --gf-ring: transparent; }
+.grid-folder.moved-here.gf-marked {
+  --gf-rest: 0 0 0 1px rgba(0, 120, 255, 0.75), 0 10px 22px rgba(0, 0, 0, 0.18);
+}
+.grid-folder.moved-here .gf-tab,
+.grid-folder.moved-here .gf-body {
+  transition: border-color 0.7s ease-out, box-shadow 0.7s ease-out, opacity 0.7s ease-out;
+}
+.grid-folder.moved-here .gf-body { box-shadow: 0 0 0 2px var(--gf-ring), var(--gf-rest); }
+.grid-folder.moved-here::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  top: 0;
+  left: 0;
+  width: 44%;                   /* same shape as .gf-tab */
+  height: var(--gf-tab-h);
+  border-radius: 6px 10px 0 0;
+  background: var(--gf-ring);   /* no seam at the tab's rounded corners */
+  box-shadow: 0 0 0 2px var(--gf-ring);
+  transition: background-color 0.7s ease-out, box-shadow 0.7s ease-out;
+}
+.grid-folder.moved-here:not(.moved-here-out) .gf-tab { box-shadow: none; } /* hides the selected ring */
+.grid-folder.moved-here:not(.moved-here-out) .gf-tab,
+.grid-folder.moved-here:not(.moved-here-out) .gf-body {
+  border-color: var(--gf-drop);
+  opacity: 1;                   /* full strength on an empty (faded) folder too */
+}
+@media (prefers-reduced-motion: reduce) {
+  .grid-folder.moved-here::before,
+  .grid-folder.moved-here .gf-tab,
+  .grid-folder.moved-here .gf-body { transition: none; }
 }
 
 /* Compact: name and counts sit at the bottom of the card (2px above the

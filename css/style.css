@@ -159,8 +159,8 @@ body {
 
   /* Light theme mirrors dark: the page background is the user's; surfaces
      (cards, nav bar, search boxes, How-To page) are white; pop-up panels
-     (Settings, Discover, My Bookmark Use) and folders are one light gray;
-     one blue accent. */
+     (Settings, Discover, My Bookmark Use) are light gray; folders are sky
+     blue (css/grid-folders.css); one blue accent. */
   --color-bg-alt: #ffffff;   /* nav bar + How-To page: white, like cards */
   --color-panel: #f4f4f6;    /* Settings / Discover / My Bookmark Use panels */
 
