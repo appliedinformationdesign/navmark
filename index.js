@@ -2788,7 +2788,8 @@ function buildPreview(b, anchorEl) {
 }
 
 // The folder hover pop-up: full name, buttons to open the folder or its manager, and
-// the shortcuts that do the same on the card. Top-level folders can't be moved.
+// the shortcuts that do the same on the card. Top-level folders can't be moved
+// or selected.
 function buildFolderPreview(folder, anchorEl) {
      const movable = anchorEl.getAttribute('draggable') === 'true';
      showHoverPopup(anchorEl, {
@@ -2803,7 +2804,9 @@ function buildFolderPreview(folder, anchorEl) {
           ],
           tips: [
                'Click to preview · Double-click to open',
-               movable ? 'Right-click to edit · Drag to move' : 'Right-click for Folder Manager',
+               ...(movable
+                    ? ['Right-click to edit · Drag to move', 'Ctrl/Cmd-click to select']
+                    : ['Right-click for Folder Manager']),
           ],
           onHide: () => {
                hideFolderHovercard = true; // immediate; the setting below makes it last
