@@ -1850,6 +1850,15 @@ body.dark .keycap {
   .howto-details > summary::before { transition: none; }
 }
 
+/* How-To page: text to copy into an AI assistant */
+.howto-prompt {
+  margin: 0.4em 0 1em;
+  padding: 0.6em 1em;
+  border-left: 3px solid var(--color-accent);
+  background: var(--color-card);
+  color: var(--color-text);
+}
+
 /* Footer on How-To and Settings: version, copyright, GPL notice, source link */
 .app-footer {
   margin-top: 24px;
