@@ -185,7 +185,7 @@ ${segmentedHtml(
 
   <div class="form-row checkbox">
     <label class="option-toggle">
-      <input type="checkbox" id="use-favicon-service">Show site icons (from websites and Google’s favicon service). Off: letter icons only.
+      <input type="checkbox" id="use-favicon-service">Show site icons (from Google’s favicon service). Off: letter icons only.
     </label>
   </div>
 

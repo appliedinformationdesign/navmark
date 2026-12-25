@@ -13,17 +13,19 @@ https://navmarkstartpage.com/navmark-privacy-and-terms/
 1. Navmark has no server. It never sends your bookmarks, tabs, history, or
    settings to the developer or to any Navmark server.
 2. Navmark has no analytics, ads, tracking, or third-party scripts.
-3. The only things that leave your browser are listed below, and two of them
-   happen only when you ask.
+3. The only things that leave your browser are listed below. Site icons are
+   the only automatic one while you use Navmark. The rest happen when you
+   search, click, or send, or when you have turned Navmark off for new tabs.
 
 ## Everything that can reach the network
 
 | What | When | What is sent, and to whom | Where in the code |
 | --- | --- | --- | --- |
-| Site icons | Automatically, while **Site icons** is on (the default). Turn it off in Settings and none of these requests happen. | The website's host name (for example `github.com`) to Google's favicon service, `https://www.google.com/s2/favicons`, which may redirect to `t0`-`t9.gstatic.com`. Google also sees your IP address, as with any web request. No titles, full URLs, or paths are sent. | `getInitialIconSrc()` in `index.js`, used for bookmark cards, folder lists, and the Tabs and Recent dropdowns. |
+| Site icons | Automatically, while **Site icons** is on (the default). Turn it off in Settings and none of these requests happen. | The host names (for example `github.com`) of sites in your bookmarks, open tabs, and recent history, to Google's favicon service, `https://www.google.com/s2/favicons`, which may redirect to `t0`-`t9.gstatic.com`. Google also sees your IP address, as with any web request. No titles, full URLs, or paths are sent. | `getInitialIconSrc()` in `index.js`, used for bookmark cards, folder lists, and the Tabs and Recent dropdowns. |
 | Web search | Only when you search from the top bar, or choose "Search selection" from the right-click menu. | Your search words to the engine you picked: DuckDuckGo, Google, Bing, Brave, or your browser's default engine (through `chrome.search.query`). | `runWebSearch()` and the engine list in `utils/searchEngines.js`; right-click item in `background.js`. |
 | Discover | Only when you open Discover and click Send. | The bookmark titles and links shown in the Discover box, plus your instructions, to the AI service you pick (ChatGPT, Perplexity, or Claude), in the address of a new tab. You can read and edit the text before sending. | `composeUrl()` in `aiEngines.js`; Send button in `aipublic.js`. |
 | Opening your bookmarks, tabs, and recent sites | When you click one. | Your browser opens that website, as it would from its own bookmarks bar. | `openLink()` in `utils/openLink.js`, used by `index.js` and `clickHistory.js`; links the browser won't let an extension open are copied to the clipboard instead. |
+| New tabs while Navmark is turned off | Only if you turn off "Use Navmark for new tabs" in the pop-up on Navmark's toolbar button. Each new tab then goes to a standard page instead of Navmark. | Navmark adds no data of its own; your browser loads the page as it would any other. Edge: Microsoft's new tab page, `https://ntp.msn.com/edge/ntp`. Firefox: `https://www.google.com/`. Chrome: its own built-in new tab page, `chrome://new-tab-page/`. | `browserNewTabUrl()` and `restoreDefaultNewTabPage()` in `index.js`. |
 | Links in the How-To page | When you click one. | Opens the linked page (GitHub, navmarkstartpage.com, appliedinformationdesign.com, Buy Me a Coffee). | `howto.html`. |
 
 Nothing else in the code makes network requests. There is no `XMLHttpRequest`,
@@ -70,8 +72,28 @@ Each store release is built from a tagged release on GitHub (for example
 open `chrome://extensions`, turn on Developer mode, and use the extension's ID
 to find its folder on disk, or inspect the store package with a CRX viewer.
 
-## A question to ask an AI assistant
+## Check it yourself with an AI assistant
 
-> Review the browser extension at https://github.com/appliedinformationdesign/navmark.
-> List every network request it can make, and say whether it ever sends my
-> bookmarks, tabs, or browsing history to any server.
+**Quick check.** Paste this into an AI assistant that can read web pages. It may
+not open every file, so it should tell you what it missed.
+
+> Review the browser extension at
+> https://github.com/appliedinformationdesign/navmark. Read the code itself,
+> not just PRIVACY.md. List every network request it can make, with the file
+> where each one happens, and say whether it ever sends my bookmarks, tabs,
+> or browsing history to any server. Tell me about any files you couldn't
+> read.
+
+**Full check.** Download
+[all of the code as a ZIP file](https://github.com/appliedinformationdesign/navmark/archive/refs/heads/main.zip)
+(under 1 MB), attach it to a new chat, and paste the text below. In Claude, turn
+on "Code execution and file creation" in Settings first.
+
+> Review the browser extension in the attached ZIP file. Search every file,
+> and rely on the code itself, not just PRIVACY.md. List every network
+> request it can make, with the file where each one happens, and say whether
+> it ever sends my bookmarks, tabs, or browsing history to any server.
+
+AI assistants can make mistakes, and the code on GitHub may be slightly newer
+than the version in the stores. If a check finds something this file doesn't
+list, please say so at https://navmarkstartpage.com/#contact.

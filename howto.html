@@ -230,7 +230,7 @@
   <li>Navmark works with your existing browser bookmarks and keeps its data in your browser profile.</li>
   <li>No analytics, tracking, ads, or third-party scripts. Nothing is uploaded to any Navmark server.</li>
   <li>Navmark does not change your sync or account settings.</li>
-  <li><b>Site icons</b> are loaded from Google's favicon service, which sees the website's name and your IP address. Turn this off in Settings to use letter icons instead.</li>
+  <li><b>Site icons</b> are on by default. They come from Google's favicon service, which sees the names of sites in your bookmarks, open tabs, and recent history, plus your IP address. It never sees full addresses or page titles. Turn site icons off in Settings to use letter icons and make no icon requests at all.</li>
   <li><b>Web searches</b> you type go to the search engine you picked (or your browser's default). That engine's privacy policy applies.</li>
   <li><b>My Bookmark Use</b> is off unless you turn it on, and stays on this computer. See the section above.</li>
   <li><b>Discover</b> sends titles and URLs to ChatGPT, Perplexity, or Claude only when you choose to. Their privacy policies apply.</li>
@@ -251,6 +251,23 @@
      Navmark Privacy and Terms
   </a>
 </p>
+
+<!-- ── CHECK THESE CLAIMS ─────────────────────────────────── -->
+<!-- Same two prompts as PRIVACY.md and
+     https://navmarkstartpage.com/navmark-privacy-and-terms/#check
+     Change all three together. -->
+
+<h2>Check These Claims Yourself</h2>
+
+<p><b>You don't have to take my word for it.</b> Navmark is open source, so you can ask an AI assistant such as ChatGPT or Claude to read the code for you.</p>
+
+<p><b>Quick check.</b> Paste this into an AI assistant that can read web pages. It may not open every file, so it should tell you what it missed.</p>
+<blockquote class="howto-prompt">Review the browser extension at https://github.com/appliedinformationdesign/navmark. Read the code itself, not just PRIVACY.md. List every network request it can make, with the file where each one happens, and say whether it ever sends my bookmarks, tabs, or browsing history to any server. Tell me about any files you couldn't read.</blockquote>
+
+<p><b>Full check.</b> Download <a href="https://github.com/appliedinformationdesign/navmark/archive/refs/heads/main.zip" class="option-page-link">all of the code as a ZIP file</a> (under 1 MB), attach it to a new chat, and paste the text below. In Claude, turn on <b>Code execution and file creation</b> in Settings first.</p>
+<blockquote class="howto-prompt">Review the browser extension in the attached ZIP file. Search every file, and rely on the code itself, not just PRIVACY.md. List every network request it can make, with the file where each one happens, and say whether it ever sends my bookmarks, tabs, or browsing history to any server.</blockquote>
+
+<p><b>What you should find.</b> Site names go to Google for icons, unless you turn icons off. Searches go to your search engine when you search. Discover sends links to an AI service when you click Send. Nothing goes to the developer. AI assistants can make mistakes, and the code on GitHub may be slightly newer than the version in the stores. If a check finds something else, please <a href="https://navmarkstartpage.com/#contact" target="_blank" class="option-page-link">tell me</a>.</p>
 
 <h2>The Navmark Story</h2>
 
