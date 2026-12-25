@@ -35,10 +35,14 @@ SVG icon bundled inside the extension (`loadSvgInto` in `index.js`).
 - **Manifest permissions** (`manifest.json`): `bookmarks`, `storage`, `tabs`,
   `history`, `contextMenus`, `search`. No host permissions, so Navmark cannot
   read or change the pages you visit, and it injects nothing into them.
-- **Content security policy** (`manifest.json`): `script-src 'self'` means only
-  scripts shipped inside the extension can run. No remote code, no `eval`.
-  `img-src` allows images only from the extension itself and Google's icon hosts
-  (plus appliedinformationdesign.com, which is currently unused).
+- **Content security policy** (`manifest.json`, and the same in
+  `manifest.firefox.json`): `script-src 'self'` means only scripts shipped
+  inside the extension can run. No remote code, no `eval`.
+  `connect-src 'self'` means Navmark's code can fetch data only from its own
+  bundled files, so the browser itself blocks any attempt to send data to a
+  server with `fetch()`, `XMLHttpRequest`, `sendBeacon`, or a `WebSocket`.
+  `img-src` allows images only from the extension itself, images stored in your
+  browser (such as your custom background), and Google's icon hosts.
 - **Firefox data declaration** (`manifest.firefox.json`): Firefox asks every
   add-on to declare any data that leaves the browser, even when it goes to a
   service the user picks rather than to the developer. Navmark declares the
